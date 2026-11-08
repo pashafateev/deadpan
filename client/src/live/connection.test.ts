@@ -4,8 +4,8 @@ import { connected, playing, setup, snapshot } from './connection.test-support';
 
 describe('server URL selection', () => {
   test('uses loopback by default and accepts a configured server, not the page origin', () => {
-    expect(getServerUrl()).toBe('ws://127.0.0.1:3001');
-    expect(getServerUrl('   ')).toBe('ws://127.0.0.1:3001');
+    expect(getServerUrl()).toBe('ws://127.0.0.1:3001/ws');
+    expect(getServerUrl('   ')).toBe('ws://127.0.0.1:3001/ws');
     expect(getServerUrl(' ws://localhost:4567 ')).toBe('ws://localhost:4567');
     const { connection, createSocket } = setup('ws://localhost:4567');
     connection.connect('dev-b');

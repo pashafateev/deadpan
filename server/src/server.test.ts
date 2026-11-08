@@ -1,7 +1,10 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import WebSocket, { WebSocketServer } from 'ws';
 import type { ClientMessage, ServerMessage, TableSnapshot } from '@deadpan/shared';
-import { startLocalServer } from './server';
+import { startServer, type ServerOptions } from './server';
 import { TableRoom } from './room';
 import { ACES_BOARD, riggedRandom, seededRandom } from './engine/test-fixtures';
 
@@ -15,14 +18,17 @@ type Intent = ClientMessage
   | Omit<Extract<ClientMessage, { kind: 'deal' }>, 'requestId'>
   | Omit<Extract<ClientMessage, { kind: 'act' }>, 'requestId'>;
 
-async function start(room = new TableRoom({ randomProvider: seededRandom() })) {
-  const server = await startLocalServer({ port: 0, room });
+async function start(
+  room = new TableRoom({ randomProvider: seededRandom() }),
+  options: Omit<ServerOptions, 'port' | 'room'> = {},
+) {
+  const server = await startServer({ ...options, port: 0, room });
   cleanups.push(server.close);
   return server;
 }
 
 async function connect(port: number, origin?: string) {
-  const socket = new WebSocket(`ws://127.0.0.1:${port}`, origin === undefined ? {} : { origin });
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, origin === undefined ? {} : { origin });
   let requestCounter = 0;
   const queue: ServerMessage[] = [];
   let receive: ((message: ServerMessage) => void) | undefined;
@@ -180,7 +186,7 @@ describe('local WebSocket transport', () => {
     const raw = emit.mock.contexts.find((value) => value instanceof WebSocketServer) as WebSocketServer | undefined;
     expect(raw).toBeDefined();
     expect(() => raw!.emit('error', new Error('Simulated accept failure: EMFILE'))).not.toThrow();
-    expect(log).toHaveBeenCalledWith('Local WebSocket server error:', expect.any(Error));
+    expect(log).toHaveBeenCalledWith('Server error:', expect.any(Error));
     const { a, b } = await players(server.port);
     a.send({ kind: 'deal', expectedSeq: 0, requestId: 21 });
     const accepted = await a.next();
@@ -190,6 +196,70 @@ describe('local WebSocket transport', () => {
 
   test('startup listen failures still reject rather than being swallowed by the runtime error handler', async () => {
     const server = await start();
-    await expect(startLocalServer({ port: server.port })).rejects.toThrow('EADDRINUSE');
+    await expect(startServer({ port: server.port })).rejects.toThrow('EADDRINUSE');
   });
+
+  test('production origins must be in the allowlist, and a missing Origin is refused', async () => {
+    const server = await start(undefined, { allowedOrigins: ['https://deadpan.example'] });
+    for (const origin of [undefined, 'http://localhost:5173', 'https://evil.example']) {
+      await expect(connect(server.port, origin)).rejects.toThrow('Unexpected server response: 401');
+    }
+    const allowed = await connect(server.port, 'https://deadpan.example');
+    allowed.send({ kind: 'identify', playerId: 'dev-a' });
+    expect((await snapshot(allowed)).mySeat).toBe(0);
+  });
+
+  test('WebSocket upgrades on other paths are refused', async () => {
+    const server = await start();
+    const socket = new WebSocket(`ws://127.0.0.1:${server.port}/other`);
+    await expect(new Promise((resolve, reject) => { socket.once('open', resolve); socket.once('error', reject); }))
+      .rejects.toThrow('Unexpected server response: 400');
+  });
+});
+
+describe('HTTP endpoints', () => {
+  function clientDir() {
+    const parent = mkdtempSync(path.join(tmpdir(), 'deadpan-'));
+    cleanups.push(async () => rmSync(parent, { recursive: true, force: true }));
+    const dir = path.join(parent, 'dist');
+    mkdirSync(path.join(dir, 'assets'), { recursive: true });
+    writeFileSync(path.join(dir, 'index.html'), '<!doctype html><title>deadpan</title>');
+    writeFileSync(path.join(dir, 'assets', 'app.js'), 'console.log(1)');
+    writeFileSync(path.join(parent, 'secret.txt'), 'outside the client');
+    return dir;
+  }
+
+  test('/healthz is 200 once listening, with or without a built client', async () => {
+    const server = await start();
+    const response = await fetch(`http://127.0.0.1:${server.port}/healthz`);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('ok');
+    expect((await fetch(`http://127.0.0.1:${server.port}/`)).status).toBe(404);
+  });
+
+  test('serves the built client, falls back to index.html for app routes, and 404s missing assets', async () => {
+    const server = await start(undefined, { clientDir: clientDir() });
+    const base = `http://127.0.0.1:${server.port}`;
+    for (const route of ['/', '/live']) {
+      const response = await fetch(base + route);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
+      expect(await response.text()).toContain('<title>deadpan</title>');
+    }
+    const script = await fetch(`${base}/assets/app.js`);
+    expect(script.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+    expect(await script.text()).toBe('console.log(1)');
+    expect((await fetch(`${base}/assets/missing.js`)).status).toBe(404);
+    expect((await fetch(`${base}/`, { method: 'POST' })).status).toBe(405);
+  });
+
+  test.each(['/..%2fsecret.txt', '/..%5csecret.txt', '/assets/..%2f..%2fsecret.txt'])(
+    'never serves files outside the client folder: %s',
+    async (route) => {
+      const server = await start(undefined, { clientDir: clientDir() });
+      const response = await fetch(`http://127.0.0.1:${server.port}${route}`);
+      expect(response.status).toBe(404);
+      expect(await response.text()).not.toContain('outside the client');
+    },
+  );
 });

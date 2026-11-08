@@ -29,7 +29,7 @@ export interface ConnectionState {
 }
 
 export function getServerUrl(configured?: string): string {
-  return configured?.trim() || 'ws://127.0.0.1:3001';
+  return configured?.trim() || 'ws://127.0.0.1:3001/ws';
 }
 
 const CONNECTION_ERROR: ConnectionError = {

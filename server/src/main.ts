@@ -1,12 +1,12 @@
-import { startLocalServer } from './server';
+import { startServer } from './server';
 
 const port = Number(process.env.PORT ?? '3001');
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535.');
 }
 
-startLocalServer({ port }).then((server) => {
-  console.log(`Local development poker server: ws://${server.host}:${server.port}`);
+startServer({ port }).then((server) => {
+  console.log(`Local development poker server: ws://${server.host}:${server.port}/ws`);
   console.log('Unauthenticated, in-memory development only. Restarting resets the table.');
   const stop = () => {
     void server.close().catch((error: unknown) => { console.error(error); process.exitCode = 1; });
