@@ -2,6 +2,9 @@ import { DEVELOPMENT_PLAYERS, type ServerMessage, type TableSnapshot } from '@de
 import { vi } from 'vitest';
 import { createConnection, type LiveSocket } from './connection';
 
+// Tests run in Node, which has no page location for the default server URL.
+vi.stubGlobal('location', new URL('http://localhost:5173/live'));
+
 export class FakeSocket implements LiveSocket {
   readyState = 0;
   onopen: LiveSocket['onopen'] = null;

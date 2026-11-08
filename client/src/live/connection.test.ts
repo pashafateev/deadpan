@@ -3,9 +3,10 @@ import { createConnection, getServerUrl } from './connection';
 import { connected, playing, setup, snapshot } from './connection.test-support';
 
 describe('server URL selection', () => {
-  test('uses loopback by default and accepts a configured server, not the page origin', () => {
-    expect(getServerUrl()).toBe('ws://127.0.0.1:3001/ws');
-    expect(getServerUrl('   ')).toBe('ws://127.0.0.1:3001/ws');
+  test('defaults to /ws on the page origin, secure on HTTPS, and accepts a configured server', () => {
+    expect(getServerUrl()).toBe('ws://localhost:5173/ws');
+    expect(getServerUrl('   ')).toBe('ws://localhost:5173/ws');
+    expect(getServerUrl(undefined, { protocol: 'https:', host: 'deadpan.fly.dev' })).toBe('wss://deadpan.fly.dev/ws');
     expect(getServerUrl(' ws://localhost:4567 ')).toBe('ws://localhost:4567');
     const { connection, createSocket } = setup('ws://localhost:4567');
     connection.connect('dev-b');
