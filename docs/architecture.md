@@ -15,8 +15,9 @@ breaks the other fails to compile instead of failing during a game.
 `shared/src/table.ts` defines `TableSnapshot`, the table as one player is
 allowed to see it.
 
-**`server/`** is one Node process. The local milestone exposes only WebSocket;
-serving built app files on the same port is later #3 work. Its modules are:
+**`server/`** is one Node process serving the built app, `GET /healthz`, and the
+WebSocket at `/ws` on one port. Deployment settings come from env vars
+(`config.ts`); production requires all of them. Its modules are:
 
 - **Gate** (later): checks the shared password when someone connects, then gives their
   browser a session token so a refresh or reconnect doesn't ask again.
@@ -121,9 +122,10 @@ This is memory compaction, not persistent recovery.
 - Publication failures are isolated per controller after commit. An unusable
   view/socket closes; healthy peers receive the applied game revision instead of
   an error falsely claiming the accepted action failed.
-- Browser WebSocket origins must be HTTP/HTTPS loopback origins. Native local
-  tools may omit Origin. A permanent server-error listener handles errors after
-  startup; this does not add public hosting or production authentication.
+- In development, browser WebSocket origins must be HTTP/HTTPS loopback origins
+  and native local tools may omit Origin. In production the Origin must exactly
+  match an `ALLOWED_ORIGINS` entry. A permanent server-error listener handles
+  errors after startup. None of this is production authentication (#5).
 - Restarting the server resets the table and version. Persistent recovery,
   automatic reconnect, timers, production access, and animation events remain
   separate changes.

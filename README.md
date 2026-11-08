@@ -25,17 +25,9 @@ This is **unauthenticated local development**, not a version to expose publicly.
 The rules engine runs on the server; browsers receive only their private table
 views. The fake-data playground remains available without the server.
 
-After `pnpm install`, use two terminals:
-
-```bash
-# Terminal 1: local game server at ws://127.0.0.1:3001
-pnpm dev:server
-```
-
-```bash
-# Terminal 2: Vite client
-pnpm dev
-```
+After `pnpm install`, `pnpm dev` starts the game server (port 3001) and Vite
+together. Vite proxies `/ws` to the game server, so the page connects to its own
+origin. `pnpm dev:server` runs the server alone.
 
 1. Open http://localhost:5173/live in two browser tabs on the **same computer**.
    If port 5173 is occupied, use `/live` on the **Local** address Vite prints.
@@ -53,8 +45,8 @@ view. The other tab sees the disconnected seat without changing chips or turns.
 There are no turn deadlines, automatic reconnects, pre-actions, database,
 or new step-by-step animations. Restarting the server loses the game.
 
-The game server binds only `127.0.0.1`; phones cannot join this live fixture
-over the network. Test phone layout by resizing a browser to 375x812. The
+In development the game server binds only `127.0.0.1`; phones cannot join this
+live fixture over the network. Test phone layout by resizing a browser to 375x812. The
 network-accessible fake-data playground is unaffected.
 
 Browser WebSocket connections must originate from loopback HTTP/HTTPS pages
@@ -62,27 +54,40 @@ Browser WebSocket connections must originate from loopback HTTP/HTTPS pages
 **Network** address. Native local tools can connect without an Origin header;
 this is not authentication.
 
-To use another local port, configure both ends:
+The browser reads `VITE_SERVER_URL` at Vite startup/build time; without it, it
+connects to `/ws` on the page's own origin (`wss://` on HTTPS pages). The Vite
+proxy always targets port 3001, so to use another server port set both:
 
 ```bash
-# Server terminal
-PORT=3002 pnpm dev:server
-# Client terminal
-VITE_SERVER_URL=ws://127.0.0.1:3002 pnpm dev
+PORT=3002 VITE_SERVER_URL=ws://127.0.0.1:3002/ws pnpm dev
 ```
 
-The browser uses standard WebSocket APIs and reads `VITE_SERVER_URL` at Vite
-startup/build time; it defaults to `ws://127.0.0.1:3001`. No secret is required.
-Production password/session access, persistent recovery, hosting, and automatic
-sleep/wake are later work in issues #5, #9, #11, and #13.
+Local data goes in `server/.data/` (gitignored); nothing is stored there yet.
+
+## Production mode
+
+`pnpm build` builds every package. With `NODE_ENV=production`, the built server
+(`pnpm --filter @deadpan/server start`) serves `client/dist`, `GET /healthz`,
+and the WebSocket at `/ws` on one port, listening on `0.0.0.0`. It exits at
+startup unless all of these are set:
+
+- `PORT` and `DATA_DIR`.
+- `TABLE_PASSWORD` and `SESSION_SECRET`: required, but unused until the password
+  gate (#5).
+- `ALLOWED_ORIGINS`: comma-separated exact origins, like
+  `https://deadpan.fly.dev`. WebSocket connections from any other origin, or with
+  no Origin, are refused.
+
+**Do not deploy this before #5**: until the password gate exists, anyone who
+finds the address can take a seat. `/healthz` returns 200 once the server is
+listening; #4 adds the database check. A `SIGTERM` handler closes connections,
+and #9 hooks in there to save the table.
 
 Other commands:
 
 - `pnpm test` runs the tests.
 - `pnpm typecheck` checks types in every package.
-- `pnpm build` builds the client.
-- `pnpm --filter @deadpan/server build` typechecks and bundles the local server.
-- `pnpm --filter @deadpan/server start` runs that server build.
+- `pnpm build` builds the client and the server.
 
 ## Layout
 
@@ -92,11 +97,7 @@ Other commands:
   - `src/table/` has the table components and the layout and betting helpers.
   - `src/playground/` has the playground page and the fake tables it shows.
   - `src/styles/tokens.css` holds the colors and sizes to change when restyling.
-- `server/` holds the engine adapter, in-memory table room, and local WebSocket
-  transport with unit and real-socket integration tests. It uses
-  `@pokertools/engine@2.1.0`, not the upstream API application.
-
-The server foundation partially implements issue #3. Built-client serving,
-health checks, production environment/shutdown behavior, and a combined
-client/server development command remain deferred; do not scaffold a second
-server for those tasks.
+- `server/` holds the environment config, the engine adapter, the in-memory table
+  room, and one HTTP server (built client, `/healthz`, WebSocket at `/ws`) with
+  unit and real-socket integration tests. It uses `@pokertools/engine@2.1.0`,
+  not the upstream API application.

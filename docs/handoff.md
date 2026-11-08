@@ -1,25 +1,32 @@
 # Handoff
 
 Implementation state after `local-playable-hand` merged in
-[PR #24](https://github.com/pashafateev/deadpan/pull/24). The completed OpenSpec
-change is archived. This is a local-development milestone rather than the
-production launch. Update this file in the same PR as the change.
+[PR #24](https://github.com/pashafateev/deadpan/pull/24) and the server skeleton
+([#3](https://github.com/pashafateev/deadpan/issues/3)) was finished on
+`bp/server-skeleton`. The completed OpenSpec change is archived. This is a
+local-development milestone rather than the production launch. Update this file
+in the same PR as the change.
 
 ## Summary
 
 - **Built:** the existing table/playground plus a local two-player live screen,
-  server-only rules adapter, in-memory room, and loopback WebSocket transport.
+  server-only rules adapter, and in-memory room. One HTTP server serves the built
+  client, `GET /healthz`, and the WebSocket at `/ws`; env-var config is required
+  in production (`NODE_ENV=production`), with an exact `ALLOWED_ORIGINS` check.
+  `pnpm dev` runs server and client together through a Vite `/ws` proxy.
   `/` remains fake data; `/live` runs real hands in two tabs on one computer.
 - **Rules:** the user approved `@pokertools/engine@2.1.0`, engine only, after
   `poker-ts@1.5.0` failed short-all-in and side-pot tests. No rules fork and no
   upstream API/authentication/database/worker application was adopted.
 - **Not built:** production password/session access, stored player records,
   settings, seat modes, persistence, timers/pre-actions, automatic reconnect,
-  event playback, lobby, deployment, and sleep/wake. The server work only
-  partially implements #3; do not close launch issues on this basis.
-- **Checks in this worktree:** `pnpm test` passes 283 tests in 15 files
-  (156 client, 127 server); `pnpm typecheck`, `pnpm build`, and
-  `pnpm --filter @deadpan/server build` pass. There is no CI yet (#14).
+  event playback, lobby, deployment, and sleep/wake. Production mode listens
+  publicly but has no password until #5, so don't deploy before then.
+  `/healthz` doesn't check a database until #4; the `SIGTERM` handler has a
+  marked spot for #9 to save the table.
+- **Checks in this worktree:** `pnpm test` passes 301 tests in 16 files
+  (156 client, 145 server); `pnpm typecheck` and `pnpm build` (all packages)
+  pass. There is no CI yet (#14).
 
 PR #24 review follow-up adds strict over-stack rejection, correlated request
 replies, same-version peer presence with visible offline status, isolated
@@ -46,14 +53,14 @@ database/authentication/worker architecture or interpret this as launch-ready.
 ```bash
 pnpm install
 pnpm typecheck && pnpm test && pnpm build
-pnpm --filter @deadpan/server build
-pnpm dev:server
+pnpm dev
 ```
 
-In a second terminal run `pnpm dev`, then open `/live` on Vite's printed Local
-address in two tabs, selecting Alex in one and Sam in the other. See the
+Open `/live` on Vite's printed Local address in two tabs, selecting Alex in one
+and Sam in the other. See the
 [README walkthrough](../README.md#local-two-player-game) for commands, port
-configuration, and connection limitations.
+configuration, connection limitations, and
+[production mode](../README.md#production-mode).
 
 `pnpm dev` also serves the playground at http://localhost:5173. Its menu switches
 between my turn, waiting, all-in run-out, showdown and not seated, for 2 to 9
@@ -78,7 +85,9 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
   - `room.ts`: fixed player metadata, controller bindings, manual hands, and
     synchronous version checking/application/publication.
   - `protocol.ts`: runtime validation of untrusted JSON.
-  - `server.ts` and `main.ts`: WebSocket transport and loopback-only startup.
+  - `config.ts`: env-var settings; production requires all of them.
+  - `server.ts` and `main.ts`: one HTTP server (built client, `/healthz`,
+    WebSocket at `/ws`) and startup/shutdown.
   - Tests cover deterministic edge hands, 200 generated sample hands, JSON
     recovery feasibility, privacy, rejection behavior, and actual sockets.
 - **`client/src/table/`**
@@ -144,7 +153,7 @@ Dependencies stated in the issues:
 - #19 depends on #16 and #18.
 - #20 depends on #16.
 
-A workable order: #3, then #4, then #5, #6 and #7, then the core game (see
+A workable order: #3 (done on `bp/server-skeleton`), then #4, then #5, #6 and #7, then the core game (see
 below), then #8 to #11, then #12 to #14.
 
 **The core local game shipped in PR #24; its `local-playable-hand` OpenSpec
