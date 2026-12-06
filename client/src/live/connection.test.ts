@@ -3,10 +3,18 @@ import { createConnection, getServerUrl } from './connection';
 import { connected, playing, setup, snapshot } from './connection.test-support';
 
 describe('server URL selection', () => {
-  test('uses loopback by default and accepts a configured server, not the page origin', () => {
-    expect(getServerUrl()).toBe('ws://127.0.0.1:3001');
-    expect(getServerUrl('   ')).toBe('ws://127.0.0.1:3001');
-    expect(getServerUrl(' ws://localhost:4567 ')).toBe('ws://localhost:4567');
+  test('defaults to /ws on the page origin, so the server or the Vite proxy answers', () => {
+    expect(getServerUrl(undefined, { protocol: 'http:', host: 'localhost:5173' })).toBe('ws://localhost:5173/ws');
+    expect(getServerUrl('   ', { protocol: 'http:', host: '127.0.0.1:3001' })).toBe('ws://127.0.0.1:3001/ws');
+    expect(getServerUrl(undefined, { protocol: 'https:', host: 'deadpan.example' })).toBe('wss://deadpan.example/ws');
+  });
+
+  test('without a page origin (tests, native shells) falls back to the local server', () => {
+    expect(getServerUrl()).toBe('ws://127.0.0.1:3001/ws');
+  });
+
+  test('a configured server address wins over the page origin', () => {
+    expect(getServerUrl(' ws://localhost:4567/ws ', { protocol: 'http:', host: 'localhost:5173' })).toBe('ws://localhost:4567/ws');
     const { connection, createSocket } = setup('ws://localhost:4567');
     connection.connect('dev-b');
     expect(createSocket).toHaveBeenCalledWith('ws://localhost:4567');
