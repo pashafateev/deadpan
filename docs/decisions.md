@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated 2026-10-22.
+Last updated 2026-12-05.
 
 ## What deadpan is
 
@@ -36,6 +36,25 @@ a shared password.
 - **Gameplay extras:** turn timers, a time bank, and pre-action buttons
   (check/fold, check, call X, call any).
 - **Mockups:** made in Claude Design; components here get restyled to match.
+
+- **Server shell (#3):** one Node process on `node:http` + `ws` serves the
+  built client, `GET /healthz` and the table WebSocket at `/ws` on one port.
+  Paths without a file extension fall back to `index.html` (client routes such
+  as `/live`); `/healthz` and `/ws` never do. The client's default server
+  address is `/ws` on the page's own origin, so `pnpm dev` proxies it through
+  Vite; `VITE_SERVER_URL` still overrides it.
+- **Server config:** `PORT`, `DATA_DIR`, `TABLE_PASSWORD`, `SESSION_SECRET`
+  and `ALLOWED_ORIGINS` come from the environment, parsed by one pure function.
+  None is required until something uses it: the password gate (#5) makes
+  `TABLE_PASSWORD` and `SESSION_SECRET` required. A variable that is set but
+  blank or malformed stops startup with every problem listed, without echoing
+  secrets. `SESSION_SECRET` must be at least 32 characters. `ALLOWED_ORIGINS`
+  is a list of exact origins and replaces the loopback default.
+- **Local data:** `DATA_DIR` defaults to `.data/` at the repo root, which is
+  gitignored.
+- **Bind address:** the server still binds only `127.0.0.1`, and Vite proxies
+  `/ws` only for loopback callers. Listening on other addresses (phones, Fly)
+  waits for the password gate (#5) and hosting (#13).
 
 ## Architecture direction
 
