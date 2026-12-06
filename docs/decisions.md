@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated 2026-10-22.
+Last updated 2026-12-06.
 
 ## What deadpan is
 
@@ -36,6 +36,10 @@ a shared password.
 - **Gameplay extras:** turn timers, a time bank, and pre-action buttons
   (check/fold, check, call X, call any).
 - **Mockups:** made in Claude Design; components here get restyled to match.
+- **PR review:** a GitHub Actions workflow runs Claude's code-review plugin on
+  each new pull request, using the owner's Claude subscription token. Built-in
+  Code Review and Approvals need a Team or Enterprise plan, so they are not
+  available here. Reviews are comments only, not a merge gate.
 
 ## Architecture direction
 
