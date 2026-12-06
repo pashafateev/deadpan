@@ -12,3 +12,20 @@ export function isLocalDevelopmentOrigin(origin: string | undefined): boolean {
     return false;
   }
 }
+
+/** A browser origin as it appears in an Origin header: scheme, host, optional port. */
+export function isWebOrigin(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === value;
+  } catch {
+    return false;
+  }
+}
+
+/** With ALLOWED_ORIGINS configured, only those exact origins (and native clients
+ * without an Origin header) are accepted; otherwise the loopback default applies. */
+export function isAllowedOrigin(origin: string | undefined, allowed: readonly string[] | null): boolean {
+  if (allowed === null) return isLocalDevelopmentOrigin(origin);
+  return origin === undefined || allowed.includes(origin);
+}

@@ -1,20 +1,75 @@
+import { createServer, type IncomingMessage } from 'node:http';
+import type { Duplex } from 'node:stream';
 import WebSocket, { WebSocketServer } from 'ws';
 import type { ServerMessage } from '@deadpan/shared';
 import { InvalidMessage, parseClientMessage } from './protocol';
 import { TableRoom, type Connection } from './room';
-import { isLocalDevelopmentOrigin } from './origin';
+import { isAllowedOrigin } from './origin';
+import { send, serveStatic } from './static';
+
+/** The WebSocket endpoint; every other path is HTTP. */
+export const WEBSOCKET_PATH = '/ws';
 
 interface ServerOptions {
   port?: number;
   room?: TableRoom;
+  /** The built client (client/dist). Without one, only /healthz and /ws work. */
+  staticDir?: string;
+  /** Exact browser origins for the WebSocket; null or omitted keeps the loopback default. */
+  allowedOrigins?: readonly string[] | null;
 }
 
-/** Local-only unauthenticated development endpoint; no public host option. */
-export async function startLocalServer({ port = 3001, room = new TableRoom() }: ServerOptions = {}) {
+function rejectUpgrade(socket: Duplex, status: 401 | 404, text: string) {
+  socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+}
+
+function pathOf(request: IncomingMessage): string | null {
+  try {
+    return new URL(request.url ?? '/', 'http://localhost').pathname;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One loopback-only process: the built client, GET /healthz, and the table
+ * WebSocket at /ws, all on one port. Unauthenticated until the gate (#5);
+ * there is deliberately no public host option.
+ */
+export async function startLocalServer({
+  port = 3001, room = new TableRoom(), staticDir, allowedOrigins = null,
+}: ServerOptions = {}) {
   const host = '127.0.0.1';
-  const server = new WebSocketServer({
-    host, port, maxPayload: 16 * 1024,
-    verifyClient: ({ origin }: { origin?: string }) => isLocalDevelopmentOrigin(origin),
+  const http = createServer((request, response) => {
+    const pathname = pathOf(request);
+    if (pathname === null) return send(response, 400, 'Bad request.');
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      return send(response, 405, 'Method not allowed.', { allow: 'GET, HEAD' });
+    }
+    if (pathname === '/healthz') {
+      // #4 adds the database check; for now, answering means the process is up.
+      const body = JSON.stringify({ status: 'ok' });
+      response.writeHead(200, {
+        'content-type': 'application/json; charset=utf-8',
+        'content-length': Buffer.byteLength(body),
+        'cache-control': 'no-store',
+      });
+      return void response.end(request.method === 'HEAD' ? undefined : body);
+    }
+    if (pathname === WEBSOCKET_PATH) return send(response, 426, 'Upgrade required.', { upgrade: 'websocket' });
+    if (!staticDir) return send(response, 404, 'The client is not served by this process. Use `pnpm dev`.');
+    void serveStatic(staticDir, request, response, pathname).catch((error: unknown) => {
+      console.error('Static file request failed:', error);
+      if (!response.headersSent) send(response, 500, 'Internal error.');
+      else response.destroy();
+    });
+  });
+  const server = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+  http.on('upgrade', (request, socket, head) => {
+    socket.on('error', () => socket.destroy());
+    if (pathOf(request) !== WEBSOCKET_PATH) return rejectUpgrade(socket, 404, 'Not Found');
+    if (!isAllowedOrigin(request.headers.origin, allowedOrigins)) return rejectUpgrade(socket, 401, 'Unauthorized');
+    server.handleUpgrade(request, socket, head, (ws) => server.emit('connection', ws, request));
   });
   server.on('connection', (socket) => {
     const send = (message: ServerMessage) => {
@@ -50,15 +105,16 @@ export async function startLocalServer({ port = 3001, room = new TableRoom() }: 
       }
     });
   });
+  server.on('error', (error) => console.error('Local WebSocket server error:', error));
   await new Promise<void>((resolve, reject) => {
-    server.once('error', reject);
-    server.once('listening', () => {
-      server.off('error', reject);
-      server.on('error', (error) => console.error('Local WebSocket server error:', error));
+    http.once('error', reject);
+    http.listen(port, host, () => {
+      http.off('error', reject);
+      http.on('error', (error) => console.error('Local HTTP server error:', error));
       resolve();
     });
   });
-  const address = server.address();
+  const address = http.address();
   if (!address || typeof address === 'string') throw new Error('Expected a loopback TCP address');
   let closing: Promise<void> | undefined;
   return {
@@ -66,7 +122,9 @@ export async function startLocalServer({ port = 3001, room = new TableRoom() }: 
     port: address.port,
     close: () => closing ??= new Promise<void>((resolve, reject) => {
       for (const socket of server.clients) socket.terminate();
-      server.close((error) => error ? reject(error) : resolve());
+      server.close();
+      http.close((error) => error ? reject(error) : resolve());
+      http.closeAllConnections();
     }),
   };
 }

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import WebSocket, { WebSocketServer } from 'ws';
+import { Server as HttpServer } from 'node:http';
+import WebSocket from 'ws';
 import type { ClientMessage, ServerMessage, TableSnapshot } from '@deadpan/shared';
 import { startLocalServer } from './server';
 import { TableRoom } from './room';
@@ -22,7 +23,7 @@ async function start(room = new TableRoom({ randomProvider: seededRandom() })) {
 }
 
 async function connect(port: number, origin?: string) {
-  const socket = new WebSocket(`ws://127.0.0.1:${port}`, origin === undefined ? {} : { origin });
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, origin === undefined ? {} : { origin });
   let requestCounter = 0;
   const queue: ServerMessage[] = [];
   let receive: ((message: ServerMessage) => void) | undefined;
@@ -174,13 +175,13 @@ describe('local WebSocket transport', () => {
   });
 
   test('server errors after listening are reported without crashing or dropping the table', async () => {
-    const emit = vi.spyOn(WebSocketServer.prototype, 'emit');
+    const emit = vi.spyOn(HttpServer.prototype, 'emit');
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const server = await start();
-    const raw = emit.mock.contexts.find((value) => value instanceof WebSocketServer) as WebSocketServer | undefined;
+    const raw = emit.mock.contexts.find((value) => value instanceof HttpServer) as HttpServer | undefined;
     expect(raw).toBeDefined();
     expect(() => raw!.emit('error', new Error('Simulated accept failure: EMFILE'))).not.toThrow();
-    expect(log).toHaveBeenCalledWith('Local WebSocket server error:', expect.any(Error));
+    expect(log).toHaveBeenCalledWith('Local HTTP server error:', expect.any(Error));
     const { a, b } = await players(server.port);
     a.send({ kind: 'deal', expectedSeq: 0, requestId: 21 });
     const accepted = await a.next();
