@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated 2026-12-05.
+Last updated 2026-12-06.
 
 ## What deadpan is
 
@@ -36,7 +36,10 @@ a shared password.
 - **Gameplay extras:** turn timers, a time bank, and pre-action buttons
   (check/fold, check, call X, call any).
 - **Mockups:** made in Claude Design; components here get restyled to match.
-
+- **PR review:** a GitHub Actions workflow runs Claude's code-review plugin on
+  each new pull request, using the owner's Claude subscription token. Built-in
+  Code Review and Approvals need a Team or Enterprise plan, so they are not
+  available here. Reviews are comments only, not a merge gate.
 - **Server shell (#3):** one Node process on `node:http` + `ws` serves the
   built client, `GET /healthz` and the table WebSocket at `/ws` on one port.
   Paths without a file extension fall back to `index.html` (client routes such
