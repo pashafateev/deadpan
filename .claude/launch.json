@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "client",
-      "runtimeExecutable": "env",
-      "runtimeArgs": ["-u", "PORT", "pnpm", "dev"],
+      "runtimeExecutable": "node",
+      "runtimeArgs": [".claude/dev-preview.mjs"],
       "port": 5173
     },
     {
