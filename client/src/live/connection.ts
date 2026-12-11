@@ -28,8 +28,21 @@ export interface ConnectionState {
   error: ConnectionError | null;
 }
 
-export function getServerUrl(configured?: string): string {
-  return configured?.trim() || 'ws://127.0.0.1:3001';
+/**
+ * The configured address (VITE_SERVER_URL) wins. Otherwise use /ws on the page's
+ * own origin: the server serves the built client on the same port, and in
+ * development Vite proxies /ws to it.
+ */
+export function getServerUrl(
+  configured?: string,
+  page: { protocol: string; host: string } | undefined = globalThis.location,
+): string {
+  const trimmed = configured?.trim();
+  if (trimmed) return trimmed;
+  if (page && (page.protocol === 'http:' || page.protocol === 'https:')) {
+    return `${page.protocol === 'https:' ? 'wss' : 'ws'}://${page.host}/ws`;
+  }
+  return 'ws://127.0.0.1:3001/ws';
 }
 
 const CONNECTION_ERROR: ConnectionError = {

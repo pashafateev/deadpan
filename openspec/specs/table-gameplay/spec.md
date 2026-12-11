@@ -227,11 +227,16 @@ connection is unavailable. It SHALL support a configurable server address.
 
 ### Requirement: Development-only access boundary
 
-The game server SHALL accept local loopback connections only for this milestone.
-Each fixed development player SHALL have at most one active controlling
-connection. The development screen SHALL identify this unauthenticated mode as
-unsuitable for remote or public play. Browser handshakes SHALL require a loopback
-web Origin; native local clients without Origin SHALL remain permitted.
+In development the game server SHALL accept local loopback connections only.
+Production mode (`NODE_ENV=production`) SHALL listen publicly and require every
+server setting, but it is not access control and SHALL NOT be deployed publicly
+before authentication lands. Each fixed development player SHALL have at most
+one active controlling connection. The development screen SHALL identify this
+unauthenticated mode as unsuitable for remote or public play. In development,
+browser handshakes SHALL require a loopback web Origin, or one listed in
+`ALLOWED_ORIGINS` when that is set, and native local clients without Origin SHALL remain
+permitted. In production, handshakes SHALL require an Origin listed in
+`ALLOWED_ORIGINS`, and handshakes without an Origin SHALL be rejected.
 
 #### Scenario: Attempt duplicate control
 - **WHEN** another connection selects a development player that is already
@@ -246,6 +251,12 @@ web Origin; native local clients without Origin SHALL remain permitted.
 #### Scenario: Reject a foreign web page
 - **WHEN** a WebSocket handshake carries a foreign, opaque, or malformed browser Origin
 - **THEN** it is rejected before it can claim a development player
+
+#### Scenario: Start in production mode
+- **WHEN** the game server starts with `NODE_ENV=production`
+- **THEN** it exits listing every missing required setting, or listens on all
+  interfaces when all are set
+- **AND** it rejects WebSocket handshakes whose Origin is missing or not allowed
 
 ### Requirement: Visible connection presence
 

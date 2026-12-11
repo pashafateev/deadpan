@@ -14,8 +14,9 @@ pnpm install
 pnpm dev
 ```
 
-This opens the playground at http://localhost:5173: a table filled with fake
-data, with controls to switch between game states and player counts. The dev
+This starts the game server and opens the playground at http://localhost:5173:
+a table filled with fake data, with controls to switch between game states and
+player counts. The dev
 server also listens on your local network, so you can open the "Network" address
 it prints on your phone.
 
@@ -25,26 +26,21 @@ This is **unauthenticated local development**, not a version to expose publicly.
 The rules engine runs on the server; browsers receive only their private table
 views. The fake-data playground remains available without the server.
 
-After `pnpm install`, use two terminals:
+After `pnpm install`, one command starts the game server and the Vite client:
 
 ```bash
-# Terminal 1: local game server at ws://127.0.0.1:3001
-pnpm dev:server
-```
-
-```bash
-# Terminal 2: Vite client
 pnpm dev
 ```
 
 1. Open http://localhost:5173/live in two browser tabs on the **same computer**.
-   If port 5173 is occupied, use `/live` on the **Local** address Vite prints.
+   Vite proxies the table's WebSocket (`/ws`) to the game server at
+   `127.0.0.1:3001`.
 2. Choose Alex in one tab and Sam in the other, then connect both. Each fixed
    player can have only one active controlling tab.
 3. Deal the first hand. Use the real betting controls in whichever tab has the
    turn; the other tab receives the resulting private snapshot automatically.
 4. After a fold or showdown, deal another hand manually. Stacks carry forward
-   and the button moves. If someone busts, restart the server to reset the
+   and the button moves. If someone busts, restart `pnpm dev` to reset the
    development fixture, then deliberately reconnect both tabs.
 
 Both players must be connected and have chips before a deal. If a tab disconnects,
@@ -53,26 +49,60 @@ view. The other tab sees the disconnected seat without changing chips or turns.
 There are no turn deadlines, automatic reconnects, pre-actions, database,
 or new step-by-step animations. Restarting the server loses the game.
 
-The game server binds only `127.0.0.1`; phones cannot join this live fixture
-over the network. Test phone layout by resizing a browser to 375x812. The
+In development the game server binds only `127.0.0.1`, and the Vite proxy
+refuses `/ws` for anything but this computer, so phones cannot join this live
+fixture over the network. Test phone layout by resizing a browser to 375x812. The
 network-accessible fake-data playground is unaffected.
 
-Browser WebSocket connections must originate from loopback HTTP/HTTPS pages
-(`localhost`, `127.0.0.1`, or `::1`). Use Vite's **Local** address, not its
-**Network** address. Native local tools can connect without an Origin header;
-this is not authentication.
+In development, browser WebSocket connections must originate from loopback
+HTTP/HTTPS pages (`localhost`, `127.0.0.1`, or `::1`), unless `ALLOWED_ORIGINS`
+is set. Use Vite's **Local** address, not its **Network** address. Native local
+tools can connect without an Origin header; this is not authentication.
 
-To use another local port, configure both ends:
+### The built server
 
-```bash
-# Server terminal
-PORT=3002 pnpm dev:server
-# Client terminal
-VITE_SERVER_URL=ws://127.0.0.1:3002 pnpm dev
-```
+`pnpm build` builds the client and the server (`server/dist/index.js`). `pnpm start`
+then serves the built client, `GET /healthz` and the WebSocket on one port: open
+http://localhost:3001/live in two tabs and play as above. The built client is
+served in every mode, not only production.
 
-The browser uses standard WebSocket APIs and reads `VITE_SERVER_URL` at Vite
-startup/build time; it defaults to `ws://127.0.0.1:3001`. No secret is required.
+### Server settings
+
+The server reads these environment variables. In development none is required,
+but one that is set must be valid, or the server exits at startup with a list of
+the problems. In production mode all five are required (see below).
+
+| Variable | Development default | In production |
+|---|---|---|
+| `PORT` | `3001` | Required. Digits only. The port for the client, `/healthz` and `/ws`; `pnpm dev` proxies to it. |
+| `DATA_DIR` | `.data/` at the repo root (gitignored) | Required. Where data goes. Created at startup; nothing is stored yet (#4). |
+| `TABLE_PASSWORD` | unset | Required, not blank. The shared password. Unused until the password gate (#5). |
+| `SESSION_SECRET` | unset | Required, at least 32 characters. Unused until #5. |
+| `ALLOWED_ORIGINS` | loopback pages | Required. Comma-separated browser origins allowed to open `/ws`, such as `https://deadpan.example`. In development, if set, it replaces the loopback default. |
+
+Never commit real values. To move the local server, `PORT=3002 pnpm dev` moves
+both the server and Vite's proxy; `PORT=3002 pnpm dev:server` runs the server
+alone. `VITE_SERVER_URL` (for example `ws://127.0.0.1:3002/ws`) still overrides
+the client's default of `/ws` on the page's own origin.
+
+### Production mode
+
+Set `NODE_ENV=production` and run `node server/dist/index.js` (or `pnpm start`)
+after `pnpm build`. Production mode differs from development in three ways:
+
+- The server listens on `0.0.0.0`, so a container or Fly's proxy can reach it.
+  Development listens on `127.0.0.1` only.
+- All five variables above are required. A missing or invalid one stops startup
+  with every problem listed in one error; secret values are never printed.
+- `ALLOWED_ORIGINS` is enforced by exact match, and a WebSocket connection with
+  no `Origin` header is refused.
+
+> **Do not deploy this publicly before the password gate (#5) exists.** Production
+> mode has no authentication: anyone who can reach the server can join the table.
+> The origin check is not access control. It only stops other websites' pages in
+> a browser from connecting; any script can send whatever `Origin` header it likes.
+> `TABLE_PASSWORD` and `SESSION_SECRET` are required but unused until #5.
+
 Production password/session access, persistent recovery, hosting, and automatic
 sleep/wake are later work in issues #5, #9, #11, and #13.
 
@@ -80,9 +110,11 @@ Other commands:
 
 - `pnpm test` runs the tests.
 - `pnpm typecheck` checks types in every package.
-- `pnpm build` builds the client.
-- `pnpm --filter @deadpan/server build` typechecks and bundles the local server.
-- `pnpm --filter @deadpan/server start` runs that server build.
+- `pnpm build` builds the client and the server.
+- `pnpm start` runs the built server.
+- `pnpm dev:client` runs only Vite (the playground needs no server);
+  `pnpm dev:server` runs only the game server.
+- `pnpm --filter @deadpan/server build` typechecks and bundles just the server.
 
 ## Layout
 
@@ -92,11 +124,7 @@ Other commands:
   - `src/table/` has the table components and the layout and betting helpers.
   - `src/playground/` has the playground page and the fake tables it shows.
   - `src/styles/tokens.css` holds the colors and sizes to change when restyling.
-- `server/` holds the engine adapter, in-memory table room, and local WebSocket
-  transport with unit and real-socket integration tests. It uses
+- `server/` is one Node process (`node:http` + `ws`): the built client,
+  `GET /healthz` and the table WebSocket at `/ws` on one port, plus
+  env config, the engine adapter and the in-memory table room. It uses
   `@pokertools/engine@2.1.0`, not the upstream API application.
-
-The server foundation partially implements issue #3. Built-client serving,
-health checks, production environment/shutdown behavior, and a combined
-client/server development command remain deferred; do not scaffold a second
-server for those tasks.

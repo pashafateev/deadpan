@@ -1,24 +1,29 @@
 # Handoff
 
-Implementation state after `local-playable-hand` merged in
-[PR #24](https://github.com/pashafateev/deadpan/pull/24). The completed OpenSpec
-change is archived. This is a local-development milestone rather than the
-production launch. Update this file in the same PR as the change.
+Implementation state after the server skeleton (#3), which follows
+`local-playable-hand` from
+[PR #24](https://github.com/pashafateev/deadpan/pull/24). This is still a
+local-development milestone rather than the production launch. Update this file
+in the same PR as the change.
 
 ## Summary
 
 - **Built:** the existing table/playground plus a local two-player live screen,
-  server-only rules adapter, in-memory room, and loopback WebSocket transport.
+  server-only rules adapter, in-memory room, and one server process that serves
+  the built client, `GET /healthz` and the WebSocket at `/ws` on one port, with
+  env config and a production mode (`NODE_ENV=production`). `pnpm dev` runs
+  server and client together.
   `/` remains fake data; `/live` runs real hands in two tabs on one computer.
 - **Rules:** the user approved `@pokertools/engine@2.1.0`, engine only, after
   `poker-ts@1.5.0` failed short-all-in and side-pot tests. No rules fork and no
   upstream API/authentication/database/worker application was adopted.
 - **Not built:** production password/session access, stored player records,
   settings, seat modes, persistence, timers/pre-actions, automatic reconnect,
-  event playback, lobby, deployment, and sleep/wake. The server work only
-  partially implements #3; do not close launch issues on this basis.
-- **Checks in this worktree:** `pnpm test` passes 283 tests in 15 files
-  (156 client, 127 server); `pnpm typecheck`, `pnpm build`, and
+  event playback, lobby, deployment, and sleep/wake. `/healthz` reports only
+  that the process is up until #4 adds the database check.
+- **Checks in this worktree:** `pnpm test` passes 345 tests in 17 files
+  (158 client, 187 server);
+  `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass. There is no CI yet (#14).
 
 PR #24 review follow-up adds strict over-stack rejection, correlated request
@@ -38,22 +43,29 @@ for the completed milestone, [the gameplay spec](../openspec/specs/table-gamepla
 for current requirements, and [the recovery boundary](architecture.md#selected-engine-and-recovery-boundary)
 for the selected engine's supported APIs and remaining persistence work.
 
-The scope remains local-only and in-memory. Do not adopt the upstream API's
+The scope remains in-memory and unauthenticated. Do not adopt the upstream API's
 database/authentication/worker architecture or interpret this as launch-ready.
+
+**Do not deploy publicly before the password gate (#5) lands.** Production mode
+(`NODE_ENV=production`, listening on `0.0.0.0`) exists so #12 and #13 can work,
+but nothing in it stops a stranger from joining the table. The origin check is
+not access control, and the server does not block itself. See the
+[README](../README.md#production-mode).
 
 ## Picking up
 
 ```bash
 pnpm install
 pnpm typecheck && pnpm test && pnpm build
-pnpm --filter @deadpan/server build
-pnpm dev:server
+pnpm dev
 ```
 
-In a second terminal run `pnpm dev`, then open `/live` on Vite's printed Local
-address in two tabs, selecting Alex in one and Sam in the other. See the
-[README walkthrough](../README.md#local-two-player-game) for commands, port
-configuration, and connection limitations.
+`pnpm dev` starts the game server and Vite together; open
+http://localhost:5173/live in two tabs, selecting Alex in one and Sam in the
+other. `pnpm start` runs the built server, which serves the same thing at
+http://localhost:3001. See the
+[README walkthrough](../README.md#local-two-player-game) for commands, env
+variables, and connection limitations.
 
 `pnpm dev` also serves the playground at http://localhost:5173. Its menu switches
 between my turn, waiting, all-in run-out, showdown and not seated, for 2 to 9
@@ -78,7 +90,17 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
   - `room.ts`: fixed player metadata, controller bindings, manual hands, and
     synchronous version checking/application/publication.
   - `protocol.ts`: runtime validation of untrusted JSON.
-  - `server.ts` and `main.ts`: WebSocket transport and loopback-only startup.
+  - `server.ts`: `startServer`, one `node:http` server (`127.0.0.1` in
+    development, `0.0.0.0` in production) with the WebSocket at `/ws`,
+    `GET /healthz`, and the built client via `static.ts` (index.html fallback
+    for extensionless paths, nothing outside `client/dist`).
+  - `config.ts`: pure parsing of `PORT`, `DATA_DIR`, `TABLE_PASSWORD`,
+    `SESSION_SECRET` and `ALLOWED_ORIGINS`. All five are required when
+    `NODE_ENV=production`; none is required in development.
+  - `main.ts`: reads config (exits on invalid values), creates `DATA_DIR`
+    (default `.data/`, gitignored), starts the server, and closes it on
+    SIGINT/SIGTERM. #9 hooks table saving into that handler. It builds to
+    `server/dist/index.js`.
   - Tests cover deterministic edge hands, 200 generated sample hands, JSON
     recovery feasibility, privacy, rejection behavior, and actual sockets.
 - **`client/src/table/`**
@@ -94,6 +116,8 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
   transport toolbar, and snapshot-driven table integration. There is no
   optimistic game mutation or automatic reconnect.
 - **`client/src/main.tsx`** selects `/live` or the playground by pathname.
+- **`client/vite.config.ts`** proxies `/ws` to the game server (`PORT`,
+  default 3001) for loopback callers only.
 - **Styling** is a placeholder. Colors and sizes live in
   `client/src/styles/tokens.css`, ready for the mockups.
 
@@ -144,7 +168,7 @@ Dependencies stated in the issues:
 - #19 depends on #16 and #18.
 - #20 depends on #16.
 
-A workable order: #3, then #4, then #5, #6 and #7, then the core game (see
+#3 is done. A workable order: #4, then #5, #6 and #7, then the core game (see
 below), then #8 to #11, then #12 to #14.
 
 **The core local game shipped in PR #24; its `local-playable-hand` OpenSpec
@@ -197,7 +221,10 @@ settled, ask the user whether to update `docs/decisions.md` to match.
 - **Agent instructions:** Codex reads `AGENTS.md`, which doesn't exist; the
   conventions live in `CLAUDE.md`.
 - **Claude desktop app:** `.claude/launch.json` defines a `client` preview
-  (`pnpm dev`, port 5173).
+  (`pnpm dev` with `PORT` unset, port 5173) and a `built` preview
+  (`pnpm start`, port 3001, after `pnpm build`). The preview launcher sets
+  `PORT` to the preview's port, which would otherwise move the game server
+  onto Vite's port; `client/vite.config.ts` refuses that combination.
 - **GitHub accounts:** the repo belongs to `pashafateev`. The planning session
   for this project ran in a different folder (`rlig`), so notes saved there
   don't load here. Everything durable is in this repo.

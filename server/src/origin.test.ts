@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { isLocalDevelopmentOrigin } from './origin';
+import { isAllowedOrigin, isLocalDevelopmentOrigin, isWebOrigin } from './origin';
 
 describe('local development WebSocket origins', () => {
   test.each([
@@ -17,5 +17,37 @@ describe('local development WebSocket origins', () => {
     'http://localhost:5173/path', 'http://localhost:5173?query=1', 'http://localhost:5173#fragment',
   ])('rejects foreign, opaque, or malformed origins: %s', (origin) => {
     expect(isLocalDevelopmentOrigin(origin)).toBe(false);
+  });
+});
+
+describe('configured browser origins (ALLOWED_ORIGINS)', () => {
+  const allowed = ['https://deadpan.example', 'http://localhost:5173'];
+
+  test('without a list, the loopback default applies', () => {
+    expect(isAllowedOrigin('http://localhost:5174', null)).toBe(true);
+    expect(isAllowedOrigin('https://deadpan.example', null)).toBe(false);
+  });
+
+  test('with a list, only exact listed origins and native clients are allowed', () => {
+    expect(isAllowedOrigin('https://deadpan.example', allowed)).toBe(true);
+    expect(isAllowedOrigin('http://localhost:5173', allowed)).toBe(true);
+    expect(isAllowedOrigin(undefined, allowed)).toBe(true);
+    for (const origin of ['http://localhost:5174', 'https://deadpan.example.evil', 'http://deadpan.example', 'null']) {
+      expect(isAllowedOrigin(origin, allowed), origin).toBe(false);
+    }
+  });
+
+  test('in production a missing Origin is refused, and listed origins stay exact', () => {
+    expect(isAllowedOrigin(undefined, allowed, true)).toBe(false);
+    expect(isAllowedOrigin('https://deadpan.example', allowed, true)).toBe(true);
+    expect(isAllowedOrigin('http://localhost:5174', allowed, true)).toBe(false);
+  });
+
+  test.each([
+    ['https://deadpan.example', true], ['http://localhost:5173', true], ['https://deadpan.example:8443', true],
+    ['https://deadpan.example/', false], ['deadpan.example', false], ['*', false], ['null', false],
+    ['ws://deadpan.example', false], ['https://u@deadpan.example', false], ['https://Deadpan.example', false],
+  ] as const)('isWebOrigin(%j) is %s', (origin, expected) => {
+    expect(isWebOrigin(origin)).toBe(expected);
   });
 });

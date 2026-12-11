@@ -15,8 +15,13 @@ breaks the other fails to compile instead of failing during a game.
 `shared/src/table.ts` defines `TableSnapshot`, the table as one player is
 allowed to see it.
 
-**`server/`** is one Node process. The local milestone exposes only WebSocket;
-serving built app files on the same port is later #3 work. Its modules are:
+**`server/`** is one Node process (`node:http` + `ws`). On one port it serves
+the built client (`client/dist`, with an `index.html` fallback for client
+routes), `GET /healthz`, and the table WebSocket at `/ws`. It listens on
+`127.0.0.1` in development and on `0.0.0.0` when `NODE_ENV=production`; the
+password gate does not exist yet, so a production server is open to anyone who
+can reach it. Config comes from environment variables (`server/src/config.ts`).
+It builds to `server/dist/index.js`. Its modules are:
 
 - **Gate** (later): checks the shared password when someone connects, then gives their
   browser a session token so a refresh or reconnect doesn't ask again.
@@ -39,8 +44,10 @@ serving built app files on the same port is later #3 work. Its modules are:
   server exists, the playground fills it with fake data.
 - **Sound** (not built yet).
 
-The server address must be a setting, not assumed to be the page's own origin,
-so the app can be wrapped with Capacitor later if wanted.
+The server address must be a setting, so the app can be wrapped with Capacitor
+later if wanted. It defaults to `/ws` on the page's own origin (the server
+serves the client, and Vite proxies `/ws` in development); `VITE_SERVER_URL`
+overrides it.
 
 ## Selected engine and recovery boundary
 
@@ -121,9 +128,12 @@ This is memory compaction, not persistent recovery.
 - Publication failures are isolated per controller after commit. An unusable
   view/socket closes; healthy peers receive the applied game revision instead of
   an error falsely claiming the accepted action failed.
-- Browser WebSocket origins must be HTTP/HTTPS loopback origins. Native local
-  tools may omit Origin. A permanent server-error listener handles errors after
-  startup; this does not add public hosting or production authentication.
+- In development, browser WebSocket origins must be HTTP/HTTPS loopback
+  origins, or exactly the origins listed in `ALLOWED_ORIGINS` when it is set.
+  Native local tools may omit Origin. In production (`NODE_ENV=production`),
+  `ALLOWED_ORIGINS` is required, matched exactly, and a connection with no
+  Origin is refused. This is not authentication, since any script can send any
+  Origin. A permanent server-error listener handles errors after startup.
 - Restarting the server resets the table and version. Persistent recovery,
   automatic reconnect, timers, production access, and animation events remain
   separate changes.
