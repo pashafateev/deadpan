@@ -11,6 +11,10 @@ export interface ServerConfig {
   sessionSecret: string | null;
   /** Exact browser origins allowed to open the WebSocket; null keeps the loopback default. */
   allowedOrigins: string[] | null;
+  /** NODE_ENV is "production": every variable is required and nothing falls back to a default. */
+  production: boolean;
+  /** Interface to listen on: all of them in production, loopback only otherwise. */
+  host: string;
 }
 
 export class ConfigError extends Error {
@@ -22,21 +26,29 @@ export class ConfigError extends Error {
 
 export const DEFAULT_PORT = 3001;
 const MIN_SESSION_SECRET_LENGTH = 32;
+const REQUIRED_IN_PRODUCTION = ['PORT', 'DATA_DIR', 'TABLE_PASSWORD', 'SESSION_SECRET', 'ALLOWED_ORIGINS'];
 
 /**
  * Reads deployment config from environment variables. Pure: callers pass the
  * environment and machine-specific defaults. Every problem is collected so
  * startup can report them together, and secret values are never echoed.
  *
- * Nothing is required yet: TABLE_PASSWORD and SESSION_SECRET become required
- * when the password gate (#5) starts using them. A variable that is set must
- * still be valid, because a blank or malformed value is almost always a typo.
+ * In development nothing is required. In production (NODE_ENV=production)
+ * all of REQUIRED_IN_PRODUCTION must be set, so a deployment never silently
+ * runs on a development default. A variable that is set must always be valid,
+ * because a blank or malformed value is almost always a typo.
  */
 export function parseConfig(
   env: Record<string, string | undefined>,
   defaults: { dataDir: string },
 ): ServerConfig {
   const problems: string[] = [];
+  const production = env.NODE_ENV === 'production';
+  if (production) {
+    for (const name of REQUIRED_IN_PRODUCTION) {
+      if (env[name] === undefined) problems.push(`${name} is required in production.`);
+    }
+  }
   const present = (name: string): string | undefined => {
     const value = env[name];
     if (value === undefined) return undefined;
@@ -76,5 +88,8 @@ export function parseConfig(
   }
 
   if (problems.length > 0) throw new ConfigError(problems);
-  return { port, dataDir, tablePassword, sessionSecret, allowedOrigins };
+  return {
+    port, dataDir, tablePassword, sessionSecret, allowedOrigins, production,
+    host: production ? '0.0.0.0' : '127.0.0.1',
+  };
 }

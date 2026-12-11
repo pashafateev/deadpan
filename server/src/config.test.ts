@@ -11,6 +11,8 @@ describe('server config from environment variables', () => {
       tablePassword: null,
       sessionSecret: null,
       allowedOrigins: null,
+      production: false,
+      host: '127.0.0.1',
     });
   });
 
@@ -27,6 +29,56 @@ describe('server config from environment variables', () => {
       tablePassword: 'river',
       sessionSecret: 's'.repeat(32),
       allowedOrigins: ['https://deadpan.example', 'http://localhost:5173'],
+      production: false,
+      host: '127.0.0.1',
+    });
+  });
+
+  describe('in production (NODE_ENV=production)', () => {
+    const production = {
+      NODE_ENV: 'production',
+      PORT: '8080',
+      DATA_DIR: '/var/lib/deadpan',
+      TABLE_PASSWORD: 'river',
+      SESSION_SECRET: 's'.repeat(32),
+      ALLOWED_ORIGINS: 'https://deadpan.example',
+    };
+
+    test('listens on all interfaces', () => {
+      expect(parseConfig(production, defaults)).toMatchObject({ production: true, host: '0.0.0.0', port: 8080 });
+    });
+
+    test.each(['development', 'test', ''])('NODE_ENV=%j is not production', (NODE_ENV) => {
+      expect(parseConfig({ NODE_ENV }, defaults)).toMatchObject({ production: false, host: '127.0.0.1' });
+    });
+
+    test('reports every missing variable together, without defaults', () => {
+      try {
+        parseConfig({ NODE_ENV: 'production' }, defaults);
+        expect.unreachable();
+      } catch (error) {
+        expect(error).toBeInstanceOf(ConfigError);
+        expect((error as ConfigError).problems).toEqual([
+          'PORT is required in production.',
+          'DATA_DIR is required in production.',
+          'TABLE_PASSWORD is required in production.',
+          'SESSION_SECRET is required in production.',
+          'ALLOWED_ORIGINS is required in production.',
+        ]);
+      }
+    });
+
+    test.each(['PORT', 'DATA_DIR', 'TABLE_PASSWORD', 'SESSION_SECRET', 'ALLOWED_ORIGINS'])('requires %s', (name) => {
+      expect(() => parseConfig({ ...production, [name]: undefined }, defaults)).toThrow(new RegExp(`${name} is required`));
+    });
+
+    test('missing variables are reported alongside other problems', () => {
+      try {
+        parseConfig({ ...production, TABLE_PASSWORD: undefined, SESSION_SECRET: 'short' }, defaults);
+        expect.unreachable();
+      } catch (error) {
+        expect((error as ConfigError).problems).toHaveLength(2);
+      }
     });
   });
 

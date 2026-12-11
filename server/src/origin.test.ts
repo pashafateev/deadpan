@@ -37,6 +37,12 @@ describe('configured browser origins (ALLOWED_ORIGINS)', () => {
     }
   });
 
+  test('in production a missing Origin is refused, and listed origins stay exact', () => {
+    expect(isAllowedOrigin(undefined, allowed, true)).toBe(false);
+    expect(isAllowedOrigin('https://deadpan.example', allowed, true)).toBe(true);
+    expect(isAllowedOrigin('http://localhost:5174', allowed, true)).toBe(false);
+  });
+
   test.each([
     ['https://deadpan.example', true], ['http://localhost:5173', true], ['https://deadpan.example:8443', true],
     ['https://deadpan.example/', false], ['deadpan.example', false], ['*', false], ['null', false],

@@ -11,12 +11,16 @@ import { send, serveStatic } from './static';
 export const WEBSOCKET_PATH = '/ws';
 
 interface ServerOptions {
+  /** Interface to listen on; defaults to loopback. */
+  host?: string;
   port?: number;
   room?: TableRoom;
   /** The built client (client/dist). Without one, only /healthz and /ws work. */
   staticDir?: string;
   /** Exact browser origins for the WebSocket; null or omitted keeps the loopback default. */
   allowedOrigins?: readonly string[] | null;
+  /** Refuses WebSocket connections that send no Origin header. */
+  production?: boolean;
 }
 
 function rejectUpgrade(socket: Duplex, status: 401 | 404, text: string) {
@@ -32,14 +36,12 @@ function pathOf(request: IncomingMessage): string | null {
 }
 
 /**
- * One loopback-only process: the built client, GET /healthz, and the table
- * WebSocket at /ws, all on one port. Unauthenticated until the gate (#5);
- * there is deliberately no public host option.
+ * One process: the built client, GET /healthz, and the table WebSocket at
+ * /ws, all on one port. Unauthenticated until the gate (#5).
  */
-export async function startLocalServer({
-  port = 3001, room = new TableRoom(), staticDir, allowedOrigins = null,
+export async function startServer({
+  host = '127.0.0.1', port = 3001, room = new TableRoom(), staticDir, allowedOrigins = null, production = false,
 }: ServerOptions = {}) {
-  const host = '127.0.0.1';
   const http = createServer((request, response) => {
     const pathname = pathOf(request);
     if (pathname === null) return send(response, 400, 'Bad request.');
@@ -68,7 +70,7 @@ export async function startLocalServer({
   http.on('upgrade', (request, socket, head) => {
     socket.on('error', () => socket.destroy());
     if (pathOf(request) !== WEBSOCKET_PATH) return rejectUpgrade(socket, 404, 'Not Found');
-    if (!isAllowedOrigin(request.headers.origin, allowedOrigins)) return rejectUpgrade(socket, 401, 'Unauthorized');
+    if (!isAllowedOrigin(request.headers.origin, allowedOrigins, production)) return rejectUpgrade(socket, 401, 'Unauthorized');
     server.handleUpgrade(request, socket, head, (ws) => server.emit('connection', ws, request));
   });
   server.on('connection', (socket) => {
@@ -96,7 +98,7 @@ export async function startLocalServer({
         } else {
           // Never send an engine exception (which may include private state)
           // back over the connection.
-          console.error('Local table request failed:', error);
+          console.error('Table request failed:', error);
           send({
             kind: 'error', code: 'internal-error', message: 'The table could not process that request.',
             ...(replyTo === undefined ? {} : { replyTo }),
@@ -105,17 +107,17 @@ export async function startLocalServer({
       }
     });
   });
-  server.on('error', (error) => console.error('Local WebSocket server error:', error));
+  server.on('error', (error) => console.error('WebSocket server error:', error));
   await new Promise<void>((resolve, reject) => {
     http.once('error', reject);
     http.listen(port, host, () => {
       http.off('error', reject);
-      http.on('error', (error) => console.error('Local HTTP server error:', error));
+      http.on('error', (error) => console.error('HTTP server error:', error));
       resolve();
     });
   });
   const address = http.address();
-  if (!address || typeof address === 'string') throw new Error('Expected a loopback TCP address');
+  if (!address || typeof address === 'string') throw new Error('Expected a TCP address');
   let closing: Promise<void> | undefined;
   return {
     host,

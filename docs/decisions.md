@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated 2026-12-06.
+Last updated 2026-12-10.
 
 ## What deadpan is
 
@@ -48,16 +48,43 @@ a shared password.
   Vite; `VITE_SERVER_URL` still overrides it.
 - **Server config:** `PORT`, `DATA_DIR`, `TABLE_PASSWORD`, `SESSION_SECRET`
   and `ALLOWED_ORIGINS` come from the environment, parsed by one pure function.
-  None is required until something uses it: the password gate (#5) makes
-  `TABLE_PASSWORD` and `SESSION_SECRET` required. A variable that is set but
-  blank or malformed stops startup with every problem listed, without echoing
-  secrets. `SESSION_SECRET` must be at least 32 characters. `ALLOWED_ORIGINS`
-  is a list of exact origins and replaces the loopback default.
+  A variable that is set but blank or malformed stops startup with every
+  problem listed, without echoing secrets. `PORT` is digits only and
+  `SESSION_SECRET` must be at least 32 characters. In development none is
+  required. `ALLOWED_ORIGINS` is a list of exact origins; if set in
+  development it replaces the loopback check.
+- **Production mode:** `NODE_ENV=production` switches the server into
+  production mode. One switch covers everything that has to differ for hosting
+  (#12, #13), so nothing else needs its own flag. The entries below describe
+  what it changes; development is the default and needs no setup.
+- **Required in production:** in production mode all five variables are
+  required and reported together in one error, with the same validation as in
+  development. A Fly deploy that is missing `DATA_DIR` would otherwise write the
+  database inside the container and lose it on every restart, and the secrets
+  get set up before the password gate (#5) needs them.
+- **Listen address:** the server listens on `0.0.0.0` in production mode and on
+  `127.0.0.1` otherwise. Docker (#12) and Fly's proxy (#13) cannot reach a
+  loopback address inside the container; nowhere else should be exposed. Vite
+  still proxies `/ws` only for loopback callers. The function is named
+  `startServer` because it can now be public.
+- **Missing Origin in production:** an allowlisted `Origin` must match exactly,
+  and a WebSocket connection with no `Origin` is refused. This is not real
+  protection, since any script can send any `Origin` header; it only keeps
+  other websites' pages and careless non-browser clients out. Real access
+  control is the password gate (#5). In development a missing Origin is still
+  accepted, for local tools, and `ALLOWED_ORIGINS` is optional.
+- **Do not deploy before #5:** production mode does not block itself, because
+  there is nothing yet to check. Until the password gate exists, a production
+  server is open to anyone who can reach it. This is recorded as a README warning
+  and a handoff note, not enforced in code.
+- **Built client always served:** the server serves `client/dist` in every
+  mode, not only production, so `pnpm build && pnpm start` is a realistic local
+  test of the deployed shape without setting five variables. If the client is
+  not built, a 404 says to run `pnpm build`.
+- **Server build output:** the server builds to `server/dist/index.js`, as the
+  Dockerfile issue (#12) expects. `pnpm start` runs that file.
 - **Local data:** `DATA_DIR` defaults to `.data/` at the repo root, which is
   gitignored.
-- **Bind address:** the server still binds only `127.0.0.1`, and Vite proxies
-  `/ws` only for loopback callers. Listening on other addresses (phones, Fly)
-  waits for the password gate (#5) and hosting (#13).
 
 ## Architecture direction
 

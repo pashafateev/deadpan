@@ -1,9 +1,9 @@
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { ConfigError, parseConfig } from './config';
-import { startLocalServer, WEBSOCKET_PATH } from './server';
+import { startServer, WEBSOCKET_PATH } from './server';
 
-// Both src/main.ts (tsx) and dist/main.js (built) sit two levels below the repo root.
+// Both src/main.ts (tsx) and dist/index.js (built) sit two levels below the repo root.
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 
 async function main() {
@@ -18,13 +18,15 @@ async function main() {
   // Nothing is stored yet; #4 puts the SQLite database here.
   await mkdir(config.dataDir, { recursive: true });
 
-  const server = await startLocalServer({
+  const server = await startServer({
+    host: config.host,
     port: config.port,
     staticDir: `${repoRoot}client/dist`,
     allowedOrigins: config.allowedOrigins,
+    production: config.production,
   });
   console.log(`deadpan server: http://${server.host}:${server.port} (WebSocket ${WEBSOCKET_PATH}, health /healthz)`);
-  console.log('Unauthenticated, in-memory development only. Restarting resets the table.');
+  if (!config.production) console.log('Unauthenticated, in-memory development only. Restarting resets the table.');
 
   // Later work (#9) saves the table here before exit.
   const stop = () => {

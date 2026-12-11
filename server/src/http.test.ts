@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import WebSocket from 'ws';
 import type { ServerMessage } from '@deadpan/shared';
-import { startLocalServer } from './server';
+import { startServer } from './server';
 
 const INDEX = '<!doctype html><title>deadpan</title><div id="root"></div>';
 let staticDir: string;
@@ -23,8 +23,8 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-async function start(options: Parameters<typeof startLocalServer>[0] = {}) {
-  const server = await startLocalServer({ port: 0, staticDir, ...options });
+async function start(options: Parameters<typeof startServer>[0] = {}) {
+  const server = await startServer({ port: 0, staticDir, ...options });
   cleanups.push(server.close);
   return { ...server, url: `http://127.0.0.1:${server.port}` };
 }
@@ -134,5 +134,18 @@ describe('WebSocket on the same port as the client', () => {
     await expect(open(ws, 'https://deadpan.example')).resolves.toBeInstanceOf(WebSocket);
     await expect(open(ws, server.url)).rejects.toThrow('Unexpected server response: 401');
     await expect(open(ws, 'https://evil.example')).rejects.toThrow('Unexpected server response: 401');
+  });
+
+  test('in development a connection without an Origin header is accepted', async () => {
+    const server = await start();
+    await expect(open(`ws://127.0.0.1:${server.port}/ws`)).resolves.toBeInstanceOf(WebSocket);
+  });
+
+  test('production listens on the configured host and refuses a connection without an Origin header', async () => {
+    const server = await start({ host: '0.0.0.0', production: true, allowedOrigins: ['https://deadpan.example'] });
+    expect(server.host).toBe('0.0.0.0');
+    const ws = `ws://127.0.0.1:${server.port}/ws`;
+    await expect(open(ws, 'https://deadpan.example')).resolves.toBeInstanceOf(WebSocket);
+    await expect(open(ws)).rejects.toThrow('Unexpected server response: 401');
   });
 });

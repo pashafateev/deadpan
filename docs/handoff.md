@@ -9,9 +9,10 @@ in the same PR as the change.
 ## Summary
 
 - **Built:** the existing table/playground plus a local two-player live screen,
-  server-only rules adapter, in-memory room, and one loopback server process
-  that serves the built client, `GET /healthz` and the WebSocket at `/ws` on one
-  port, with env config. `pnpm dev` runs server and client together.
+  server-only rules adapter, in-memory room, and one server process that serves
+  the built client, `GET /healthz` and the WebSocket at `/ws` on one port, with
+  env config and a production mode (`NODE_ENV=production`). `pnpm dev` runs
+  server and client together.
   `/` remains fake data; `/live` runs real hands in two tabs on one computer.
 - **Rules:** the user approved `@pokertools/engine@2.1.0`, engine only, after
   `poker-ts@1.5.0` failed short-all-in and side-pot tests. No rules fork and no
@@ -20,8 +21,8 @@ in the same PR as the change.
   settings, seat modes, persistence, timers/pre-actions, automatic reconnect,
   event playback, lobby, deployment, and sleep/wake. `/healthz` reports only
   that the process is up until #4 adds the database check.
-- **Checks in this worktree:** `pnpm test` passes 331 tests in 17 files
-  (158 client, 173 server);
+- **Checks in this worktree:** `pnpm test` passes 345 tests in 17 files
+  (158 client, 187 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass. There is no CI yet (#14).
 
@@ -42,8 +43,14 @@ for the completed milestone, [the gameplay spec](../openspec/specs/table-gamepla
 for current requirements, and [the recovery boundary](architecture.md#selected-engine-and-recovery-boundary)
 for the selected engine's supported APIs and remaining persistence work.
 
-The scope remains local-only and in-memory. Do not adopt the upstream API's
+The scope remains in-memory and unauthenticated. Do not adopt the upstream API's
 database/authentication/worker architecture or interpret this as launch-ready.
+
+**Do not deploy publicly before the password gate (#5) lands.** Production mode
+(`NODE_ENV=production`, listening on `0.0.0.0`) exists so #12 and #13 can work,
+but nothing in it stops a stranger from joining the table. The origin check is
+not access control, and the server does not block itself. See the
+[README](../README.md#production-mode).
 
 ## Picking up
 
@@ -83,14 +90,17 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
   - `room.ts`: fixed player metadata, controller bindings, manual hands, and
     synchronous version checking/application/publication.
   - `protocol.ts`: runtime validation of untrusted JSON.
-  - `server.ts`: one `node:http` server on `127.0.0.1` with the WebSocket at
-    `/ws`, `GET /healthz`, and the built client via `static.ts` (index.html
-    fallback for extensionless paths, nothing outside `client/dist`).
+  - `server.ts`: `startServer`, one `node:http` server (`127.0.0.1` in
+    development, `0.0.0.0` in production) with the WebSocket at `/ws`,
+    `GET /healthz`, and the built client via `static.ts` (index.html fallback
+    for extensionless paths, nothing outside `client/dist`).
   - `config.ts`: pure parsing of `PORT`, `DATA_DIR`, `TABLE_PASSWORD`,
-    `SESSION_SECRET` and `ALLOWED_ORIGINS`. None is required yet.
+    `SESSION_SECRET` and `ALLOWED_ORIGINS`. All five are required when
+    `NODE_ENV=production`; none is required in development.
   - `main.ts`: reads config (exits on invalid values), creates `DATA_DIR`
     (default `.data/`, gitignored), starts the server, and closes it on
-    SIGINT/SIGTERM. #9 hooks table saving into that handler.
+    SIGINT/SIGTERM. #9 hooks table saving into that handler. It builds to
+    `server/dist/index.js`.
   - Tests cover deterministic edge hands, 200 generated sample hands, JSON
     recovery feasibility, privacy, rejection behavior, and actual sockets.
 - **`client/src/table/`**
@@ -158,7 +168,7 @@ Dependencies stated in the issues:
 - #19 depends on #16 and #18.
 - #20 depends on #16.
 
-#3 is done in this PR. A workable order: #4, then #5, #6 and #7, then the core game (see
+#3 is done. A workable order: #4, then #5, #6 and #7, then the core game (see
 below), then #8 to #11, then #12 to #14.
 
 **The core local game shipped in PR #24; its `local-playable-hand` OpenSpec
@@ -196,10 +206,6 @@ settled, ask the user whether to update `docs/decisions.md` to match.
 ## Waiting on the user
 
 - **Mockups:** from Claude Design, using the brief in `docs/design-brief.md`.
-- **Bind address for hosting:** the server binds only `127.0.0.1`. Fly (#13)
-  needs it reachable from the Fly proxy, which means a non-loopback listen
-  address (and real `ALLOWED_ORIGINS`) once the password gate (#5) exists.
-  How that is switched on (an env var, or a production mode) is undecided.
 - **Deferred decisions:** the open questions at the end of
   `docs/architecture.md`, such as showdown rules, timer lengths and how long a
   disconnected player keeps their seat.
