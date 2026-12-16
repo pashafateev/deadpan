@@ -90,9 +90,9 @@ a shared password.
   `table_state`, replacing the nightly results file. Uses Node 26's built-in
   `node:sqlite` (`DatabaseSync`) instead of `better-sqlite3` so neither local
   dev nor the Docker image (#12) needs native addon compilation. Opens with WAL
-  mode and foreign keys enabled, running numbered migrations in transactions
-  tracked by `PRAGMA user_version`. `GET /healthz` checks the database with
-  `SELECT 1` and returns 503 on failure.
+  mode, foreign keys, and a 5s busy timeout enabled, running numbered migrations
+  in transactions tracked by `PRAGMA user_version`. `GET /healthz` checks the
+  database with `SELECT 1` and returns 503 on failure.
 
 ## Architecture direction
 

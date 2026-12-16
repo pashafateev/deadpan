@@ -171,7 +171,7 @@ A hand from start to finish:
 5. At showdown, everyone still in shows their cards. Each pot is paid out
    separately, side pots first and the main pot last. A player who wins because
    everyone folded can choose to show.
-6. The result goes into the night's results file, and the next hand starts
+6. The result goes into the SQLite database, and the next hand starts
    after a short pause.
 
 **The server sets the pace of big moments.** Pauses between streets and hands

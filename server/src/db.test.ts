@@ -16,9 +16,10 @@ const userVersion = (db: ReturnType<typeof openDb>) =>
   (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
 
 describe('openDb', () => {
-  test('uses WAL and runs migrations in order', () => {
+  test('uses WAL, sets busy_timeout, and runs migrations in order', () => {
     const db = openDb(path, ['CREATE TABLE a (x)', 'INSERT INTO a VALUES (1)']);
     expect(db.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'wal' });
+    expect(db.prepare('PRAGMA busy_timeout').get()).toEqual({ timeout: 5000 });
     expect(userVersion(db)).toBe(2);
     expect(db.prepare('SELECT x FROM a').all()).toEqual([{ x: 1 }]);
     db.close();
@@ -39,6 +40,15 @@ describe('openDb', () => {
     const db = openDb(path, ['CREATE TABLE a (x)']);
     expect(userVersion(db)).toBe(1);
     expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'b'").get()).toBeUndefined();
+    db.close();
+  });
+
+  test('preserves the original error when a failing migration auto-aborts its transaction', () => {
+    expect(() => openDb(path, [
+      'CREATE TABLE a (x INTEGER UNIQUE ON CONFLICT ROLLBACK); INSERT INTO a VALUES (1); INSERT INTO a VALUES (1);',
+    ])).toThrow(/UNIQUE/);
+    const db = openDb(path, []);
+    expect(userVersion(db)).toBe(0);
     db.close();
   });
 
@@ -65,17 +75,17 @@ describe('initial schema (migration 1)', () => {
     reopened.close();
   });
 
-  test('enforces case-insensitive unique player name_key', () => {
+  test('enforces unique player name_key', () => {
     const db = openDb(path);
     const insert = db.prepare(
       'INSERT INTO players (id, name, name_key, avatar, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)',
     );
     insert.run('p1', 'Mike', 'mike', '🦊', 1000, 1000);
-    expect(() => insert.run('p2', 'MIKE', 'Mike', '🐼', 1001, 1001)).toThrow(/UNIQUE/);
+    expect(() => insert.run('p2', 'MIKE', 'mike', '🐼', 1001, 1001)).toThrow(/UNIQUE/);
     db.close();
   });
 
-  test('enforces night_results primary key, buy_ins foreign keys, and single table_state row', () => {
+  test('enforces night_results primary key, buy_ins foreign keys, night cascade delete, and single table_state row', () => {
     const db = openDb(path);
     db.prepare('INSERT INTO players (id, name, name_key, avatar, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run('p1', 'Alex', 'alex', '🦊', 1000, 1000);
@@ -91,6 +101,12 @@ describe('initial schema (migration 1)', () => {
     );
     insertBuyIn.run('b1', 'n1', 'p1', 1000, null, 1000);
     expect(() => insertBuyIn.run('b2', 'n1', 'missing', 1000, null, 1001)).toThrow(/FOREIGN KEY/);
+
+    // Deleting a player with history is refused, while deleting an unplayed night cascades its child rows.
+    expect(() => db.prepare('DELETE FROM players WHERE id = ?').run('p1')).toThrow(/FOREIGN KEY/);
+    db.prepare('DELETE FROM nights WHERE id = ?').run('n1');
+    expect(db.prepare('SELECT * FROM buy_ins').all()).toEqual([]);
+    expect(db.prepare('SELECT * FROM night_results').all()).toEqual([]);
 
     const insertState = db.prepare('INSERT INTO table_state (seq, state_json, updated_at) VALUES (?, ?, ?)');
     insertState.run(1, '{}', 1000);

@@ -22,8 +22,8 @@ in the same PR as the change.
 - **Not built:** production password/session access, stored player records,
   settings, seat modes, live table save/restore (#9), timers/pre-actions,
   automatic reconnect, event playback, lobby, deployment, and sleep/wake.
-- **Checks in this worktree:** `pnpm test` passes 353 tests in 18 files
-  (158 client, 195 server);
+- **Checks in this worktree:** `pnpm test` passes 354 tests in 18 files
+  (158 client, 196 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass. There is no CI yet (#14).
 

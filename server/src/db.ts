@@ -1,11 +1,11 @@
 import { DatabaseSync } from 'node:sqlite';
 
 /** Schema migrations; migration N is MIGRATIONS[N - 1]. Append only, never edit a shipped one. */
-export const MIGRATIONS: string[] = [
+const MIGRATIONS: readonly string[] = [
   `CREATE TABLE players (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
-    name_key TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    name_key TEXT NOT NULL UNIQUE,
     avatar TEXT NOT NULL,
     created_at INTEGER NOT NULL,
     last_seen_at INTEGER NOT NULL
@@ -21,7 +21,7 @@ export const MIGRATIONS: string[] = [
   );
 
   CREATE TABLE night_results (
-    night_id TEXT NOT NULL REFERENCES nights(id),
+    night_id TEXT NOT NULL REFERENCES nights(id) ON DELETE CASCADE,
     player_id TEXT NOT NULL REFERENCES players(id),
     stack INTEGER NOT NULL,
     PRIMARY KEY (night_id, player_id)
@@ -29,7 +29,7 @@ export const MIGRATIONS: string[] = [
 
   CREATE TABLE buy_ins (
     id TEXT PRIMARY KEY,
-    night_id TEXT NOT NULL REFERENCES nights(id),
+    night_id TEXT NOT NULL REFERENCES nights(id) ON DELETE CASCADE,
     player_id TEXT NOT NULL REFERENCES players(id),
     amount INTEGER NOT NULL,
     granted_by TEXT REFERENCES players(id),
@@ -49,11 +49,12 @@ export const MIGRATIONS: string[] = [
  * migration runs in its own transaction, and PRAGMA user_version records the
  * last one applied, so a failed migration leaves the database at the one before.
  */
-export function openDb(path: string, migrations = MIGRATIONS): DatabaseSync {
+export function openDb(path: string, migrations: readonly string[] = MIGRATIONS): DatabaseSync {
   const db = new DatabaseSync(path);
   try {
     db.exec('PRAGMA journal_mode = WAL');
     db.exec('PRAGMA foreign_keys = ON');
+    db.exec('PRAGMA busy_timeout = 5000');
     const { user_version: current } = db.prepare('PRAGMA user_version').get() as { user_version: number };
     if (current > migrations.length) {
       throw new Error(`Database ${path} is at schema version ${current}, newer than this app's ${migrations.length}.`);
@@ -65,7 +66,7 @@ export function openDb(path: string, migrations = MIGRATIONS): DatabaseSync {
         db.exec(`PRAGMA user_version = ${current + index + 1}`);
         db.exec('COMMIT');
       } catch (error) {
-        db.exec('ROLLBACK');
+        if (db.isTransaction) db.exec('ROLLBACK');
         throw error;
       }
     }

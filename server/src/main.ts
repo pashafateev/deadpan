@@ -39,9 +39,19 @@ async function main() {
 
   // Later work (#9) saves the table here before exit.
   const stop = () => {
+    process.off('SIGINT', stop);
+    process.off('SIGTERM', stop);
     void server.close()
       .catch((error: unknown) => { console.error(error); process.exitCode = 1; })
-      .finally(() => db.close());
+      .finally(() => {
+        if (!db.isOpen) return;
+        try {
+          db.close();
+        } catch (error) {
+          console.error(error);
+          process.exitCode = 1;
+        }
+      });
   };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
