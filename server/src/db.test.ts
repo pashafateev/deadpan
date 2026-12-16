@@ -47,3 +47,54 @@ describe('openDb', () => {
     expect(() => openDb(path, ['CREATE TABLE a (x)'])).toThrow(/newer/);
   });
 });
+
+describe('initial schema (migration 1)', () => {
+  test('creates all five tables and is safe to reopen', () => {
+    const db = openDb(path);
+    expect(userVersion(db)).toBe(1);
+    const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[])
+      .map((row) => row.name);
+    expect(tables).toEqual(['buy_ins', 'night_results', 'nights', 'players', 'table_state']);
+    db.prepare('INSERT INTO players (id, name, name_key, avatar, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run('p1', 'Mike', 'mike', '🦊', 1000, 1000);
+    db.close();
+
+    const reopened = openDb(path);
+    expect(userVersion(reopened)).toBe(1);
+    expect(reopened.prepare('SELECT id, name FROM players').all()).toEqual([{ id: 'p1', name: 'Mike' }]);
+    reopened.close();
+  });
+
+  test('enforces case-insensitive unique player name_key', () => {
+    const db = openDb(path);
+    const insert = db.prepare(
+      'INSERT INTO players (id, name, name_key, avatar, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)',
+    );
+    insert.run('p1', 'Mike', 'mike', '🦊', 1000, 1000);
+    expect(() => insert.run('p2', 'MIKE', 'Mike', '🐼', 1001, 1001)).toThrow(/UNIQUE/);
+    db.close();
+  });
+
+  test('enforces night_results primary key, buy_ins foreign keys, and single table_state row', () => {
+    const db = openDb(path);
+    db.prepare('INSERT INTO players (id, name, name_key, avatar, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run('p1', 'Alex', 'alex', '🦊', 1000, 1000);
+    db.prepare('INSERT INTO nights (id, started_at, settings_json) VALUES (?, ?, ?)')
+      .run('n1', 1000, '{"smallBlind":10,"bigBlind":20}');
+
+    const insertResult = db.prepare('INSERT INTO night_results (night_id, player_id, stack) VALUES (?, ?, ?)');
+    insertResult.run('n1', 'p1', 1500);
+    expect(() => insertResult.run('n1', 'p1', 1600)).toThrow(/UNIQUE|PRIMARY KEY/);
+
+    const insertBuyIn = db.prepare(
+      'INSERT INTO buy_ins (id, night_id, player_id, amount, granted_by, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    );
+    insertBuyIn.run('b1', 'n1', 'p1', 1000, null, 1000);
+    expect(() => insertBuyIn.run('b2', 'n1', 'missing', 1000, null, 1001)).toThrow(/FOREIGN KEY/);
+
+    const insertState = db.prepare('INSERT INTO table_state (seq, state_json, updated_at) VALUES (?, ?, ?)');
+    insertState.run(1, '{}', 1000);
+    expect(() => insertState.run(2, '{}', 1001)).toThrow(/CHECK/);
+    db.close();
+  });
+});

@@ -1,7 +1,48 @@
 import { DatabaseSync } from 'node:sqlite';
 
 /** Schema migrations; migration N is MIGRATIONS[N - 1]. Append only, never edit a shipped one. */
-export const MIGRATIONS: string[] = [];
+export const MIGRATIONS: string[] = [
+  `CREATE TABLE players (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    name_key TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    avatar TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE nights (
+    id TEXT PRIMARY KEY,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    settings_json TEXT NOT NULL,
+    last_hand_ended_at INTEGER,
+    hands_played INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE night_results (
+    night_id TEXT NOT NULL REFERENCES nights(id),
+    player_id TEXT NOT NULL REFERENCES players(id),
+    stack INTEGER NOT NULL,
+    PRIMARY KEY (night_id, player_id)
+  );
+
+  CREATE TABLE buy_ins (
+    id TEXT PRIMARY KEY,
+    night_id TEXT NOT NULL REFERENCES nights(id),
+    player_id TEXT NOT NULL REFERENCES players(id),
+    amount INTEGER NOT NULL,
+    granted_by TEXT REFERENCES players(id),
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE table_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    seq INTEGER NOT NULL,
+    state_json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );`,
+];
 
 /**
  * Opens the SQLite database in WAL mode and brings it up to date. Each pending
@@ -12,6 +53,7 @@ export function openDb(path: string, migrations = MIGRATIONS): DatabaseSync {
   const db = new DatabaseSync(path);
   try {
     db.exec('PRAGMA journal_mode = WAL');
+    db.exec('PRAGMA foreign_keys = ON');
     const { user_version: current } = db.prepare('PRAGMA user_version').get() as { user_version: number };
     if (current > migrations.length) {
       throw new Error(`Database ${path} is at schema version ${current}, newer than this app's ${migrations.length}.`);
