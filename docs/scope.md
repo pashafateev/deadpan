@@ -62,5 +62,5 @@ another **2–4+ weeks** and keeps growing as long as you let it.
 ## Later
 
 - Comparing results across game nights. The server should save each night's
-  buy-ins and final stacks to a file from day one, so there is history to
-  compare when this gets built.
+  buy-ins and final stacks to the SQLite database from day one, so there is
+  history to compare when this gets built.

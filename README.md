@@ -46,8 +46,9 @@ pnpm dev
 Both players must be connected and have chips before a deal. If a tab disconnects,
 its controls are disabled; reconnect manually to recover its current in-memory
 view. The other tab sees the disconnected seat without changing chips or turns.
-There are no turn deadlines, automatic reconnects, pre-actions, database,
-or new step-by-step animations. Restarting the server loses the game.
+There are no turn deadlines, automatic reconnects, pre-actions,
+or new step-by-step animations. Restarting the server still resets the live game
+(save/restore is #9).
 
 In development the game server binds only `127.0.0.1`, and the Vite proxy
 refuses `/ws` for anything but this computer, so phones cannot join this live
@@ -75,7 +76,7 @@ the problems. In production mode all five are required (see below).
 | Variable | Development default | In production |
 |---|---|---|
 | `PORT` | `3001` | Required. Digits only. The port for the client, `/healthz` and `/ws`; `pnpm dev` proxies to it. |
-| `DATA_DIR` | `.data/` at the repo root (gitignored) | Required. Where data goes. Created at startup; nothing is stored yet (#4). |
+| `DATA_DIR` | `.data/` at the repo root (gitignored) | Required. Holds `deadpan.db` (SQLite, WAL mode). Created and migrated at startup. |
 | `TABLE_PASSWORD` | unset | Required, not blank. The shared password. Unused until the password gate (#5). |
 | `SESSION_SECRET` | unset | Required, at least 32 characters. Unused until #5. |
 | `ALLOWED_ORIGINS` | loopback pages | Required. Comma-separated browser origins allowed to open `/ws`, such as `https://deadpan.example`. In development, if set, it replaces the loopback default. |
@@ -124,7 +125,8 @@ Other commands:
   - `src/table/` has the table components and the layout and betting helpers.
   - `src/playground/` has the playground page and the fake tables it shows.
   - `src/styles/tokens.css` holds the colors and sizes to change when restyling.
-- `server/` is one Node process (`node:http` + `ws`): the built client,
-  `GET /healthz` and the table WebSocket at `/ws` on one port, plus
-  env config, the engine adapter and the in-memory table room. It uses
-  `@pokertools/engine@2.1.0`, not the upstream API application.
+- `server/` is one Node process (`node:http` + `ws` + `node:sqlite`): the built
+  client, `GET /healthz`, SQLite storage (`$DATA_DIR/deadpan.db`) and the table
+  WebSocket at `/ws` on one port, plus env config, the engine adapter and the
+  in-memory table room. It uses `@pokertools/engine@2.1.0`, not the upstream
+  API application.

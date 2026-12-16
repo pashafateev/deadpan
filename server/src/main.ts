@@ -1,6 +1,8 @@
 import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ConfigError, parseConfig } from './config';
+import { openDb } from './db';
 import { startServer, WEBSOCKET_PATH } from './server';
 
 // Both src/main.ts (tsx) and dist/index.js (built) sit two levels below the repo root.
@@ -15,22 +17,41 @@ async function main() {
     console.error(error.message);
     process.exit(1);
   }
-  // Nothing is stored yet; #4 puts the SQLite database here.
   await mkdir(config.dataDir, { recursive: true });
+  const db = openDb(join(config.dataDir, 'deadpan.db'));
 
-  const server = await startServer({
-    host: config.host,
-    port: config.port,
-    staticDir: `${repoRoot}client/dist`,
-    allowedOrigins: config.allowedOrigins,
-    production: config.production,
-  });
+  let server;
+  try {
+    server = await startServer({
+      host: config.host,
+      port: config.port,
+      db,
+      staticDir: `${repoRoot}client/dist`,
+      allowedOrigins: config.allowedOrigins,
+      production: config.production,
+    });
+  } catch (error) {
+    db.close();
+    throw error;
+  }
   console.log(`deadpan server: http://${server.host}:${server.port} (WebSocket ${WEBSOCKET_PATH}, health /healthz)`);
   if (!config.production) console.log('Unauthenticated, in-memory development only. Restarting resets the table.');
 
   // Later work (#9) saves the table here before exit.
   const stop = () => {
-    void server.close().catch((error: unknown) => { console.error(error); process.exitCode = 1; });
+    process.off('SIGINT', stop);
+    process.off('SIGTERM', stop);
+    void server.close()
+      .catch((error: unknown) => { console.error(error); process.exitCode = 1; })
+      .finally(() => {
+        if (!db.isOpen) return;
+        try {
+          db.close();
+        } catch (error) {
+          console.error(error);
+          process.exitCode = 1;
+        }
+      });
   };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);

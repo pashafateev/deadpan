@@ -1,7 +1,7 @@
 # Handoff
 
-Implementation state after the server skeleton (#3), which follows
-`local-playable-hand` from
+Implementation state after SQLite storage (#4), which follows the server
+skeleton (#3) and `local-playable-hand` from
 [PR #24](https://github.com/pashafateev/deadpan/pull/24). This is still a
 local-development milestone rather than the production launch. Update this file
 in the same PR as the change.
@@ -9,20 +9,21 @@ in the same PR as the change.
 ## Summary
 
 - **Built:** the existing table/playground plus a local two-player live screen,
-  server-only rules adapter, in-memory room, and one server process that serves
-  the built client, `GET /healthz` and the WebSocket at `/ws` on one port, with
-  env config and a production mode (`NODE_ENV=production`). `pnpm dev` runs
-  server and client together.
-  `/` remains fake data; `/live` runs real hands in two tabs on one computer.
+  server-only rules adapter, in-memory room, SQLite storage at
+  `$DATA_DIR/deadpan.db` (`node:sqlite`, WAL mode, transactional migrations),
+  and one server process that serves the built client, `GET /healthz` (with a
+  database check) and the WebSocket at `/ws` on one port, with env config and a
+  production mode (`NODE_ENV=production`). `pnpm dev` runs server and client
+  together. `/` remains fake data; `/live` runs real hands in two tabs on one
+  computer.
 - **Rules:** the user approved `@pokertools/engine@2.1.0`, engine only, after
   `poker-ts@1.5.0` failed short-all-in and side-pot tests. No rules fork and no
   upstream API/authentication/database/worker application was adopted.
 - **Not built:** production password/session access, stored player records,
-  settings, seat modes, persistence, timers/pre-actions, automatic reconnect,
-  event playback, lobby, deployment, and sleep/wake. `/healthz` reports only
-  that the process is up until #4 adds the database check.
-- **Checks in this worktree:** `pnpm test` passes 345 tests in 17 files
-  (158 client, 187 server);
+  settings, seat modes, live table save/restore (#9), timers/pre-actions,
+  automatic reconnect, event playback, lobby, deployment, and sleep/wake.
+- **Checks in this worktree:** `pnpm test` passes 354 tests in 18 files
+  (158 client, 196 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass. There is no CI yet (#14).
 
@@ -90,17 +91,22 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
   - `room.ts`: fixed player metadata, controller bindings, manual hands, and
     synchronous version checking/application/publication.
   - `protocol.ts`: runtime validation of untrusted JSON.
+  - `db.ts`: `openDb` using Node 26's built-in `node:sqlite`, WAL mode, foreign
+    keys, transactional numbered migrations (`PRAGMA user_version`), and the
+    initial five-table schema (`players`, `nights`, `night_results`, `buy_ins`,
+    `table_state`).
   - `server.ts`: `startServer`, one `node:http` server (`127.0.0.1` in
     development, `0.0.0.0` in production) with the WebSocket at `/ws`,
-    `GET /healthz`, and the built client via `static.ts` (index.html fallback
-    for extensionless paths, nothing outside `client/dist`).
+    `GET /healthz` (runs `SELECT 1` against the database when provided and
+    returns 503 on failure), and the built client via `static.ts` (index.html
+    fallback for extensionless paths, nothing outside `client/dist`).
   - `config.ts`: pure parsing of `PORT`, `DATA_DIR`, `TABLE_PASSWORD`,
     `SESSION_SECRET` and `ALLOWED_ORIGINS`. All five are required when
     `NODE_ENV=production`; none is required in development.
   - `main.ts`: reads config (exits on invalid values), creates `DATA_DIR`
-    (default `.data/`, gitignored), starts the server, and closes it on
-    SIGINT/SIGTERM. #9 hooks table saving into that handler. It builds to
-    `server/dist/index.js`.
+    (default `.data/`, gitignored), opens `deadpan.db`, starts the server, and
+    closes both on SIGINT/SIGTERM. #9 hooks table saving into that handler. It
+    builds to `server/dist/index.js`.
   - Tests cover deterministic edge hands, 200 generated sample hands, JSON
     recovery feasibility, privacy, rejection behavior, and actual sockets.
 - **`client/src/table/`**
@@ -168,7 +174,7 @@ Dependencies stated in the issues:
 - #19 depends on #16 and #18.
 - #20 depends on #16.
 
-#3 is done. A workable order: #4, then #5, #6 and #7, then the core game (see
+#3 and #4 are done. A workable order: #5, #6 and #7, then the core game (see
 below), then #8 to #11, then #12 to #14.
 
 **The core local game shipped in PR #24; its `local-playable-hand` OpenSpec
@@ -182,9 +188,6 @@ still need later work. Several launch issues assume those features; see
 The issues make choices the docs don't record yet. Before treating these as
 settled, ask the user whether to update `docs/decisions.md` to match.
 
-- **Storage:** #4 replaces the nightly results file in `decisions.md` with one
-  SQLite database (`better-sqlite3`, WAL mode). It holds players, nights,
-  results, buy-ins and the live table.
 - **Game night:** #10 defines a night as ending after 3 hours with no hand
   dealt. At launch, a player who busts is out for the night: no rebuys until
   #18.
