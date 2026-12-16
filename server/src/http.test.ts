@@ -1,9 +1,10 @@
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import WebSocket from 'ws';
 import type { ServerMessage } from '@deadpan/shared';
+import { openDb } from './db';
 import { startServer } from './server';
 
 const INDEX = '<!doctype html><title>deadpan</title><div id="root"></div>';
@@ -21,6 +22,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+  vi.restoreAllMocks();
 });
 
 async function start(options: Parameters<typeof startServer>[0] = {}) {
@@ -38,6 +40,22 @@ describe('HTTP on the WebSocket port', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.json()).toEqual({ status: 'ok' });
     expect((await fetch(`${server.url}/healthz`, { method: 'HEAD' })).status).toBe(200);
+  });
+
+  test('GET /healthz queries the database and returns 503 if it fails', async () => {
+    const db = openDb(':memory:');
+    cleanups.push(async () => { if (db.isOpen) db.close(); });
+    const server = await start({ db });
+    expect((await fetch(`${server.url}/healthz`)).status).toBe(200);
+
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.close();
+    const failed = await fetch(`${server.url}/healthz`);
+    expect(failed.status).toBe(503);
+    expect(failed.headers.get('cache-control')).toBe('no-store');
+    expect(await failed.json()).toEqual({ status: 'error' });
+    expect((await fetch(`${server.url}/healthz`, { method: 'HEAD' })).status).toBe(503);
+    expect(log).toHaveBeenCalledWith('Database health check failed:', expect.any(Error));
   });
 
   test('serves the built client and its assets with content types', async () => {

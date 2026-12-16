@@ -3,7 +3,7 @@ import { isWebOrigin } from './origin';
 export interface ServerConfig {
   /** TCP port for HTTP and WebSocket. 0 picks a free port. */
   port: number;
-  /** Folder for local data (the SQLite database in #4). */
+  /** Folder for local data (deadpan.db). */
   dataDir: string;
   /** Shared table password; required once the gate (#5) exists. */
   tablePassword: string | null;

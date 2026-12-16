@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage } from 'node:http';
+import type { DatabaseSync } from 'node:sqlite';
 import type { Duplex } from 'node:stream';
 import WebSocket, { WebSocketServer } from 'ws';
 import type { ServerMessage } from '@deadpan/shared';
@@ -15,6 +16,8 @@ interface ServerOptions {
   host?: string;
   port?: number;
   room?: TableRoom;
+  /** SQLite database checked by GET /healthz. */
+  db?: DatabaseSync;
   /** The built client (client/dist). Without one, only /healthz and /ws work. */
   staticDir?: string;
   /** Exact browser origins for the WebSocket; null or omitted keeps the loopback default. */
@@ -40,7 +43,7 @@ function pathOf(request: IncomingMessage): string | null {
  * /ws, all on one port. Unauthenticated until the gate (#5).
  */
 export async function startServer({
-  host = '127.0.0.1', port = 3001, room = new TableRoom(), staticDir, allowedOrigins = null, production = false,
+  host = '127.0.0.1', port = 3001, room = new TableRoom(), db, staticDir, allowedOrigins = null, production = false,
 }: ServerOptions = {}) {
   const http = createServer((request, response) => {
     const pathname = pathOf(request);
@@ -49,9 +52,17 @@ export async function startServer({
       return send(response, 405, 'Method not allowed.', { allow: 'GET, HEAD' });
     }
     if (pathname === '/healthz') {
-      // #4 adds the database check; for now, answering means the process is up.
-      const body = JSON.stringify({ status: 'ok' });
-      response.writeHead(200, {
+      let ok = true;
+      if (db) {
+        try {
+          db.prepare('SELECT 1').get();
+        } catch (error) {
+          ok = false;
+          console.error('Database health check failed:', error);
+        }
+      }
+      const body = JSON.stringify({ status: ok ? 'ok' : 'error' });
+      response.writeHead(ok ? 200 : 503, {
         'content-type': 'application/json; charset=utf-8',
         'content-length': Buffer.byteLength(body),
         'cache-control': 'no-store',
