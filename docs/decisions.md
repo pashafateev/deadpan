@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated 2026-12-10.
+Last updated 2026-12-15.
 
 ## What deadpan is
 
@@ -20,9 +20,9 @@ a shared password.
   `server/` later.
 - **Access:** one shared password for the table, remembered by the browser.
   No individual accounts.
-- **Chips:** stacks reset each game night. Comparing nights is post-MVP, but the
-  server should save each night's results to a file from day one so there is
-  history to compare later.
+- **Chips:** stacks reset each game night. Comparing nights is post-MVP, and
+  each night's settings, buy-ins, and results go into the SQLite database from
+  day one so there is history to compare later.
 - **Rules:** use `@pokertools/engine@2.1.0`, wrapped on the server, rather than
   writing poker rules ourselves. The user approved switching after `poker-ts`
   failed short-all-in and side-pot tests. Keep those scenarios, heads-up blinds,
@@ -85,6 +85,14 @@ a shared password.
   Dockerfile issue (#12) expects. `pnpm start` runs that file.
 - **Local data:** `DATA_DIR` defaults to `.data/` at the repo root, which is
   gitignored.
+- **Storage (#4):** one SQLite database at `$DATA_DIR/deadpan.db` holds
+  `players`, `nights`, `night_results`, `buy_ins`, and the single-row live
+  `table_state`, replacing the nightly results file. Uses Node 26's built-in
+  `node:sqlite` (`DatabaseSync`) instead of `better-sqlite3` so neither local
+  dev nor the Docker image (#12) needs native addon compilation. Opens with WAL
+  mode and foreign keys enabled, running numbered migrations in transactions
+  tracked by `PRAGMA user_version`. `GET /healthz` checks the database with
+  `SELECT 1` and returns 503 on failure.
 
 ## Architecture direction
 
