@@ -201,20 +201,22 @@ describe('POST /api/session password gate', () => {
     expect((await fetch(`${server.url}/api/session`)).status).toBe(405);
   });
 
-  test('rate limits repeated password attempts per IP', async () => {
+  test('rate limits repeated failed password attempts per IP without counting valid logins', async () => {
     const server = await start({
       tablePassword: 'river',
       sessionSecret: SECRET,
       rateLimiter: createRateLimiter({ limit: 2, windowMs: 60_000 }),
     });
-    const post = () => fetch(`${server.url}/api/session`, {
+    const post = (password: string) => fetch(`${server.url}/api/session`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ password: 'wrong' }),
+      body: JSON.stringify({ password }),
     });
-    expect((await post()).status).toBe(401);
-    expect((await post()).status).toBe(401);
-    const limited = await post();
+    expect((await post('river')).status).toBe(200);
+    expect((await post('river')).status).toBe(200);
+    expect((await post('wrong')).status).toBe(401);
+    expect((await post('wrong')).status).toBe(401);
+    const limited = await post('wrong');
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
   });

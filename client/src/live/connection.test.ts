@@ -32,6 +32,7 @@ describe('server URL selection', () => {
   test('derives the HTTP session endpoint from the WebSocket URL', () => {
     expect(getSessionUrl('ws://localhost:5173/ws')).toBe('http://localhost:5173/api/session');
     expect(getSessionUrl('wss://deadpan.example/ws')).toBe('https://deadpan.example/api/session');
+    expect(getSessionUrl('https://deadpan.example/ws')).toBe('https://deadpan.example/api/session');
   });
 });
 

@@ -1,5 +1,5 @@
 import { DEVELOPMENT_PLAYERS, type DevelopmentPlayerId } from '@deadpan/shared';
-import { type FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
+import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Table } from '../table/Table';
 import { createConnection } from './connection';
 import styles from './Live.module.css';
@@ -39,7 +39,14 @@ export function Live({ connection: supplied }: Props) {
 
   // Disconnect rather than permanently dispose: React StrictMode replays effects.
   // useSyncExternalStore handles its own subscription cleanup.
-  useEffect(() => () => connection.disconnect(), [connection]);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      connection.disconnect();
+    };
+  }, [connection]);
 
   const handlePasswordSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -47,6 +54,7 @@ export function Live({ connection: supplied }: Props) {
     setAuthBusy(true);
     setAuthError(null);
     const result = await connection.authenticate(password);
+    if (!mountedRef.current) return;
     setAuthBusy(false);
     if (!result.ok) {
       setAuthError(result.message);
@@ -56,6 +64,8 @@ export function Live({ connection: supplied }: Props) {
     connection.connect(playerId);
   };
 
+  const gateError = state.authRequired ? authError : null;
+
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -64,14 +74,16 @@ export function Live({ connection: supplied }: Props) {
           <a href="/">Playground</a>
         </div>
         <p className={styles.notice}>
-          Local development · Unauthenticated. Both tabs and the server must run on this computer. Not for public play.
+          {state.authRequired
+            ? 'Password-gated table. Enter the shared password to connect.'
+            : 'Local development · Unauthenticated. Both tabs and the server must run on this computer. Not for public play.'}
         </p>
         <div className={styles.toolbar}>
           <label className={styles.player}>
             Development player
             <select
               value={playerId}
-              disabled={activeConnection}
+              disabled={activeConnection || authBusy}
               onChange={(event) => setPlayerId(event.target.value as DevelopmentPlayerId)}
             >
               {DEVELOPMENT_PLAYERS.map((player) => (
@@ -80,9 +92,13 @@ export function Live({ connection: supplied }: Props) {
             </select>
           </label>
           {activeConnection ? (
-            <button className={styles.button} onClick={() => connection.disconnect()}>Disconnect</button>
+            <button className={styles.button} onClick={() => { setAuthError(null); connection.disconnect(); }}>Disconnect</button>
           ) : (
-            <button className={styles.button} onClick={() => connection.connect(playerId)}>
+            <button
+              className={styles.button}
+              disabled={authBusy}
+              onClick={() => { setAuthError(null); connection.connect(playerId); }}
+            >
               {acceptedPlayerId === playerId ? 'Reconnect' : 'Connect'}
             </button>
           )}
@@ -98,7 +114,7 @@ export function Live({ connection: supplied }: Props) {
           <span role="status" className={styles.status} data-status={state.status}>{status}</span>
           <span className={styles.server}>Server: <code>{connection.url}</code></span>
         </div>
-        {state.error && (
+        {state.error && !gateError && (
           <p className={styles.error} role="alert">
             {state.error.message} <span>({state.error.code})</span>
           </p>
@@ -118,7 +134,7 @@ export function Live({ connection: supplied }: Props) {
             <button className={styles.deal} type="submit" disabled={authBusy || password.length === 0}>
               {authBusy ? 'Checking…' : 'Unlock'}
             </button>
-            {authError && <p className={styles.error} role="alert">{authError}</p>}
+            {gateError && <p className={styles.error} role="alert">{gateError}</p>}
           </form>
         )}
       </header>

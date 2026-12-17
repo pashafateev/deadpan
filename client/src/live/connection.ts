@@ -53,7 +53,7 @@ export function getServerUrl(
 /** Derives the HTTP password-gate endpoint from the configured WebSocket URL. */
 export function getSessionUrl(wsUrl: string): string {
   const parsed = new URL(wsUrl);
-  parsed.protocol = parsed.protocol === 'wss:' ? 'https:' : 'http:';
+  parsed.protocol = parsed.protocol === 'wss:' || parsed.protocol === 'https:' ? 'https:' : 'http:';
   parsed.pathname = '/api/session';
   parsed.search = '';
   parsed.hash = '';
@@ -99,35 +99,13 @@ export function createConnection(options: {
     status: 'disconnected', playerId: null, snapshot: null, pending: null, error: null, authRequired: false,
   };
   let socket: LiveSocket | null = null;
+  let sessionToken: string | null = null;
   let disposed = false;
   let requestCounter = 0;
   const listeners = new Set<() => void>();
   const update = (patch: Partial<ConnectionState>) => {
     state = { ...state, ...patch };
     listeners.forEach((listener) => listener());
-  };
-
-  const readToken = (): string | null => {
-    try {
-      const token = storage?.getItem(SESSION_STORAGE_KEY);
-      return token && token.length > 0 ? token : null;
-    } catch {
-      return null;
-    }
-  };
-  const writeToken = (token: string) => {
-    try {
-      storage?.setItem(SESSION_STORAGE_KEY, token);
-    } catch {
-      // Storage may be unavailable in private browsing; keep going without throwing.
-    }
-  };
-  const clearToken = () => {
-    try {
-      storage?.removeItem(SESSION_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors when clearing a rejected token.
-    }
   };
 
   const releaseSocket = () => {
@@ -182,10 +160,17 @@ export function createConnection(options: {
     // handlers from a replaced, disconnected, or disposed socket.
     current.onopen = () => {
       if (socket !== current || state.status !== 'connecting') return;
-      const token = readToken();
-      if (token) {
+      if (!sessionToken) {
+        try {
+          const stored = storage?.getItem(SESSION_STORAGE_KEY);
+          if (stored) sessionToken = stored;
+        } catch {
+          // Storage may be unavailable in private browsing; proceed without a stored token.
+        }
+      }
+      if (sessionToken) {
         update({ status: 'authenticating' });
-        send({ kind: 'auth', token });
+        send({ kind: 'auth', token: sessionToken });
       } else {
         update({ status: 'identifying' });
         send({ kind: 'identify', playerId });
@@ -213,7 +198,12 @@ export function createConnection(options: {
       if (message.kind === 'error') {
         const error = { code: message.code, message: message.message };
         if (message.code === 'unauthorized') {
-          clearToken();
+          sessionToken = null;
+          try {
+            storage?.removeItem(SESSION_STORAGE_KEY);
+          } catch {
+            // Ignore storage errors when clearing a rejected token.
+          }
           stop(error, { authRequired: true });
         } else if (state.status === 'authenticating' || state.status === 'identifying') {
           stop(error);
@@ -283,7 +273,12 @@ export function createConnection(options: {
     if (typeof token !== 'string' || token.length === 0) {
       return { ok: false, message: 'The server sent an invalid session token.' };
     }
-    writeToken(token);
+    sessionToken = token;
+    try {
+      storage?.setItem(SESSION_STORAGE_KEY, token);
+    } catch {
+      // Storage may be unavailable in private browsing; token stays in memory.
+    }
     update({ authRequired: false, error: null });
     return { ok: true };
   };

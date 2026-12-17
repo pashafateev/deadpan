@@ -89,7 +89,7 @@ the client's default of `/ws` on the page's own origin.
 ### Production mode
 
 Set `NODE_ENV=production` and run `node server/dist/index.js` (or `pnpm start`)
-after `pnpm build`. Production mode differs from development in three ways:
+after `pnpm build`. Production mode differs from development in four ways:
 
 - The server listens on `0.0.0.0`, so a container or Fly's proxy can reach it.
   Development listens on `127.0.0.1` only.
@@ -97,7 +97,6 @@ after `pnpm build`. Production mode differs from development in three ways:
   with every problem listed in one error; secret values are never printed.
 - `ALLOWED_ORIGINS` is enforced by exact match, and a WebSocket connection with
   no `Origin` header is refused.
-
 - The password gate is active (`POST /api/session` + first-message WebSocket
   token auth), with a per-IP rate limit on password attempts.
 

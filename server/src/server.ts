@@ -12,7 +12,7 @@ import { send, serveStatic } from './static';
 /** The WebSocket endpoint; every other path is HTTP. */
 export const WEBSOCKET_PATH = '/ws';
 /** Password gate endpoint that exchanges the shared password for a signed session token. */
-export const SESSION_PATH = '/api/session';
+const SESSION_PATH = '/api/session';
 const MAX_JSON_BODY_BYTES = 4096;
 
 interface ServerOptions {
@@ -118,17 +118,6 @@ export async function startServer({
       if (!originAllowed) return sendJson(response, 403, { error: 'Forbidden.' });
       if (!authEnabled) return sendJson(response, 404, { error: 'Password gate is not enabled.' }, cors);
 
-      // shortcut: keys on socket.remoteAddress; read fly-client-ip behind Fly proxy in #13
-      const rate = rateLimiter.check(request.socket.remoteAddress ?? 'unknown');
-      if (!rate.allowed) {
-        return sendJson(
-          response,
-          429,
-          { error: 'Too many password attempts. Try again later.' },
-          { ...cors, 'retry-after': String(rate.retryAfterSec) },
-        );
-      }
-
       void readBody(request, MAX_JSON_BODY_BYTES).then((raw) => {
         if (raw === null) return sendJson(response, 413, { error: 'Request too large.' }, cors);
         let parsed: unknown;
@@ -144,8 +133,20 @@ export async function startServer({
         ) {
           return sendJson(response, 400, { error: 'Password is required.' }, cors);
         }
+        // shortcut: keys on socket.remoteAddress; read fly-client-ip behind Fly proxy in #13
+        const clientIp = request.socket.remoteAddress ?? 'unknown';
+        const rate = rateLimiter.check(clientIp);
+        if (!rate.allowed) {
+          return sendJson(
+            response,
+            429,
+            { error: 'Too many password attempts. Try again later.' },
+            { ...cors, 'retry-after': String(rate.retryAfterSec) },
+          );
+        }
         const password = (parsed as { password: string }).password;
         if (!verifyPassword(password, tablePassword)) {
+          rateLimiter.record(clientIp);
           return sendJson(response, 401, { error: 'Incorrect password.' }, cors);
         }
         const token = signSessionToken({ issuedAt: Date.now() }, sessionSecret);
@@ -236,10 +237,15 @@ export async function startServer({
         room.receive(connection, message);
       } catch (error) {
         if (error instanceof InvalidMessage) {
-          sendMessage({
-            kind: 'error', code: 'invalid-message', message: 'Invalid message.',
-            ...(error.replyTo === undefined ? {} : { replyTo: error.replyTo }),
-          });
+          if (!authenticated) {
+            sendMessage({ kind: 'error', code: 'unauthorized', message: 'Authentication required.' });
+            socket.close(4401, 'Unauthorized');
+          } else {
+            sendMessage({
+              kind: 'error', code: 'invalid-message', message: 'Invalid message.',
+              ...(error.replyTo === undefined ? {} : { replyTo: error.replyTo }),
+            });
+          }
         } else {
           // Never send an engine exception (which may include private state)
           // back over the connection.

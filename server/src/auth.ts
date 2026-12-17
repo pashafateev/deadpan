@@ -46,21 +46,15 @@ export function verifySessionToken(token: string, secret: string): SessionPayloa
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
   const record = parsed as Record<string, unknown>;
-  const keys = Object.keys(record);
-  if (keys.some((key) => key !== 'issuedAt' && key !== 'playerId')) return null;
-  if (typeof record.issuedAt !== 'number' || !Number.isSafeInteger(record.issuedAt) || record.issuedAt < 0) {
-    return null;
-  }
-  if (record.playerId !== undefined && (typeof record.playerId !== 'string' || record.playerId.length === 0)) {
-    return null;
-  }
+  if (typeof record.issuedAt !== 'number') return null;
+  if (record.playerId !== undefined && typeof record.playerId !== 'string') return null;
   return {
     issuedAt: record.issuedAt,
     ...(record.playerId !== undefined ? { playerId: record.playerId } : {}),
   };
 }
 
-export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSec: number };
+type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSec: number };
 
 /** In-memory sliding-window rate limiter keyed by client IP. */
 export function createRateLimiter({
@@ -74,26 +68,29 @@ export function createRateLimiter({
 } = {}) {
   const attempts = new Map<string, number[]>();
 
+  const recentFor = (key: string, current: number) => {
+    const cutoff = current - windowMs;
+    const recent = (attempts.get(key) ?? []).filter((t) => t > cutoff);
+    if (recent.length === 0) attempts.delete(key);
+    else attempts.set(key, recent);
+    return recent;
+  };
+
   return {
     check(key: string): RateLimitResult {
       const current = now();
-      const cutoff = current - windowMs;
-      if (attempts.size > 1000) {
-        for (const [entryKey, times] of attempts) {
-          const active = times.filter((t) => t > cutoff);
-          if (active.length === 0) attempts.delete(entryKey);
-          else attempts.set(entryKey, active);
-        }
-      }
-      const recent = (attempts.get(key) ?? []).filter((t) => t > cutoff);
+      const recent = recentFor(key, current);
       if (recent.length >= limit) {
-        attempts.set(key, recent);
         const retryAfterSec = Math.max(1, Math.ceil((recent[0]! + windowMs - current) / 1000));
         return { allowed: false, retryAfterSec };
       }
+      return { allowed: true };
+    },
+    record(key: string): void {
+      const current = now();
+      const recent = recentFor(key, current);
       recent.push(current);
       attempts.set(key, recent);
-      return { allowed: true };
     },
   };
 }

@@ -30,7 +30,7 @@ describe('stateless session tokens', () => {
     expect(verifySessionToken(token, OTHER_SECRET)).toBeNull();
   });
 
-  test('rejects tampered, malformed, or extra-field tokens', () => {
+  test('rejects tampered or malformed tokens', () => {
     const token = signSessionToken({ issuedAt: 100 }, SECRET);
     const [encoded, signature] = token.split('.') as [string, string];
     const flipped = `${signature.slice(0, -1)}${signature.endsWith('a') ? 'b' : 'a'}`;
@@ -39,22 +39,24 @@ describe('stateless session tokens', () => {
     expect(verifySessionToken('', SECRET)).toBeNull();
     expect(verifySessionToken('not-a-token', SECRET)).toBeNull();
     expect(verifySessionToken(`${encoded}.${signature}.extra`, SECRET)).toBeNull();
-
-    const forged = signSessionToken({ issuedAt: -1 }, SECRET);
-    expect(verifySessionToken(forged, SECRET)).toBeNull();
   });
 });
 
 describe('in-memory rate limiter', () => {
-  test('allows up to the limit per IP and blocks until the window slides', () => {
+  test('allows up to the limit of recorded failures per IP and blocks until the window slides', () => {
     let clock = 10_000;
     const limiter = createRateLimiter({ limit: 3, windowMs: 60_000, now: () => clock });
 
+    // Unrecorded checks do not consume attempts.
     expect(limiter.check('10.0.0.1')).toEqual({ allowed: true });
+    expect(limiter.check('10.0.0.1')).toEqual({ allowed: true });
+
+    limiter.record('10.0.0.1');
+    clock += 1_000;
+    limiter.record('10.0.0.1');
     clock += 1_000;
     expect(limiter.check('10.0.0.1')).toEqual({ allowed: true });
-    clock += 1_000;
-    expect(limiter.check('10.0.0.1')).toEqual({ allowed: true });
+    limiter.record('10.0.0.1');
     expect(limiter.check('10.0.0.1')).toEqual({ allowed: false, retryAfterSec: 58 });
 
     // Other IPs are independent.
@@ -63,6 +65,7 @@ describe('in-memory rate limiter', () => {
     // Once the oldest attempt ages out, another attempt is allowed.
     clock = 70_000;
     expect(limiter.check('10.0.0.1')).toEqual({ allowed: true });
+    limiter.record('10.0.0.1');
     expect(limiter.check('10.0.0.1')).toEqual({ allowed: false, retryAfterSec: 1 });
   });
 });

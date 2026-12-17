@@ -73,10 +73,6 @@ a shared password.
   other websites' pages and careless non-browser clients out. Real access
   control is the password gate (#5). In development a missing Origin is still
   accepted, for local tools, and `ALLOWED_ORIGINS` is optional.
-- **Do not deploy before #5:** production mode does not block itself, because
-  there is nothing yet to check. Until the password gate exists, a production
-  server is open to anyone who can reach it. This is recorded as a README warning
-  and a handoff note, not enforced in code.
 - **Built client always served:** the server serves `client/dist` in every
   mode, not only production, so `pnpm build && pnpm start` is a realistic local
   test of the deployed shape without setting five variables. If the client is
