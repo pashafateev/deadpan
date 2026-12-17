@@ -73,6 +73,9 @@ export function parseConfig(
   if (sessionSecret !== null && sessionSecret.length < MIN_SESSION_SECRET_LENGTH) {
     problems.push(`SESSION_SECRET must be at least ${MIN_SESSION_SECRET_LENGTH} characters.`);
   }
+  if (!production && (tablePassword !== null) !== (sessionSecret !== null)) {
+    problems.push('TABLE_PASSWORD and SESSION_SECRET must be set together.');
+  }
 
   let allowedOrigins: string[] | null = null;
   const rawOrigins = present('ALLOWED_ORIGINS');
