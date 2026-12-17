@@ -23,7 +23,7 @@ test('the production process serves /healthz, gates /ws behind a password sessio
       ALLOWED_ORIGINS: ORIGIN,
     },
   });
-  const exited = new Promise((resolve) => child.once('exit', resolve));
+  const exited = new Promise((resolve) => { child.once('exit', resolve); child.once('error', resolve); });
   try {
     let output = '';
     const port = await new Promise<number>((resolve, reject) => {
@@ -43,13 +43,21 @@ test('the production process serves /healthz, gates /ws behind a password sessio
     const session = await fetch(`${http}/api/session`, {
       method: 'POST', headers: { origin: ORIGIN }, body: JSON.stringify({ password: 'river' }),
     });
+    expect(session.status).toBe(200);
     const { token } = await session.json() as { token: string };
 
-    const open = (origin?: string) => new Promise<WebSocket>((resolve, reject) => {
-      const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, origin === undefined ? {} : { origin });
+    const open = (origin: string) => new Promise<WebSocket>((resolve, reject) => {
+      const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, { origin });
       socket.once('open', () => resolve(socket));
       socket.once('error', reject);
     });
+    const anonymous = await open(ORIGIN);
+    const anonymousReply = new Promise<{ kind: string; code: string }>((resolve) => {
+      anonymous.once('message', (raw) => resolve(JSON.parse(raw.toString())));
+    });
+    anonymous.send(JSON.stringify({ kind: 'identify', playerId: 'dev-a' }));
+    expect(await anonymousReply).toMatchObject({ kind: 'error', code: 'unauthorized' });
+
     const socket = await open(ORIGIN);
     const replies: { kind: string }[] = [];
     socket.on('message', (raw) => replies.push(JSON.parse(raw.toString())));

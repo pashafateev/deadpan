@@ -33,11 +33,16 @@ test('the password form reports a wrong password, then stores the token and reco
     fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
   };
   submit('wrong');
-  expect(await screen.findAllByText('Incorrect password.')).not.toHaveLength(0);
+  // findByText throws on duplicates, so this also checks the error shows once.
+  await screen.findByText('Incorrect password.');
   expect(localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
 
   submit('river');
   await waitFor(() => expect(sockets).toHaveLength(2));
+  expect(fetchImpl.mock.calls.map(([, init]) => init?.body)).toEqual([
+    JSON.stringify({ password: 'wrong' }),
+    JSON.stringify({ password: 'river' }),
+  ]);
   expect(localStorage.getItem(SESSION_STORAGE_KEY)).toBe('fresh.token');
   act(() => sockets[1]!.open());
   expect(sockets[1]!.messages()).toEqual([{ kind: 'auth', token: 'fresh.token' }]);
