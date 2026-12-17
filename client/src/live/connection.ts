@@ -61,8 +61,9 @@ export function getSessionUrl(wsUrl: string): string {
 }
 
 function defaultStorage(): TokenStorage | null {
+  if (typeof window === 'undefined') return null;
   try {
-    return globalThis.localStorage ?? null;
+    return window.localStorage ?? null;
   } catch {
     return null;
   }

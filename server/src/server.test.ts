@@ -248,4 +248,48 @@ describe('local WebSocket transport', () => {
     loggedOut.send({ kind: 'auth', token });
     expect(await loggedOut.next()).toMatchObject({ kind: 'error', code: 'unauthorized' });
   });
+
+  test('closes unauthenticated sockets on malformed or binary frames, and rejects duplicate auth messages', async () => {
+    const SECRET = 'a'.repeat(32);
+    const server = await startServer({ port: 0, tablePassword: 'river', sessionSecret: SECRET });
+    cleanups.push(server.close);
+
+    for (const sendInvalid of [
+      (c: Awaited<ReturnType<typeof connect>>) => c.send('{'),
+      (c: Awaited<ReturnType<typeof connect>>) => c.send(JSON.stringify({ kind: 'auth', token: '' })),
+      (c: Awaited<ReturnType<typeof connect>>) => c.socket.send(Buffer.from('{}')),
+    ]) {
+      const client = await connect(server.port);
+      const closed = new Promise<number>((resolve) => client.socket.once('close', (code) => resolve(code)));
+      sendInvalid(client);
+      expect(await client.next()).toMatchObject({ kind: 'error', code: 'unauthorized' });
+      expect(await closed).toBe(4401);
+    }
+
+    const res = await fetch(`http://127.0.0.1:${server.port}/api/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'river' }),
+    });
+    const { token } = await res.json() as { token: string };
+
+    const authed = await connect(server.port);
+    authed.send({ kind: 'auth', token });
+    expect(await authed.next()).toEqual({ kind: 'authenticated' });
+    authed.send({ kind: 'auth', token });
+    expect(await authed.next()).toMatchObject({ kind: 'error', code: 'invalid-message' });
+    authed.send({ kind: 'identify', playerId: 'dev-a' });
+    expect((await snapshot(authed)).mySeat).toBe(0);
+    await authed.close();
+  });
+
+  test('accepts a stale auth message on an open development server and continues to identify', async () => {
+    const server = await start();
+    const client = await connect(server.port);
+    client.send({ kind: 'auth', token: 'stale.dev.token' });
+    expect(await client.next()).toEqual({ kind: 'authenticated' });
+    client.send({ kind: 'identify', playerId: 'dev-a' });
+    expect((await snapshot(client)).mySeat).toBe(0);
+    await client.close();
+  });
 });

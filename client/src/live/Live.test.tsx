@@ -1,7 +1,8 @@
 import { DEVELOPMENT_PLAYERS } from '@deadpan/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test, vi } from 'vitest';
-import { connected, playing, setup, snapshot } from './connection.test-support';
+import { createConnection } from './connection';
+import { connected, FakeSocket, playing, setup, snapshot } from './connection.test-support';
 import { Live } from './Live';
 
 describe('live screen markup', () => {
@@ -107,14 +108,39 @@ describe('live screen markup', () => {
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Deal first hand<\/button>/);
   });
 
-  test('renders a password prompt when the server requires authentication', () => {
-    const { connection, sockets } = setup();
+  test('renders a password prompt when the server requires authentication and clears it after unlock', async () => {
+    const sockets: FakeSocket[] = [];
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ token: 'fresh.token' }), { status: 200 }));
+    const connection = createConnection({
+      url: 'ws://127.0.0.1:3001/ws',
+      createSocket: () => { const s = new FakeSocket(); sockets.push(s); return s; },
+      storage: null,
+      fetchImpl,
+    });
+
     connection.connect('dev-a');
     sockets[0]!.open();
     sockets[0]!.message({ kind: 'error', code: 'unauthorized', message: 'Authentication required.' });
-    const html = renderToStaticMarkup(<Live connection={connection} />);
-    expect(html).toContain('Table password');
-    expect(html).toContain('type="password"');
-    expect(html).toContain('>Unlock</button>');
+    const gated = renderToStaticMarkup(<Live connection={connection} />);
+    expect(gated).toContain('Password-gated table.');
+    expect(gated).not.toContain('Unauthenticated');
+    expect(gated).toContain('Table password');
+    expect(gated).toContain('type="password"');
+    expect(gated).toMatch(/<button[^>]*disabled=""[^>]*>Unlock<\/button>/);
+
+    expect(await connection.authenticate('river')).toEqual({ ok: true });
+    connection.connect('dev-a');
+    sockets[1]!.open();
+    const authenticating = renderToStaticMarkup(<Live connection={connection} />);
+    expect(authenticating).toContain('Authenticating…');
+    expect(authenticating).not.toContain('Table password');
+    expect(authenticating).toMatch(/<select[^>]*disabled/);
+
+    sockets[1]!.message({ kind: 'authenticated' });
+    sockets[1]!.message({ kind: 'snapshot', snapshot: snapshot() });
+    const authed = renderToStaticMarkup(<Live connection={connection} />);
+    expect(authed).toContain('Connected as Alex');
+    expect(authed).not.toContain('Table password');
   });
 });

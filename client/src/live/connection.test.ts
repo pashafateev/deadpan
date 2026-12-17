@@ -104,6 +104,90 @@ describe('session token authentication', () => {
     expect(storage.getItem(SESSION_STORAGE_KEY)).toBe('fresh.token');
     expect(connection.getState().authRequired).toBe(false);
   });
+
+  test('keeps the token in memory when storage is unavailable or throws', async () => {
+    const throwingStorage: TokenStorage = {
+      getItem: () => { throw new Error('blocked'); },
+      setItem: () => { throw new Error('quota'); },
+      removeItem: () => { throw new Error('blocked'); },
+    };
+
+    for (const storage of [null, throwingStorage]) {
+      const sockets: FakeSocket[] = [];
+      const fetchImpl = vi.fn<typeof fetch>()
+        .mockResolvedValueOnce(new Response(JSON.stringify({ token: 'mem.token' }), { status: 200 }));
+      const connection = createConnection({
+        url: 'ws://127.0.0.1:3001/ws',
+        createSocket: () => { const s = new FakeSocket(); sockets.push(s); return s; },
+        storage,
+        fetchImpl,
+      });
+
+      expect(await connection.authenticate('river')).toEqual({ ok: true });
+      connection.connect('dev-a');
+      sockets[0]!.open();
+      expect(connection.getState().status).toBe('authenticating');
+      expect(sockets[0]!.messages()).toEqual([{ kind: 'auth', token: 'mem.token' }]);
+
+      // Clearing on unauthorized also drops the in-memory token.
+      sockets[0]!.message({ kind: 'error', code: 'unauthorized', message: 'Expired.' });
+      expect(connection.getState().authRequired).toBe(true);
+      connection.connect('dev-a');
+      sockets[1]!.open();
+      expect(sockets[1]!.messages()).toEqual([{ kind: 'identify', playerId: 'dev-a' }]);
+    }
+  });
+
+  test('authenticate surfaces network failures, non-JSON error responses, and invalid token payloads', async () => {
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ token: '' }), { status: 200 }));
+    const connection = createConnection({
+      url: 'ws://127.0.0.1:3001/ws',
+      createSocket: () => new FakeSocket(),
+      storage: null,
+      fetchImpl,
+    });
+
+    expect(await connection.authenticate('river')).toEqual({
+      ok: false,
+      message: 'Could not reach the server. Try again.',
+    });
+    expect(await connection.authenticate('river')).toEqual({
+      ok: false,
+      message: 'Could not verify the password.',
+    });
+    expect(await connection.authenticate('river')).toEqual({
+      ok: false,
+      message: 'The server sent an invalid session token.',
+    });
+  });
+
+  test('fails closed on out-of-order authenticated or snapshot handshake messages', () => {
+    const { connection: openConn, sockets: openSockets } = setup();
+    openConn.connect('dev-a');
+    openSockets[0]!.open();
+    openSockets[0]!.message({ kind: 'authenticated' });
+    expect(openConn.getState()).toMatchObject({
+      status: 'disconnected',
+      error: { code: 'invalid-response' },
+    });
+
+    const sockets: FakeSocket[] = [];
+    const authConn = createConnection({
+      url: 'ws://127.0.0.1:3001/ws',
+      createSocket: () => { const s = new FakeSocket(); sockets.push(s); return s; },
+      storage: memoryStorage({ [SESSION_STORAGE_KEY]: 'stored.token' }),
+    });
+    authConn.connect('dev-a');
+    sockets[0]!.open();
+    sockets[0]!.message({ kind: 'snapshot', snapshot: snapshot() });
+    expect(authConn.getState()).toMatchObject({
+      status: 'disconnected',
+      error: { code: 'invalid-response' },
+    });
+  });
 });
 
 describe('connection lifecycle and identification', () => {
