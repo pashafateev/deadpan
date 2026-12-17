@@ -1,8 +1,8 @@
 # Handoff
 
-Implementation state after SQLite storage (#4), which follows the server
-skeleton (#3) and `local-playable-hand` from
-[PR #24](https://github.com/pashafateev/deadpan/pull/24). This is still a
+Implementation state after the password gate and session tokens (#5), which
+follows SQLite storage (#4), the server skeleton (#3), and `local-playable-hand`
+from [PR #24](https://github.com/pashafateev/deadpan/pull/24). This is still a
 local-development milestone rather than the production launch. Update this file
 in the same PR as the change.
 
@@ -11,19 +11,21 @@ in the same PR as the change.
 - **Built:** the existing table/playground plus a local two-player live screen,
   server-only rules adapter, in-memory room, SQLite storage at
   `$DATA_DIR/deadpan.db` (`node:sqlite`, WAL mode, transactional migrations),
-  and one server process that serves the built client, `GET /healthz` (with a
-  database check) and the WebSocket at `/ws` on one port, with env config and a
-  production mode (`NODE_ENV=production`). `pnpm dev` runs server and client
-  together. `/` remains fake data; `/live` runs real hands in two tabs on one
-  computer.
+  password gate (`POST /api/session` with constant-time SHA-256 comparison,
+  per-IP rate limiting, stateless HMAC-SHA256 session tokens in `localStorage`
+  sent as the first `/ws` message), and one server process that serves the built
+  client, `GET /healthz` (with a database check), `POST /api/session`, and the
+  WebSocket at `/ws` on one port, with env config and a production mode
+  (`NODE_ENV=production`). `pnpm dev` runs server and client together. `/`
+  remains fake data; `/live` runs real hands in two tabs on one computer.
 - **Rules:** the user approved `@pokertools/engine@2.1.0`, engine only, after
   `poker-ts@1.5.0` failed short-all-in and side-pot tests. No rules fork and no
   upstream API/authentication/database/worker application was adopted.
-- **Not built:** production password/session access, stored player records,
-  settings, seat modes, live table save/restore (#9), timers/pre-actions,
-  automatic reconnect, event playback, lobby, deployment, and sleep/wake.
-- **Checks in this worktree:** `pnpm test` passes 354 tests in 18 files
-  (158 client, 196 server);
+- **Not built:** stored player records (#6), settings (#7), seat modes (#8),
+  live table save/restore (#9), timers/pre-actions, automatic reconnect (#11),
+  event playback, lobby, deployment (#12/#13), and sleep/wake.
+- **Checks in this worktree:** `pnpm test` passes 375 tests in 19 files
+  (165 client, 210 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass. There is no CI yet (#14).
 
@@ -44,14 +46,11 @@ for the completed milestone, [the gameplay spec](../openspec/specs/table-gamepla
 for current requirements, and [the recovery boundary](architecture.md#selected-engine-and-recovery-boundary)
 for the selected engine's supported APIs and remaining persistence work.
 
-The scope remains in-memory and unauthenticated. Do not adopt the upstream API's
-database/authentication/worker architecture or interpret this as launch-ready.
-
-**Do not deploy publicly before the password gate (#5) lands.** Production mode
-(`NODE_ENV=production`, listening on `0.0.0.0`) exists so #12 and #13 can work,
-but nothing in it stops a stranger from joining the table. The origin check is
-not access control, and the server does not block itself. See the
-[README](../README.md#production-mode).
+The scope remains in-memory for table state. When `TABLE_PASSWORD` and
+`SESSION_SECRET` are set (required in `NODE_ENV=production`), the password gate
+protects `/ws` via `POST /api/session` and first-message token auth; local dev
+without those variables remains unauthenticated. Do not adopt the upstream API's
+database/authentication/worker architecture.
 
 ## Picking up
 
@@ -91,6 +90,9 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
   - `room.ts`: fixed player metadata, controller bindings, manual hands, and
     synchronous version checking/application/publication.
   - `protocol.ts`: runtime validation of untrusted JSON.
+  - `auth.ts`: constant-time password comparison (`crypto.timingSafeEqual` on
+    SHA-256 digests), stateless HMAC-SHA256 session tokens (`{ issuedAt, playerId? }`),
+    and an in-memory per-IP rate limiter (10/min).
   - `db.ts`: `openDb` using Node 26's built-in `node:sqlite`, WAL mode, foreign
     keys, transactional numbered migrations (`PRAGMA user_version`), and the
     initial five-table schema (`players`, `nights`, `night_results`, `buy_ins`,
@@ -174,8 +176,7 @@ Dependencies stated in the issues:
 - #19 depends on #16 and #18.
 - #20 depends on #16.
 
-#3 and #4 are done. A workable order: #5, #6 and #7, then the core game (see
-below), then #8 to #11, then #12 to #14.
+#3, #4, and #5 are done. A workable order: #6 and #7, then #8 to #11, then #12 to #14.
 
 **The core local game shipped in PR #24; its `local-playable-hand` OpenSpec
 change is archived.** It implements the adapter, local room, and live client.

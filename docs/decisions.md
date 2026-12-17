@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated 2026-12-15.
+Last updated 2026-12-16.
 
 ## What deadpan is
 
@@ -93,6 +93,16 @@ a shared password.
   mode, foreign keys, and a 5s busy timeout enabled, running numbered migrations
   in transactions tracked by `PRAGMA user_version`. `GET /healthz` checks the
   database with `SELECT 1` and returns 503 on failure.
+- **Password gate and session tokens (#5):** `POST /api/session` verifies
+  `TABLE_PASSWORD` using `crypto.timingSafeEqual` on SHA-256 digests, enforces
+  an in-memory per-IP rate limit (10 attempts/minute), and returns a stateless
+  HMAC-SHA256 token signed with `SESSION_SECRET` carrying `issuedAt` (and later
+  `playerId`). Rotating `SESSION_SECRET` logs everyone out; changing
+  `TABLE_PASSWORD` alone does not. The client stores the token in `localStorage`
+  (Capacitor-ready when the server origin differs) and sends it as the first
+  WebSocket message (`{ kind: 'auth', token }`), never in the URL. In
+  development, `TABLE_PASSWORD` and `SESSION_SECRET` are optional but must be
+  set together.
 
 ## Architecture direction
 
