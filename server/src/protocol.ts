@@ -42,7 +42,10 @@ export function parseClientMessage(raw: string): ClientMessage {
   }
   if (record(value)) {
     const replyTo = requestId(value.requestId) ? value.requestId : undefined;
-    if (value.kind === 'identify' && fields(value, ['kind', 'playerId'])) {
+    if (value.kind === 'auth' && fields(value, ['kind', 'token'])
+      && typeof value.token === 'string' && value.token.length > 0 && value.token.length <= 2048) {
+      return { kind: 'auth', token: value.token };
+    } else if (value.kind === 'identify' && fields(value, ['kind', 'playerId'])) {
       const player = DEVELOPMENT_PLAYERS.find((candidate) => candidate.id === value.playerId);
       if (player) return { kind: 'identify', playerId: player.id };
     } else if (value.kind === 'deal' && fields(value, ['kind', 'expectedSeq', 'requestId'])

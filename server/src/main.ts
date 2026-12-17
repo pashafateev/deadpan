@@ -29,13 +29,15 @@ async function main() {
       staticDir: `${repoRoot}client/dist`,
       allowedOrigins: config.allowedOrigins,
       production: config.production,
+      tablePassword: config.tablePassword,
+      sessionSecret: config.sessionSecret,
     });
   } catch (error) {
     db.close();
     throw error;
   }
   console.log(`deadpan server: http://${server.host}:${server.port} (WebSocket ${WEBSOCKET_PATH}, health /healthz)`);
-  if (!config.production) console.log('Unauthenticated, in-memory development only. Restarting resets the table.');
+  if (!config.tablePassword) console.log('Unauthenticated, in-memory development only. Restarting resets the table.');
 
   // Later work (#9) saves the table here before exit.
   const stop = () => {

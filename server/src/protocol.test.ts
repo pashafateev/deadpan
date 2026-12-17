@@ -3,6 +3,7 @@ import { InvalidMessage, parseClientMessage } from './protocol';
 
 describe('parseClientMessage', () => {
   test.each([
+    { kind: 'auth', token: 'payload.signature' },
     { kind: 'identify', playerId: 'dev-a' },
     { kind: 'identify', playerId: 'dev-b' },
     { kind: 'deal', expectedSeq: 0, requestId: 1 },
@@ -14,6 +15,9 @@ describe('parseClientMessage', () => {
 
   test.each([
     '', '{', 'null', '[]', 'true', '"identify"',
+    JSON.stringify({ kind: 'auth', token: '' }),
+    JSON.stringify({ kind: 'auth', token: 123 }),
+    JSON.stringify({ kind: 'auth', token: 'a.b', extra: true }),
     JSON.stringify({ kind: 'identify', playerId: 'Alex' }),
     JSON.stringify({ kind: 'identify', playerId: 0 }),
     JSON.stringify({ kind: 'identify', playerId: 'dev-a', token: 'unexpected' }),

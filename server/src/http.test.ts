@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import WebSocket from 'ws';
 import type { ServerMessage } from '@deadpan/shared';
 import { openDb } from './db';
+import { createRateLimiter, verifySessionToken } from './auth';
 import { startServer } from './server';
 
 const INDEX = '<!doctype html><title>deadpan</title><div id="root"></div>';
@@ -165,5 +166,83 @@ describe('WebSocket on the same port as the client', () => {
     const ws = `ws://127.0.0.1:${server.port}/ws`;
     await expect(open(ws, 'https://deadpan.example')).resolves.toBeInstanceOf(WebSocket);
     await expect(open(ws)).rejects.toThrow('Unexpected server response: 401');
+  });
+});
+
+describe('POST /api/session password gate', () => {
+  const SECRET = 's'.repeat(32);
+
+  test('issues a signed session token for the right password and rejects wrong or malformed attempts', async () => {
+    const server = await start({ tablePassword: 'river', sessionSecret: SECRET });
+    const ok = await fetch(`${server.url}/api/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'river' }),
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('cache-control')).toBe('no-store');
+    const body = await ok.json() as { token: string };
+    expect(verifySessionToken(body.token, SECRET)).toMatchObject({ issuedAt: expect.any(Number) });
+
+    const wrong = await fetch(`${server.url}/api/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'wrong' }),
+    });
+    expect(wrong.status).toBe(401);
+
+    const bad = await fetch(`${server.url}/api/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'river', extra: 1 }),
+    });
+    expect(bad.status).toBe(400);
+
+    expect((await fetch(`${server.url}/api/session`)).status).toBe(405);
+  });
+
+  test('rate limits repeated password attempts per IP', async () => {
+    const server = await start({
+      tablePassword: 'river',
+      sessionSecret: SECRET,
+      rateLimiter: createRateLimiter({ limit: 2, windowMs: 60_000 }),
+    });
+    const post = () => fetch(`${server.url}/api/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'wrong' }),
+    });
+    expect((await post()).status).toBe(401);
+    expect((await post()).status).toBe(401);
+    const limited = await post();
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+  });
+
+  test('returns 404 when the password gate is not configured, and enforces allowed origins', async () => {
+    const openServer = await start();
+    expect((await fetch(`${openServer.url}/api/session`, {
+      method: 'POST',
+      body: JSON.stringify({ password: 'river' }),
+    })).status).toBe(404);
+
+    const locked = await start({
+      tablePassword: 'river',
+      sessionSecret: SECRET,
+      allowedOrigins: ['https://deadpan.example'],
+    });
+    const preflight = await fetch(`${locked.url}/api/session`, {
+      method: 'OPTIONS',
+      headers: { origin: 'https://deadpan.example' },
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get('access-control-allow-origin')).toBe('https://deadpan.example');
+
+    const foreign = await fetch(`${locked.url}/api/session`, {
+      method: 'POST',
+      headers: { origin: 'https://evil.example', 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'river' }),
+    });
+    expect(foreign.status).toBe(403);
   });
 });
