@@ -1,6 +1,15 @@
 import { describe, expect, test, vi } from 'vitest';
-import { createConnection, getServerUrl } from './connection';
-import { connected, playing, setup, snapshot } from './connection.test-support';
+import { createConnection, getServerUrl, getSessionUrl, SESSION_STORAGE_KEY, type TokenStorage } from './connection';
+import { connected, FakeSocket, playing, setup, snapshot } from './connection.test-support';
+
+function memoryStorage(initial: Record<string, string> = {}): TokenStorage {
+  const map = new Map(Object.entries(initial));
+  return {
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => { map.set(key, value); },
+    removeItem: (key) => { map.delete(key); },
+  };
+}
 
 describe('server URL selection', () => {
   test('defaults to /ws on the page origin, so the server or the Vite proxy answers', () => {
@@ -18,6 +27,81 @@ describe('server URL selection', () => {
     const { connection, createSocket } = setup('ws://localhost:4567');
     connection.connect('dev-b');
     expect(createSocket).toHaveBeenCalledWith('ws://localhost:4567');
+  });
+
+  test('derives the HTTP session endpoint from the WebSocket URL', () => {
+    expect(getSessionUrl('ws://localhost:5173/ws')).toBe('http://localhost:5173/api/session');
+    expect(getSessionUrl('wss://deadpan.example/ws')).toBe('https://deadpan.example/api/session');
+  });
+});
+
+describe('session token authentication', () => {
+  test('sends a stored token in the first WebSocket message, never the URL, then identifies', () => {
+    const sockets: FakeSocket[] = [];
+    const createSocket = vi.fn(() => { const s = new FakeSocket(); sockets.push(s); return s; });
+    const storage = memoryStorage({ [SESSION_STORAGE_KEY]: 'stored.token' });
+    const connection = createConnection({ url: 'ws://127.0.0.1:3001/ws', createSocket, storage });
+
+    connection.connect('dev-a');
+    expect(createSocket).toHaveBeenCalledWith('ws://127.0.0.1:3001/ws');
+    sockets[0]!.open();
+    expect(connection.getState().status).toBe('authenticating');
+    expect(sockets[0]!.messages()).toEqual([{ kind: 'auth', token: 'stored.token' }]);
+
+    sockets[0]!.message({ kind: 'authenticated' });
+    expect(connection.getState().status).toBe('identifying');
+    expect(sockets[0]!.messages()).toEqual([
+      { kind: 'auth', token: 'stored.token' },
+      { kind: 'identify', playerId: 'dev-a' },
+    ]);
+
+    sockets[0]!.message({ kind: 'snapshot', snapshot: snapshot() });
+    expect(connection.getState()).toMatchObject({ status: 'connected', authRequired: false });
+  });
+
+  test('clears an invalid token and sets authRequired on unauthorized error', () => {
+    const sockets: FakeSocket[] = [];
+    const storage = memoryStorage({ [SESSION_STORAGE_KEY]: 'expired.token' });
+    const connection = createConnection({
+      url: 'ws://127.0.0.1:3001/ws',
+      createSocket: () => { const s = new FakeSocket(); sockets.push(s); return s; },
+      storage,
+    });
+
+    connection.connect('dev-a');
+    sockets[0]!.open();
+    sockets[0]!.message({ kind: 'error', code: 'unauthorized', message: 'Session expired.' });
+    expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(connection.getState()).toMatchObject({
+      status: 'disconnected',
+      authRequired: true,
+      error: { code: 'unauthorized', message: 'Session expired.' },
+    });
+  });
+
+  test('authenticate exchanges a password for a token, stores it, and surfaces errors', async () => {
+    const storage = memoryStorage();
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Incorrect password.' }), { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ token: 'fresh.token' }), { status: 200 }));
+    const connection = createConnection({
+      url: 'wss://deadpan.example/ws',
+      createSocket: () => new FakeSocket(),
+      storage,
+      fetchImpl,
+    });
+
+    expect(await connection.authenticate('wrong')).toEqual({ ok: false, message: 'Incorrect password.' });
+    expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+
+    expect(await connection.authenticate('river')).toEqual({ ok: true });
+    expect(fetchImpl).toHaveBeenLastCalledWith('https://deadpan.example/api/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'river' }),
+    });
+    expect(storage.getItem(SESSION_STORAGE_KEY)).toBe('fresh.token');
+    expect(connection.getState().authRequired).toBe(false);
   });
 });
 

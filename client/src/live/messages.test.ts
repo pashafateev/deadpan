@@ -94,6 +94,11 @@ describe('readServerMessage', () => {
     expect(readServerMessage(JSON.stringify(message))).toStrictEqual(message);
   });
 
+  test('accepts authenticated handshake messages without replyTo', () => {
+    expect(readServerMessage(JSON.stringify({ kind: 'authenticated' }))).toStrictEqual({ kind: 'authenticated' });
+    expect(readServerMessage(JSON.stringify({ kind: 'authenticated', replyTo: 1 }))).toBeNull();
+  });
+
   test('accepts bounded server errors as text, not executable markup', () => {
     const message = { kind: 'error', code: 'illegal-action', message: 'Cannot raise < 20 & keep the same turn.' };
     expect(readServerMessage(JSON.stringify(message))).toEqual(message);

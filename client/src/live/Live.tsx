@@ -1,5 +1,5 @@
 import { DEVELOPMENT_PLAYERS, type DevelopmentPlayerId } from '@deadpan/shared';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { type FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
 import { Table } from '../table/Table';
 import { createConnection } from './connection';
 import styles from './Live.module.css';
@@ -19,6 +19,9 @@ export function Live({ connection: supplied }: Props) {
   const [playerId, setPlayerId] = useState<DevelopmentPlayerId>(
     () => state.playerId ?? DEVELOPMENT_PLAYERS[0].id,
   );
+  const [password, setPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const { snapshot, pending } = state;
   const acceptedPlayerId = snapshot && snapshot.mySeat !== null
     ? snapshot.seats[snapshot.mySeat]?.player?.id : null;
@@ -27,6 +30,7 @@ export function Live({ connection: supplied }: Props) {
   const viewingPlayer = DEVELOPMENT_PLAYERS.find((player) => player.id === state.playerId);
   const status = state.status === 'disconnected' ? 'Disconnected'
     : state.status === 'connecting' ? 'Connecting…'
+    : state.status === 'authenticating' ? 'Authenticating…'
     : state.status === 'identifying' ? 'Identifying…'
     : pending ? 'Waiting for server…'
     : `Connected as ${viewingPlayer?.name}`;
@@ -36,6 +40,21 @@ export function Live({ connection: supplied }: Props) {
   // Disconnect rather than permanently dispose: React StrictMode replays effects.
   // useSyncExternalStore handles its own subscription cleanup.
   useEffect(() => () => connection.disconnect(), [connection]);
+
+  const handlePasswordSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (authBusy || password.length === 0) return;
+    setAuthBusy(true);
+    setAuthError(null);
+    const result = await connection.authenticate(password);
+    setAuthBusy(false);
+    if (!result.ok) {
+      setAuthError(result.message);
+      return;
+    }
+    setPassword('');
+    connection.connect(playerId);
+  };
 
   return (
     <main className={styles.page}>
@@ -83,6 +102,24 @@ export function Live({ connection: supplied }: Props) {
           <p className={styles.error} role="alert">
             {state.error.message} <span>({state.error.code})</span>
           </p>
+        )}
+        {state.authRequired && (
+          <form className={styles.gate} onSubmit={(event) => { void handlePasswordSubmit(event); }}>
+            <label className={styles.player}>
+              Table password
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                disabled={authBusy}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+            <button className={styles.deal} type="submit" disabled={authBusy || password.length === 0}>
+              {authBusy ? 'Checking…' : 'Unlock'}
+            </button>
+            {authError && <p className={styles.error} role="alert">{authError}</p>}
+          </form>
         )}
       </header>
 
