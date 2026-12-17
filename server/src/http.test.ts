@@ -198,6 +198,27 @@ describe('POST /api/session password gate', () => {
     });
     expect(bad.status).toBe(400);
 
+    const malformed = await fetch(`${server.url}/api/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{',
+    });
+    expect(malformed.status).toBe(400);
+
+    const nonString = await fetch(`${server.url}/api/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 123 }),
+    });
+    expect(nonString.status).toBe(400);
+
+    const oversized = await fetch(`${server.url}/api/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'x'.repeat(5000) }),
+    });
+    expect(oversized.status).toBe(413);
+
     expect((await fetch(`${server.url}/api/session`)).status).toBe(405);
   });
 
@@ -246,5 +267,29 @@ describe('POST /api/session password gate', () => {
       body: JSON.stringify({ password: 'river' }),
     });
     expect(foreign.status).toBe(403);
+
+    const foreignPreflight = await fetch(`${locked.url}/api/session`, {
+      method: 'OPTIONS',
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(foreignPreflight.status).toBe(403);
+
+    const prod = await start({
+      tablePassword: 'river',
+      sessionSecret: SECRET,
+      allowedOrigins: ['https://deadpan.example'],
+      production: true,
+    });
+    const missingOrigin = await fetch(`${prod.url}/api/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'river' }),
+    });
+    expect(missingOrigin.status).toBe(403);
+  });
+
+  test('refuses to start if only one of tablePassword or sessionSecret is configured', async () => {
+    await expect(start({ tablePassword: 'river' })).rejects.toThrow(/configured together/);
+    await expect(start({ sessionSecret: SECRET })).rejects.toThrow(/configured together/);
   });
 });
