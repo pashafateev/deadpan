@@ -24,8 +24,8 @@ in the same PR as the change.
 - **Not built:** stored player records (#6), settings (#7), seat modes (#8),
   live table save/restore (#9), timers/pre-actions, automatic reconnect (#11),
   event playback, lobby, deployment (#12/#13), and sleep/wake.
-- **Checks in this worktree:** `pnpm test` passes 375 tests in 19 files
-  (165 client, 210 server);
+- **Checks in this worktree:** `pnpm test` passes 383 tests in 21 files
+  (169 client, 214 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass. There is no CI yet (#14).
 
@@ -131,7 +131,10 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
 
 What has been checked, and what hasn't:
 
-- **Logic:** covered by unit and real-WebSocket integration tests.
+- **Logic:** covered by unit and real-WebSocket integration tests, plus one test
+  that boots the production entry point (`server/src/main.test.ts`). Component
+  tests render static markup; a `*.dom.test.tsx` file opts into jsdom and
+  Testing Library with `// @vitest-environment jsdom` when it must type or click.
 - **Browser workflow:** automated in local headless Chrome 155 at 375×812 and
   1280×800, with screenshot inspection. Covered separate identities/private
   cards, duplicate-controller rejection, fold/showdown/all-in payout, next
