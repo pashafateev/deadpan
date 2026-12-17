@@ -36,7 +36,7 @@ async function connect(port: number, origin?: string) {
   return {
     socket,
     send: (message: Intent | string) => {
-      const wire = typeof message === 'string' || message.kind === 'identify' ? message : {
+      const wire = typeof message === 'string' || message.kind === 'identify' || message.kind === 'auth' ? message : {
         ...message, requestId: 'requestId' in message ? message.requestId : ++requestCounter,
       };
       socket.send(typeof wire === 'string' ? wire : JSON.stringify(wire));
@@ -192,5 +192,60 @@ describe('local WebSocket transport', () => {
   test('startup listen failures still reject rather than being swallowed by the runtime error handler', async () => {
     const server = await start();
     await expect(startServer({ port: server.port })).rejects.toThrow('EADDRINUSE');
+  });
+
+  test('password-gated WebSocket requires a valid first-message token, survives password change, and rejects rotated secret', async () => {
+    const SECRET_A = 'a'.repeat(32);
+    const SECRET_B = 'b'.repeat(32);
+    const server = await startServer({ port: 0, tablePassword: 'river', sessionSecret: SECRET_A });
+    cleanups.push(server.close);
+
+    // Unauthenticated identify is rejected and closed with 4401.
+    const unauth = await connect(server.port);
+    const unauthClose = new Promise<number>((resolve) => unauth.socket.once('close', (code) => resolve(code)));
+    unauth.send({ kind: 'identify', playerId: 'dev-a' });
+    expect(await unauth.next()).toMatchObject({ kind: 'error', code: 'unauthorized' });
+    expect(await unauthClose).toBe(4401);
+
+    // Invalid token is rejected and closed with 4401.
+    const badToken = await connect(server.port);
+    const badClose = new Promise<number>((resolve) => badToken.socket.once('close', (code) => resolve(code)));
+    badToken.send({ kind: 'auth', token: 'forged.token' });
+    expect(await badToken.next()).toMatchObject({ kind: 'error', code: 'unauthorized' });
+    expect(await badClose).toBe(4401);
+
+    // Obtain a real token via POST /api/session and connect.
+    const res = await fetch(`http://127.0.0.1:${server.port}/api/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'river' }),
+    });
+    const { token } = await res.json() as { token: string };
+
+    const authed = await connect(server.port);
+    authed.send({ kind: 'auth', token });
+    expect(await authed.next()).toEqual({ kind: 'authenticated' });
+    authed.send({ kind: 'identify', playerId: 'dev-a' });
+    expect((await snapshot(authed)).mySeat).toBe(0);
+    await authed.close();
+    await server.close();
+
+    // Changing TABLE_PASSWORD alone keeps existing tokens valid after restart.
+    const restarted = await startServer({ port: 0, tablePassword: 'new-password', sessionSecret: SECRET_A });
+    cleanups.push(restarted.close);
+    const resumed = await connect(restarted.port);
+    resumed.send({ kind: 'auth', token });
+    expect(await resumed.next()).toEqual({ kind: 'authenticated' });
+    resumed.send({ kind: 'identify', playerId: 'dev-a' });
+    expect((await snapshot(resumed)).mySeat).toBe(0);
+    await resumed.close();
+    await restarted.close();
+
+    // Rotating SESSION_SECRET logs everyone out.
+    const rotated = await startServer({ port: 0, tablePassword: 'new-password', sessionSecret: SECRET_B });
+    cleanups.push(rotated.close);
+    const loggedOut = await connect(rotated.port);
+    loggedOut.send({ kind: 'auth', token });
+    expect(await loggedOut.next()).toMatchObject({ kind: 'error', code: 'unauthorized' });
   });
 });

@@ -22,8 +22,11 @@ export default defineConfig({
       '^/ws(\\?|$)': {
         target: `ws://127.0.0.1:${serverPort}`,
         ws: true,
-        // The game server is unauthenticated until the password gate (#5), so
-        // only proxy for this computer, not for devices on the network.
+        // Keep dev proxy loopback-only unless the user intentionally deploys.
+        bypass: (req) => (LOOPBACK.has(req.socket.remoteAddress ?? '') ? undefined : false),
+      },
+      '^/api(/|$)': {
+        target: `http://127.0.0.1:${serverPort}`,
         bypass: (req) => (LOOPBACK.has(req.socket.remoteAddress ?? '') ? undefined : false),
       },
     },

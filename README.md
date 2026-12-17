@@ -77,8 +77,8 @@ the problems. In production mode all five are required (see below).
 |---|---|---|
 | `PORT` | `3001` | Required. Digits only. The port for the client, `/healthz` and `/ws`; `pnpm dev` proxies to it. |
 | `DATA_DIR` | `.data/` at the repo root (gitignored) | Required. Holds `deadpan.db` (SQLite, WAL mode). Created and migrated at startup. |
-| `TABLE_PASSWORD` | unset | Required, not blank. The shared password. Unused until the password gate (#5). |
-| `SESSION_SECRET` | unset | Required, at least 32 characters. Unused until #5. |
+| `TABLE_PASSWORD` | unset | Required, not blank. Shared table password checked by `POST /api/session`. In development, must be paired with `SESSION_SECRET` if set. |
+| `SESSION_SECRET` | unset | Required, at least 32 characters. HMAC key for stateless session tokens; rotating it logs everyone out. |
 | `ALLOWED_ORIGINS` | loopback pages | Required. Comma-separated browser origins allowed to open `/ws`, such as `https://deadpan.example`. In development, if set, it replaces the loopback default. |
 
 Never commit real values. To move the local server, `PORT=3002 pnpm dev` moves
@@ -89,7 +89,7 @@ the client's default of `/ws` on the page's own origin.
 ### Production mode
 
 Set `NODE_ENV=production` and run `node server/dist/index.js` (or `pnpm start`)
-after `pnpm build`. Production mode differs from development in three ways:
+after `pnpm build`. Production mode differs from development in four ways:
 
 - The server listens on `0.0.0.0`, so a container or Fly's proxy can reach it.
   Development listens on `127.0.0.1` only.
@@ -97,15 +97,11 @@ after `pnpm build`. Production mode differs from development in three ways:
   with every problem listed in one error; secret values are never printed.
 - `ALLOWED_ORIGINS` is enforced by exact match, and a WebSocket connection with
   no `Origin` header is refused.
+- The password gate is active (`POST /api/session` + first-message WebSocket
+  token auth), with a per-IP rate limit on password attempts.
 
-> **Do not deploy this publicly before the password gate (#5) exists.** Production
-> mode has no authentication: anyone who can reach the server can join the table.
-> The origin check is not access control. It only stops other websites' pages in
-> a browser from connecting; any script can send whatever `Origin` header it likes.
-> `TABLE_PASSWORD` and `SESSION_SECRET` are required but unused until #5.
-
-Production password/session access, persistent recovery, hosting, and automatic
-sleep/wake are later work in issues #5, #9, #11, and #13.
+Persistent recovery, hosting, connection resilience, and automatic sleep/wake
+are later work in issues #9, #11, #12, and #13.
 
 Other commands:
 

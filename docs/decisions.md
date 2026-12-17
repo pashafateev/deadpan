@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated 2026-12-15.
+Last updated 2026-12-16.
 
 ## What deadpan is
 
@@ -73,10 +73,6 @@ a shared password.
   other websites' pages and careless non-browser clients out. Real access
   control is the password gate (#5). In development a missing Origin is still
   accepted, for local tools, and `ALLOWED_ORIGINS` is optional.
-- **Do not deploy before #5:** production mode does not block itself, because
-  there is nothing yet to check. Until the password gate exists, a production
-  server is open to anyone who can reach it. This is recorded as a README warning
-  and a handoff note, not enforced in code.
 - **Built client always served:** the server serves `client/dist` in every
   mode, not only production, so `pnpm build && pnpm start` is a realistic local
   test of the deployed shape without setting five variables. If the client is
@@ -93,6 +89,16 @@ a shared password.
   mode, foreign keys, and a 5s busy timeout enabled, running numbered migrations
   in transactions tracked by `PRAGMA user_version`. `GET /healthz` checks the
   database with `SELECT 1` and returns 503 on failure.
+- **Password gate and session tokens (#5):** `POST /api/session` verifies
+  `TABLE_PASSWORD` using `crypto.timingSafeEqual` on SHA-256 digests, enforces
+  an in-memory per-IP rate limit (10 attempts/minute), and returns a stateless
+  HMAC-SHA256 token signed with `SESSION_SECRET` carrying `issuedAt` (and later
+  `playerId`). Rotating `SESSION_SECRET` logs everyone out; changing
+  `TABLE_PASSWORD` alone does not. The client stores the token in `localStorage`
+  (Capacitor-ready when the server origin differs) and sends it as the first
+  WebSocket message (`{ kind: 'auth', token }`), never in the URL. In
+  development, `TABLE_PASSWORD` and `SESSION_SECRET` are optional but must be
+  set together.
 
 ## Architecture direction
 

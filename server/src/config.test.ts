@@ -99,7 +99,12 @@ describe('server config from environment variables', () => {
   );
 
   test('a short SESSION_SECRET is rejected', () => {
-    expect(() => parseConfig({ SESSION_SECRET: 'short' }, defaults)).toThrow(/SESSION_SECRET.*32/);
+    expect(() => parseConfig({ TABLE_PASSWORD: 'river', SESSION_SECRET: 'short' }, defaults)).toThrow(/SESSION_SECRET.*32/);
+  });
+
+  test('in development TABLE_PASSWORD and SESSION_SECRET must be set together', () => {
+    expect(() => parseConfig({ TABLE_PASSWORD: 'river' }, defaults)).toThrow(/TABLE_PASSWORD and SESSION_SECRET/);
+    expect(() => parseConfig({ SESSION_SECRET: 's'.repeat(32) }, defaults)).toThrow(/TABLE_PASSWORD and SESSION_SECRET/);
   });
 
   test.each([
@@ -117,7 +122,7 @@ describe('server config from environment variables', () => {
 
   test('reports every problem at once so startup fails with a full list', () => {
     try {
-      parseConfig({ PORT: 'x', SESSION_SECRET: 'short' }, defaults);
+      parseConfig({ PORT: 'x', TABLE_PASSWORD: 'river', SESSION_SECRET: 'short' }, defaults);
       expect.unreachable();
     } catch (error) {
       expect(error).toBeInstanceOf(ConfigError);

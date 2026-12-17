@@ -106,4 +106,15 @@ describe('live screen markup', () => {
     expect(html).not.toMatch(/<fieldset[^>]*disabled/);
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Deal first hand<\/button>/);
   });
+
+  test('renders a password prompt when the server requires authentication', () => {
+    const { connection, sockets } = setup();
+    connection.connect('dev-a');
+    sockets[0]!.open();
+    sockets[0]!.message({ kind: 'error', code: 'unauthorized', message: 'Authentication required.' });
+    const html = renderToStaticMarkup(<Live connection={connection} />);
+    expect(html).toContain('Table password');
+    expect(html).toContain('type="password"');
+    expect(html).toContain('>Unlock</button>');
+  });
 });

@@ -25,7 +25,7 @@ export class TableRoom {
     })), { randomProvider: options.randomProvider });
   }
 
-  receive(connection: Connection, message: ClientMessage): void {
+  receive(connection: Connection, message: Exclude<ClientMessage, { kind: 'auth' }>): void {
     if (message.kind === 'identify') {
       this.identify(connection, message.playerId);
       return;

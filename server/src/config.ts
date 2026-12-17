@@ -5,9 +5,9 @@ export interface ServerConfig {
   port: number;
   /** Folder for local data (deadpan.db). */
   dataDir: string;
-  /** Shared table password; required once the gate (#5) exists. */
+  /** Shared table password; required in production. */
   tablePassword: string | null;
-  /** Key for signing session tokens; required once the gate (#5) exists. */
+  /** Key for signing session tokens; required in production. */
   sessionSecret: string | null;
   /** Exact browser origins allowed to open the WebSocket; null keeps the loopback default. */
   allowedOrigins: string[] | null;
@@ -72,6 +72,9 @@ export function parseConfig(
   const sessionSecret = present('SESSION_SECRET') ?? null;
   if (sessionSecret !== null && sessionSecret.length < MIN_SESSION_SECRET_LENGTH) {
     problems.push(`SESSION_SECRET must be at least ${MIN_SESSION_SECRET_LENGTH} characters.`);
+  }
+  if (!production && (tablePassword !== null) !== (sessionSecret !== null)) {
+    problems.push('TABLE_PASSWORD and SESSION_SECRET must be set together.');
   }
 
   let allowedOrigins: string[] | null = null;

@@ -7,7 +7,7 @@ import { ACES_BOARD, riggedRandom, seededRandom } from './engine/test-fixtures';
 type Intent = Extract<ClientMessage, { kind: 'identify' }>
   | Omit<Extract<ClientMessage, { kind: 'deal' }>, 'requestId'>
   | Omit<Extract<ClientMessage, { kind: 'act' }>, 'requestId'>;
-const request = (message: Intent, requestId = 1): ClientMessage =>
+const request = (message: Intent, requestId = 1): Exclude<ClientMessage, { kind: 'auth' }> =>
   message.kind === 'identify' ? message : { ...message, requestId };
 afterEach(() => vi.restoreAllMocks());
 
