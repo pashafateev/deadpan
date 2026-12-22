@@ -79,8 +79,8 @@ async function readBody(request: IncomingMessage, maxBytes: number): Promise<str
 export async function startServer({
   host = '127.0.0.1',
   port = 3001,
-  room = new TableRoom(),
   db,
+  room = new TableRoom({ db }),
   staticDir,
   allowedOrigins = null,
   production = false,
@@ -210,22 +210,20 @@ export async function startServer({
       try {
         if (binary) throw new InvalidMessage();
         const message = parseClientMessage(data.toString());
-        if (message.kind === 'auth') {
-          if (!authEnabled) {
-            sendMessage({ kind: 'authenticated' });
-            return;
+        if (message.kind === 'hello') {
+          if (authEnabled) {
+            if (authenticated) {
+              sendMessage({ kind: 'error', code: 'invalid-message', message: 'This connection already controls a player.' });
+              return;
+            }
+            if (!message.token || verifySessionToken(message.token, sessionSecret) === null) {
+              sendMessage({ kind: 'error', code: 'unauthorized', message: 'Session expired or invalid. Enter the table password.' });
+              socket.close(4401, 'Unauthorized');
+              return;
+            }
+            authenticated = true;
           }
-          if (authenticated) {
-            sendMessage({ kind: 'error', code: 'invalid-message', message: 'Already authenticated.' });
-            return;
-          }
-          if (verifySessionToken(message.token, sessionSecret) === null) {
-            sendMessage({ kind: 'error', code: 'unauthorized', message: 'Session expired or invalid. Enter the table password.' });
-            socket.close(4401, 'Unauthorized');
-            return;
-          }
-          authenticated = true;
-          sendMessage({ kind: 'authenticated' });
+          room.receive(connection, message);
           return;
         }
         if (!authenticated) {
@@ -233,7 +231,7 @@ export async function startServer({
           socket.close(4401, 'Unauthorized');
           return;
         }
-        if (message.kind !== 'identify') replyTo = message.requestId;
+        replyTo = message.requestId;
         room.receive(connection, message);
       } catch (error) {
         if (error instanceof InvalidMessage) {

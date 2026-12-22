@@ -16,7 +16,7 @@ type Intent = ClientMessage
   | Omit<Extract<ClientMessage, { kind: 'deal' }>, 'requestId'>
   | Omit<Extract<ClientMessage, { kind: 'act' }>, 'requestId'>;
 
-async function start(room = new TableRoom({ randomProvider: seededRandom() })) {
+async function start(room = new TableRoom({ maxSeats: 2, randomProvider: seededRandom() })) {
   const server = await startServer({ port: 0, room });
   cleanups.push(server.close);
   return server;
@@ -36,7 +36,7 @@ async function connect(port: number, origin?: string) {
   return {
     socket,
     send: (message: Intent | string) => {
-      const wire = typeof message === 'string' || message.kind === 'identify' || message.kind === 'auth' ? message : {
+      const wire = typeof message === 'string' || message.kind === 'hello' ? message : {
         ...message, requestId: 'requestId' in message ? message.requestId : ++requestCounter,
       };
       socket.send(typeof wire === 'string' ? wire : JSON.stringify(wire));
@@ -64,25 +64,26 @@ async function snapshot(client: Awaited<ReturnType<typeof connect>>): Promise<Ta
 
 async function players(port: number) {
   const a = await connect(port); const b = await connect(port);
-  a.send({ kind: 'identify', playerId: 'dev-a' }); await snapshot(a);
-  b.send({ kind: 'identify', playerId: 'dev-b' });
+  a.send({ kind: 'hello', name: 'Alex', avatar: '🦊' });
+  const aView = await snapshot(a);
+  b.send({ kind: 'hello', name: 'Sam', avatar: '🐼' });
   await Promise.all([snapshot(a), snapshot(b)]);
-  return { a, b };
+  return { a, b, alexId: aView.seats[0]!.player!.id };
 }
 
 describe('local WebSocket transport', () => {
   test('binds loopback only, rejects duplicate control, and resumes the current view on a fresh connection', async () => {
     const server = await start();
     expect(server.host).toBe('127.0.0.1');
-    const { a, b } = await players(server.port);
+    const { a, b, alexId } = await players(server.port);
     a.send({ kind: 'deal', expectedSeq: 0 });
     const [before] = await Promise.all([snapshot(a), snapshot(b)]);
     const duplicate = await connect(server.port);
-    duplicate.send({ kind: 'identify', playerId: 'dev-a' });
+    duplicate.send({ kind: 'hello', playerId: alexId });
     expect(await duplicate.next()).toMatchObject({ kind: 'error', code: 'player-in-use' });
     await a.close();
     const fresh = await connect(server.port);
-    fresh.send({ kind: 'identify', playerId: 'dev-a' });
+    fresh.send({ kind: 'hello', playerId: alexId });
     expect(await snapshot(fresh)).toEqual(before);
   });
 
@@ -115,23 +116,23 @@ describe('local WebSocket transport', () => {
     b.send({ kind: 'deal', expectedSeq: bv.seq });
     [av, bv] = await Promise.all([snapshot(a), snapshot(b)]);
     expect(av.buttonSeat).toBe(1);
-    expect(av.seats.map((seat) => seat.player!.stack)).toEqual([finalStacks[0]! - 10, finalStacks[1]! - 5]);
+    expect(av.seats.map((seat) => seat.player?.stack)).toEqual([finalStacks[0]! - 10, finalStacks[1]! - 5]);
     expect(av.winners).toEqual([]);
   });
 
   test('malformed text, binary, spoofed identities and invalid amounts do not break the next valid request', async () => {
     const server = await start();
     const a = await connect(server.port);
-    for (const raw of ['{', '{"kind":"identify","playerId":"unknown"}', '{"kind":"deal","expectedSeq":-1}']) {
+    for (const raw of ['{', '{"kind":"hello","name":"","avatar":"🦊"}', '{"kind":"deal","expectedSeq":-1}']) {
       a.send(raw);
       expect(await a.next()).toEqual({ kind: 'error', code: 'invalid-message', message: 'Invalid message.' });
     }
     a.socket.send(Buffer.from('{}'));
     expect(await a.next()).toMatchObject({ kind: 'error', code: 'invalid-message' });
-    a.send({ kind: 'identify', playerId: 'dev-a' });
+    a.send({ kind: 'hello', name: 'Alex', avatar: '🦊' });
     expect((await snapshot(a)).seq).toBe(0);
     const b = await connect(server.port);
-    b.send({ kind: 'identify', playerId: 'dev-b' }); await Promise.all([snapshot(a), snapshot(b)]);
+    b.send({ kind: 'hello', name: 'Sam', avatar: '🐼' }); await Promise.all([snapshot(a), snapshot(b)]);
     a.send({ kind: 'deal', expectedSeq: 0 }); await Promise.all([snapshot(a), snapshot(b)]);
     a.send('{"kind":"act","expectedSeq":1,"requestId":200,"playerId":"dev-b","action":{"kind":"fold"}}');
     expect(await a.next()).toMatchObject({ kind: 'error', code: 'invalid-message' });
@@ -146,6 +147,7 @@ describe('local WebSocket transport', () => {
 
   test('all-in completion and a busted player are handled by the real server', async () => {
     const server = await start(new TableRoom({
+      maxSeats: 2,
       stacks: [100, 100], randomProvider: riggedRandom([['As', 'Ah'], ['Kc', 'Kd']], ACES_BOARD),
     }));
     const { a, b } = await players(server.port);
@@ -167,10 +169,10 @@ describe('local WebSocket transport', () => {
       await expect(connect(server.port, origin)).rejects.toThrow('Unexpected server response: 401');
     }
     const local = await connect(server.port, 'http://localhost:5174');
-    local.send({ kind: 'identify', playerId: 'dev-a' });
+    local.send({ kind: 'hello', name: 'Alex', avatar: '🦊' });
     expect((await snapshot(local)).mySeat).toBe(0);
     const native = await connect(server.port);
-    native.send({ kind: 'identify', playerId: 'dev-b' });
+    native.send({ kind: 'hello', name: 'Sam', avatar: '🐼' });
     await Promise.all([snapshot(local), snapshot(native)]);
   });
 
@@ -194,27 +196,27 @@ describe('local WebSocket transport', () => {
     await expect(startServer({ port: server.port })).rejects.toThrow('EADDRINUSE');
   });
 
-  test('password-gated WebSocket requires a valid first-message token, survives password change, and rejects rotated secret', async () => {
+  test('password-gated WebSocket authenticates and joins in one hello message, survives password change, and rejects rotated secret', async () => {
     const SECRET_A = 'a'.repeat(32);
     const SECRET_B = 'b'.repeat(32);
     const server = await startServer({ port: 0, tablePassword: 'river', sessionSecret: SECRET_A });
     cleanups.push(server.close);
 
-    // Unauthenticated identify is rejected and closed with 4401.
+    // Unauthenticated hello (no token) is rejected and closed with 4401.
     const unauth = await connect(server.port);
     const unauthClose = new Promise<number>((resolve) => unauth.socket.once('close', (code) => resolve(code)));
-    unauth.send({ kind: 'identify', playerId: 'dev-a' });
+    unauth.send({ kind: 'hello', name: 'Alex', avatar: '🦊' });
     expect(await unauth.next()).toMatchObject({ kind: 'error', code: 'unauthorized' });
     expect(await unauthClose).toBe(4401);
 
-    // Invalid token is rejected and closed with 4401.
+    // Invalid token in hello is rejected and closed with 4401.
     const badToken = await connect(server.port);
     const badClose = new Promise<number>((resolve) => badToken.socket.once('close', (code) => resolve(code)));
-    badToken.send({ kind: 'auth', token: 'forged.token' });
+    badToken.send({ kind: 'hello', token: 'forged.token', name: 'Alex', avatar: '🦊' });
     expect(await badToken.next()).toMatchObject({ kind: 'error', code: 'unauthorized' });
     expect(await badClose).toBe(4401);
 
-    // Obtain a real token via POST /api/session and connect.
+    // Obtain a real token via POST /api/session and connect in one round-trip.
     const res = await fetch(`http://127.0.0.1:${server.port}/api/session`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -223,9 +225,7 @@ describe('local WebSocket transport', () => {
     const { token } = await res.json() as { token: string };
 
     const authed = await connect(server.port);
-    authed.send({ kind: 'auth', token });
-    expect(await authed.next()).toEqual({ kind: 'authenticated' });
-    authed.send({ kind: 'identify', playerId: 'dev-a' });
+    authed.send({ kind: 'hello', token, name: 'Alex', avatar: '🦊' });
     expect((await snapshot(authed)).mySeat).toBe(0);
     await authed.close();
     await server.close();
@@ -234,9 +234,7 @@ describe('local WebSocket transport', () => {
     const restarted = await startServer({ port: 0, tablePassword: 'new-password', sessionSecret: SECRET_A });
     cleanups.push(restarted.close);
     const resumed = await connect(restarted.port);
-    resumed.send({ kind: 'auth', token });
-    expect(await resumed.next()).toEqual({ kind: 'authenticated' });
-    resumed.send({ kind: 'identify', playerId: 'dev-a' });
+    resumed.send({ kind: 'hello', token, name: 'Alex', avatar: '🦊' });
     expect((await snapshot(resumed)).mySeat).toBe(0);
     await resumed.close();
     await restarted.close();
@@ -245,18 +243,18 @@ describe('local WebSocket transport', () => {
     const rotated = await startServer({ port: 0, tablePassword: 'new-password', sessionSecret: SECRET_B });
     cleanups.push(rotated.close);
     const loggedOut = await connect(rotated.port);
-    loggedOut.send({ kind: 'auth', token });
+    loggedOut.send({ kind: 'hello', token, name: 'Alex', avatar: '🦊' });
     expect(await loggedOut.next()).toMatchObject({ kind: 'error', code: 'unauthorized' });
   });
 
-  test('closes unauthenticated sockets on malformed or binary frames, and rejects duplicate auth messages', async () => {
+  test('closes unauthenticated sockets on malformed or binary frames, and rejects duplicate hello messages', async () => {
     const SECRET = 'a'.repeat(32);
     const server = await startServer({ port: 0, tablePassword: 'river', sessionSecret: SECRET });
     cleanups.push(server.close);
 
     for (const sendInvalid of [
       (c: Awaited<ReturnType<typeof connect>>) => c.send('{'),
-      (c: Awaited<ReturnType<typeof connect>>) => c.send(JSON.stringify({ kind: 'auth', token: '' })),
+      (c: Awaited<ReturnType<typeof connect>>) => c.send(JSON.stringify({ kind: 'hello', token: '', name: 'Alex', avatar: '🦊' })),
       (c: Awaited<ReturnType<typeof connect>>) => c.socket.send(Buffer.from('{}')),
     ]) {
       const client = await connect(server.port);
@@ -274,21 +272,17 @@ describe('local WebSocket transport', () => {
     const { token } = await res.json() as { token: string };
 
     const authed = await connect(server.port);
-    authed.send({ kind: 'auth', token });
-    expect(await authed.next()).toEqual({ kind: 'authenticated' });
-    authed.send({ kind: 'auth', token });
-    expect(await authed.next()).toMatchObject({ kind: 'error', code: 'invalid-message' });
-    authed.send({ kind: 'identify', playerId: 'dev-a' });
+    authed.send({ kind: 'hello', token, name: 'Alex', avatar: '🦊' });
     expect((await snapshot(authed)).mySeat).toBe(0);
+    authed.send({ kind: 'hello', token, name: 'Sam', avatar: '🐼' });
+    expect(await authed.next()).toMatchObject({ kind: 'error', code: 'invalid-message' });
     await authed.close();
   });
 
-  test('accepts a stale auth message on an open development server and continues to identify', async () => {
+  test('accepts a stale token in hello on an open development server and joins immediately', async () => {
     const server = await start();
     const client = await connect(server.port);
-    client.send({ kind: 'auth', token: 'stale.dev.token' });
-    expect(await client.next()).toEqual({ kind: 'authenticated' });
-    client.send({ kind: 'identify', playerId: 'dev-a' });
+    client.send({ kind: 'hello', token: 'stale.dev.token', name: 'Alex', avatar: '🦊' });
     expect((await snapshot(client)).mySeat).toBe(0);
     await client.close();
   });

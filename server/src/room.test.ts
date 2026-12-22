@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { ClientMessage, ServerMessage, TableSnapshot } from '@deadpan/shared';
+import { openDb } from './db';
 import { TableRoom, type Connection } from './room';
 import { EngineAdapter } from './engine/adapter';
 import { ACES_BOARD, riggedRandom, seededRandom } from './engine/test-fixtures';
 
-type Intent = Extract<ClientMessage, { kind: 'identify' }>
+type Intent = Extract<ClientMessage, { kind: 'hello' }>
   | Omit<Extract<ClientMessage, { kind: 'deal' }>, 'requestId'>
   | Omit<Extract<ClientMessage, { kind: 'act' }>, 'requestId'>;
-const request = (message: Intent, requestId = 1): Exclude<ClientMessage, { kind: 'auth' }> =>
-  message.kind === 'identify' ? message : { ...message, requestId };
+const request = (message: Intent, requestId = 1): ClientMessage =>
+  message.kind === 'hello' ? message : { ...message, requestId };
 afterEach(() => vi.restoreAllMocks());
 
 function client() {
@@ -19,13 +20,13 @@ function client() {
   return { connection, messages, close, snapshot, last: () => messages.at(-1) };
 }
 function fixture(options: ConstructorParameters<typeof TableRoom>[0] = {}) {
-  const room = new TableRoom({ randomProvider: seededRandom(), ...options });
+  const room = new TableRoom({ maxSeats: 2, randomProvider: seededRandom(), ...options });
   const a = client();
   const b = client();
   let requestId = 0;
   const send = (who: typeof a, message: Intent) => room.receive(who.connection, request(message, ++requestId));
-  send(a, { kind: 'identify', playerId: 'dev-a' });
-  send(b, { kind: 'identify', playerId: 'dev-b' });
+  send(a, { kind: 'hello', name: 'Alex', avatar: '🦊' });
+  send(b, { kind: 'hello', name: 'Sam', avatar: '🐼' });
   const deal = () => send(a, { kind: 'deal', expectedSeq: a.snapshot().seq });
   const act = (who: typeof a, action: Extract<ClientMessage, { kind: 'act' }>['action'], seq = who.snapshot().seq) =>
     send(who, { kind: 'act', action, expectedSeq: seq });
@@ -33,21 +34,75 @@ function fixture(options: ConstructorParameters<typeof TableRoom>[0] = {}) {
 }
 
 describe('TableRoom', () => {
-  test('identification gives fixed IDs and private viewer seats without dealing or advancing seq', () => {
+  test('joining assigns stable SQLite player IDs and private viewer seats without dealing or advancing seq', () => {
     const { a, b } = fixture();
     expect(a.snapshot()).toMatchObject({ seq: 0, mySeat: 0, handStatus: 'waiting', preActionsEnabled: false, preAction: null });
     expect(b.snapshot()).toMatchObject({ seq: 0, mySeat: 1 });
-    expect(a.snapshot().seats.map((seat) => seat.player?.id)).toEqual(['dev-a', 'dev-b']);
+    const ids = a.snapshot().seats.map((seat) => seat.player?.id);
+    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(ids[1]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(ids[0]).not.toBe(ids[1]);
     expect(a.snapshot().seats.map((seat) => seat.player?.name)).toEqual(['Alex', 'Sam']);
+    expect(a.snapshot().seats.map((seat) => seat.player?.avatar)).toEqual(['🦊', '🐼']);
   });
 
-  test('a manual deal needs both controllers; another join does not reset anything', () => {
-    const room = new TableRoom();
+  test('matching an existing name (case/NFKC) continues as the same playerId, updates avatar, and never seats twice', () => {
+    const db = openDb(':memory:');
+    try {
+      const room = new TableRoom({ db, maxSeats: 4 });
+      const a = client();
+      room.receive(a.connection, { kind: 'hello', name: 'Mike', avatar: '🦊' });
+      const mikeId = a.snapshot().seats[0]!.player!.id;
+
+      // Same player cannot sit twice at once even via lowercase/NFKC variant.
+      const dup = client();
+      room.receive(dup.connection, { kind: 'hello', name: 'ｍｉｋｅ', avatar: '🐼' });
+      expect(dup.last()).toMatchObject({ kind: 'error', code: 'player-in-use' });
+
+      // After disconnecting, re-entering "mike" with a new avatar resumes seat 0 with the same id & canonical name.
+      room.disconnect(a.connection);
+      const returning = client();
+      room.receive(returning.connection, { kind: 'hello', name: 'mike', avatar: '🐼' });
+      expect(returning.snapshot().mySeat).toBe(0);
+      expect(returning.snapshot().seats[0]?.player).toMatchObject({ id: mikeId, name: 'Mike', avatar: '🐼', status: 'active' });
+      expect(returning.snapshot().seats.filter((seat) => seat.player !== null)).toHaveLength(1);
+
+      // Screens show the current players.name from SQLite.
+      db.prepare('UPDATE players SET name = ? WHERE id = ?').run('Michael', mikeId);
+      const b = client();
+      room.receive(b.connection, { kind: 'hello', name: 'Sam', avatar: '🐻' });
+      expect(b.snapshot().seats[0]?.player?.name).toBe('Michael');
+    } finally {
+      db.close();
+    }
+  });
+
+  test('resumes by playerId and rejects unknown playerIds or full tables', () => {
+    const { room, a } = fixture();
+    const alexId = a.snapshot().seats[0]!.player!.id;
+
+    const third = client();
+    room.receive(third.connection, { kind: 'hello', name: 'Casey', avatar: '🐻' });
+    expect(third.last()).toMatchObject({ kind: 'error', code: 'table-full' });
+
+    const stranger = client();
+    room.receive(stranger.connection, { kind: 'hello', playerId: 'does-not-exist' });
+    expect(stranger.last()).toMatchObject({ kind: 'error', code: 'unknown-player' });
+
+    room.disconnect(a.connection);
+    const resumed = client();
+    room.receive(resumed.connection, { kind: 'hello', playerId: alexId, avatar: '🦉' });
+    expect(resumed.snapshot().mySeat).toBe(0);
+    expect(resumed.snapshot().seats[0]?.player).toMatchObject({ id: alexId, name: 'Alex', avatar: '🦉' });
+  });
+
+  test('a manual deal needs at least two connected funded players; another join does not reset anything', () => {
+    const room = new TableRoom({ maxSeats: 2 });
     const a = client(); const b = client();
-    room.receive(a.connection, { kind: 'identify', playerId: 'dev-a' });
+    room.receive(a.connection, { kind: 'hello', name: 'Alex', avatar: '🦊' });
     room.receive(a.connection, { kind: 'deal', expectedSeq: 0, requestId: 1 });
     expect(a.last()).toMatchObject({ kind: 'error', code: 'cannot-deal' });
-    room.receive(b.connection, { kind: 'identify', playerId: 'dev-b' });
+    room.receive(b.connection, { kind: 'hello', name: 'Sam', avatar: '🐼' });
     expect(b.snapshot().seq).toBe(0);
     room.receive(a.connection, { kind: 'deal', expectedSeq: 0, requestId: 2 });
     expect(a.snapshot()).toMatchObject({ seq: 1, handStatus: 'playing', turn: { seat: 0, clock: null } });
@@ -56,12 +111,13 @@ describe('TableRoom', () => {
 
   test('rejects duplicate controllers without evicting the existing player', () => {
     const { room, a, deal, act } = fixture();
+    const alexId = a.snapshot().seats[0]!.player!.id;
     const other = client();
-    room.receive(other.connection, { kind: 'identify', playerId: 'dev-a' });
+    room.receive(other.connection, { kind: 'hello', playerId: alexId });
     expect(other.last()).toMatchObject({ kind: 'error', code: 'player-in-use' });
     deal(); act(a, { kind: 'call' });
     expect(a.snapshot().seq).toBe(2);
-    room.receive(a.connection, { kind: 'identify', playerId: 'dev-b' });
+    room.receive(a.connection, { kind: 'hello', name: 'Sam', avatar: '🐼' });
     expect(a.last()).toMatchObject({ kind: 'error', code: 'invalid-message' });
   });
 
@@ -119,11 +175,12 @@ describe('TableRoom', () => {
 
   test('close releases only the controller; a fresh connection receives the same unfinished hand', () => {
     const { room, a, b, deal } = fixture();
+    const alexId = a.snapshot().seats[0]!.player!.id;
     deal();
     const before = a.snapshot();
     room.disconnect(a.connection);
     const fresh = client();
-    room.receive(fresh.connection, { kind: 'identify', playerId: 'dev-a' });
+    room.receive(fresh.connection, { kind: 'hello', playerId: alexId });
     expect(fresh.snapshot()).toEqual(before);
     expect(b.snapshot().seq).toBe(1);
     room.receive(a.connection, { kind: 'act', expectedSeq: 1, requestId: 2, action: { kind: 'fold' } });
@@ -157,6 +214,7 @@ describe('TableRoom', () => {
 
   test('presence changes notify peers at the same game revision and preserve the actor and chips', () => {
     const { room, a, b, deal } = fixture();
+    const samId = b.snapshot().seats[1]!.player!.id;
     deal();
     const before = a.snapshot();
     room.disconnect(b.connection);
@@ -165,7 +223,7 @@ describe('TableRoom', () => {
     expect(a.snapshot().seats.map((seat) => seat.player?.stack)).toEqual(before.seats.map((seat) => seat.player?.stack));
     expect(a.last()).not.toHaveProperty('replyTo');
     const fresh = client();
-    room.receive(fresh.connection, { kind: 'identify', playerId: 'dev-b' });
+    room.receive(fresh.connection, { kind: 'hello', playerId: samId });
     expect(a.snapshot().seats[1]?.player?.status).toBe('active');
     expect(a.snapshot().seq).toBe(before.seq);
     expect(fresh.snapshot().seq).toBe(before.seq);
@@ -173,6 +231,7 @@ describe('TableRoom', () => {
 
   test('a post-commit view failure cannot abort peer publication or falsely reject the applied action', () => {
     const { room, a, b, deal } = fixture();
+    const alexId = a.snapshot().seats[0]!.player!.id;
     deal();
     const original = EngineAdapter.prototype.view;
     let fail = true;
@@ -187,7 +246,7 @@ describe('TableRoom', () => {
     expect(b.snapshot().seq).toBe(2);
     expect(b.snapshot().seats[0]?.player).toMatchObject({ bet: 10, stack: 990, status: 'disconnected' });
     const fresh = client();
-    room.receive(fresh.connection, { kind: 'identify', playerId: 'dev-a' });
+    room.receive(fresh.connection, { kind: 'hello', playerId: alexId });
     expect(fresh.snapshot()).toMatchObject({ seq: 2, turn: { seat: 1, clock: null } });
   });
 

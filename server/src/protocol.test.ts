@@ -3,9 +3,10 @@ import { InvalidMessage, parseClientMessage } from './protocol';
 
 describe('parseClientMessage', () => {
   test.each([
-    { kind: 'auth', token: 'payload.signature' },
-    { kind: 'identify', playerId: 'dev-a' },
-    { kind: 'identify', playerId: 'dev-b' },
+    { kind: 'hello', name: 'Alex', avatar: '🦊' },
+    { kind: 'hello', token: 'payload.signature', name: 'Alex', avatar: '🦊' },
+    { kind: 'hello', playerId: 'player-123' },
+    { kind: 'hello', token: 'payload.signature', playerId: 'player-123', avatar: '🐼', lastSeq: 4, buildVersion: 'v1' },
     { kind: 'deal', expectedSeq: 0, requestId: 1 },
     ...['fold', 'check', 'call'].map((kind) => ({ kind: 'act', expectedSeq: 12, requestId: 2, action: { kind } })),
     { kind: 'act', expectedSeq: 12, requestId: 3, action: { kind: 'raise', to: 60 } },
@@ -14,13 +15,22 @@ describe('parseClientMessage', () => {
   });
 
   test.each([
-    '', '{', 'null', '[]', 'true', '"identify"',
-    JSON.stringify({ kind: 'auth', token: '' }),
-    JSON.stringify({ kind: 'auth', token: 123 }),
-    JSON.stringify({ kind: 'auth', token: 'a.b', extra: true }),
-    JSON.stringify({ kind: 'identify', playerId: 'Alex' }),
-    JSON.stringify({ kind: 'identify', playerId: 0 }),
-    JSON.stringify({ kind: 'identify', playerId: 'dev-a', token: 'unexpected' }),
+    '', '{', 'null', '[]', 'true', '"hello"',
+    JSON.stringify({ kind: 'auth', token: 'payload.signature' }),
+    JSON.stringify({ kind: 'identify', playerId: 'dev-a' }),
+    JSON.stringify({ kind: 'hello' }),
+    JSON.stringify({ kind: 'hello', name: 'Alex' }),
+    JSON.stringify({ kind: 'hello', name: '   ', avatar: '🦊' }),
+    JSON.stringify({ kind: 'hello', name: 'Alex', avatar: 'invalid' }),
+    JSON.stringify({ kind: 'hello', name: 'Alex', avatar: '🦊', playerId: 'both' }),
+    JSON.stringify({ kind: 'hello', token: '', name: 'Alex', avatar: '🦊' }),
+    JSON.stringify({ kind: 'hello', token: 123, name: 'Alex', avatar: '🦊' }),
+    JSON.stringify({ kind: 'hello', name: 'Alex', avatar: '🦊', extra: true }),
+    JSON.stringify({ kind: 'hello', playerId: '' }),
+    JSON.stringify({ kind: 'hello', playerId: 0 }),
+    JSON.stringify({ kind: 'hello', playerId: 'p1', avatar: 'invalid' }),
+    JSON.stringify({ kind: 'hello', playerId: 'p1', lastSeq: -1 }),
+    JSON.stringify({ kind: 'hello', playerId: 'p1', buildVersion: '' }),
     JSON.stringify({ kind: 'deal' }),
     ...[-1, 0.5, Number.MAX_SAFE_INTEGER + 1, '1', null].map((expectedSeq) => JSON.stringify({ kind: 'deal', expectedSeq, requestId: 1 })),
     ...[undefined, 0, -1, 0.5, Number.MAX_SAFE_INTEGER + 1, '1', null].map((requestId) =>

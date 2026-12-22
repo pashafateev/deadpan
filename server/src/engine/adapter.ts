@@ -43,7 +43,7 @@ export class EngineAdapter {
   private smallBlindSeat: number | null = null;
   private lastBettingStreet: Street | null = null;
 
-  constructor(players: readonly EnginePlayer[], options: EngineOptions = {}) {
+  constructor(players: readonly EnginePlayer[] = [], options: EngineOptions = {}) {
     const blinds = options.blinds ?? { small: 5, big: 10 };
     this.engine = new PokerEngine({
       smallBlind: blinds.small,
@@ -53,7 +53,11 @@ export class EngineAdapter {
       validateIntegrity: true,
       rakePercent: 0,
     });
-    for (const player of players) this.engine.sit(player.seat, player.id, player.name, player.stack);
+    for (const player of players) this.sit(player);
+  }
+
+  sit(player: EnginePlayer): void {
+    this.engine.sit(player.seat, player.id, player.name, player.stack);
   }
 
   deal(): void {
