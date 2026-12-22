@@ -1,7 +1,7 @@
-import { DEVELOPMENT_PLAYERS, type DevelopmentPlayerId } from '@deadpan/shared';
+import { normalizePlayerName, PLAYER_AVATARS, PLAYER_NAME_MAX_LENGTH } from '@deadpan/shared';
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Table } from '../table/Table';
-import { createConnection } from './connection';
+import { createConnection, type ConnectTarget } from './connection';
 import styles from './Live.module.css';
 
 interface Props {
@@ -10,30 +10,38 @@ interface Props {
 
 const ignore = () => {};
 
-/** A local transport toolbar around the same snapshot-driven table as the playground. */
+/** A local lobby and transport toolbar around the same snapshot-driven table as the playground. */
 export function Live({ connection: supplied }: Props) {
   const [connection] = useState(() => supplied ?? createConnection({
     url: import.meta.env.VITE_SERVER_URL,
   }));
   const state = useSyncExternalStore(connection.subscribe, connection.getState, connection.getState);
-  const [playerId, setPlayerId] = useState<DevelopmentPlayerId>(
-    () => state.playerId ?? DEVELOPMENT_PLAYERS[0].id,
-  );
+  const { snapshot, pending } = state;
+  const acceptedPlayer = snapshot && snapshot.mySeat !== null
+    ? snapshot.seats[snapshot.mySeat]?.player ?? null : null;
+  const [name, setName] = useState(() => acceptedPlayer?.name ?? '');
+  const [avatar, setAvatar] = useState(() => state.avatar);
   const [password, setPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const { snapshot, pending } = state;
-  const acceptedPlayerId = snapshot && snapshot.mySeat !== null
-    ? snapshot.seats[snapshot.mySeat]?.player?.id : null;
   const activeConnection = state.status !== 'disconnected';
   const canRequest = state.status === 'connected' && snapshot !== null && pending === null;
-  const viewingPlayer = DEVELOPMENT_PLAYERS.find((player) => player.id === state.playerId);
+  const normalizedName = normalizePlayerName(name);
+  const canReconnect = normalizedName === null && state.playerId !== null;
+  const canConnect = normalizedName !== null || state.playerId !== null;
+  const connectTarget = (): ConnectTarget | null => {
+    if (normalizedName !== null) return { name, avatar };
+    if (state.playerId !== null) return { playerId: state.playerId, avatar };
+    return null;
+  };
+  const connectLabel = canReconnect || (acceptedPlayer !== null && normalizedName?.nameKey === normalizePlayerName(acceptedPlayer.name)?.nameKey)
+    ? 'Reconnect'
+    : 'Sit down';
   const status = state.status === 'disconnected' ? 'Disconnected'
     : state.status === 'connecting' ? 'Connecting…'
-    : state.status === 'authenticating' ? 'Authenticating…'
-    : state.status === 'identifying' ? 'Identifying…'
+    : state.status === 'joining' ? 'Joining…'
     : pending ? 'Waiting for server…'
-    : `Connected as ${viewingPlayer?.name}`;
+    : `Connected as ${acceptedPlayer?.name ?? 'Player'}`;
   const dealLabel = snapshot?.handStatus === 'complete' ? 'Deal next hand'
     : snapshot?.handStatus === 'playing' ? 'Hand in progress' : 'Deal first hand';
 
@@ -61,7 +69,8 @@ export function Live({ connection: supplied }: Props) {
       return;
     }
     setPassword('');
-    connection.connect(playerId);
+    const target = connectTarget();
+    if (target) connection.connect(target);
   };
 
   const gateError = state.authRequired ? authError : null;
@@ -80,14 +89,25 @@ export function Live({ connection: supplied }: Props) {
         </p>
         <div className={styles.toolbar}>
           <label className={styles.player}>
-            Development player
-            <select
-              value={playerId}
+            Name
+            <input
+              type="text"
+              maxLength={PLAYER_NAME_MAX_LENGTH}
+              placeholder={state.playerId ? 'Saved seat (or new name)' : 'Your name'}
+              value={name}
               disabled={activeConnection || authBusy}
-              onChange={(event) => setPlayerId(event.target.value as DevelopmentPlayerId)}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
+          <label className={styles.player}>
+            Avatar
+            <select
+              value={avatar}
+              disabled={activeConnection || authBusy}
+              onChange={(event) => setAvatar(event.target.value)}
             >
-              {DEVELOPMENT_PLAYERS.map((player) => (
-                <option key={player.id} value={player.id}>{player.avatar} {player.name}</option>
+              {PLAYER_AVATARS.map((choice) => (
+                <option key={choice} value={choice}>{choice}</option>
               ))}
             </select>
           </label>
@@ -96,10 +116,14 @@ export function Live({ connection: supplied }: Props) {
           ) : (
             <button
               className={styles.button}
-              disabled={authBusy}
-              onClick={() => { setAuthError(null); connection.connect(playerId); }}
+              disabled={authBusy || !canConnect}
+              onClick={() => {
+                setAuthError(null);
+                const target = connectTarget();
+                if (target) connection.connect(target);
+              }}
             >
-              {acceptedPlayerId === playerId ? 'Reconnect' : 'Connect'}
+              {connectLabel}
             </button>
           )}
           <button
@@ -142,7 +166,7 @@ export function Live({ connection: supplied }: Props) {
       {snapshot ? (
         <>
           <p className={styles.view}>
-            {state.status === 'connected' ? 'View' : 'Read-only view'}: {viewingPlayer?.name} · revision {snapshot.seq}
+            {state.status === 'connected' ? 'View' : 'Read-only view'}: {acceptedPlayer?.name ?? 'Player'} · revision {snapshot.seq}
             {' · '}{snapshot.handStatus === 'complete' ? 'Hand complete' : snapshot.handStatus === 'playing' ? 'Playing' : 'Waiting to deal'}
           </p>
           <fieldset
@@ -161,10 +185,10 @@ export function Live({ connection: supplied }: Props) {
         </>
       ) : (
         <div className={styles.empty}>
-          <h1>Two tabs, one local table</h1>
-          <p>Select Alex in one tab and Sam in the other, then connect both.</p>
-          <p>Either player can deal once both are connected and have chips. Hands have no time limit or pre-actions.</p>
-          <p>Disconnecting does not fold a hand. Reconnect manually to continue; restarting the server resets the game.</p>
+          <h1>Sit down at the table</h1>
+          <p>Enter your name, pick an avatar, and sit down. Open a second tab with another name to deal a hand.</p>
+          <p>Either player can deal once at least two connected players have chips. Hands have no time limit or pre-actions.</p>
+          <p>Disconnecting does not fold a hand. Reconnect manually to continue; restarting the server resets the table.</p>
         </div>
       )}
     </main>

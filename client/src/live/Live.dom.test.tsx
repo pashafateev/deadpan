@@ -1,17 +1,21 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { createConnection, SESSION_STORAGE_KEY } from './connection';
-import { FakeSocket } from './connection.test-support';
+import {
+  AVATAR_STORAGE_KEY, createConnection, PLAYER_ID_STORAGE_KEY, SESSION_STORAGE_KEY,
+} from './connection';
+import { FakeSocket, snapshot } from './connection.test-support';
 import { Live } from './Live';
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
-// The static-markup tests cannot type or submit; this drives the real form and real localStorage.
-test('the password form reports a wrong password, then stores the token and reconnects with it', async () => {
+// The static-markup tests cannot type or submit; this drives the real lobby/password forms and real localStorage.
+test('the password form reports a wrong password, then stores the token and sends one hello message', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   const sockets: FakeSocket[] = [];
   const fetchImpl = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Incorrect password.' }), { status: 401 }))
@@ -22,8 +26,9 @@ test('the password form reports a wrong password, then stores the token and reco
     fetchImpl,
   });
   render(<Live connection={connection} />);
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Alex' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Sit down' }));
   act(() => {
-    connection.connect('dev-a');
     sockets[0]!.open();
     sockets[0]!.message({ kind: 'error', code: 'unauthorized', message: 'Authentication required.' });
   });
@@ -45,6 +50,11 @@ test('the password form reports a wrong password, then stores the token and reco
   ]);
   expect(localStorage.getItem(SESSION_STORAGE_KEY)).toBe('fresh.token');
   act(() => sockets[1]!.open());
-  expect(sockets[1]!.messages()).toEqual([{ kind: 'auth', token: 'fresh.token' }]);
+  expect(sockets[1]!.messages()).toEqual([
+    { kind: 'hello', token: 'fresh.token', name: 'Alex', avatar: '🦊' },
+  ]);
+  act(() => sockets[1]!.message({ kind: 'snapshot', snapshot: snapshot() }));
+  expect(localStorage.getItem(PLAYER_ID_STORAGE_KEY)).toBe('player-alex');
+  expect(localStorage.getItem(AVATAR_STORAGE_KEY)).toBe('🦊');
   expect(screen.queryByLabelText('Table password')).toBeNull();
 });

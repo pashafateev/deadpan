@@ -1,5 +1,6 @@
-import type {
-  ClientMessage, DevelopmentPlayerId, PlayerAction, RequestErrorCode, TableSnapshot,
+import {
+  isValidAvatar, normalizePlayerName, PLAYER_AVATARS,
+  type ClientMessage, type PlayerAction, type RequestErrorCode, type TableSnapshot,
 } from '@deadpan/shared';
 import { tableControls } from '../table/display';
 import { readServerMessage } from './messages';
@@ -16,6 +17,12 @@ export interface LiveSocket {
 }
 
 export const SESSION_STORAGE_KEY = 'deadpan.sessionToken';
+export const PLAYER_ID_STORAGE_KEY = 'deadpan.playerId';
+export const AVATAR_STORAGE_KEY = 'deadpan.avatar';
+
+export type ConnectTarget =
+  | { name: string; avatar: string }
+  | { playerId: string; avatar?: string };
 
 export interface ConnectionError {
   code: RequestErrorCode | 'connection-error' | 'invalid-response';
@@ -23,8 +30,9 @@ export interface ConnectionError {
 }
 
 export interface ConnectionState {
-  status: 'disconnected' | 'connecting' | 'authenticating' | 'identifying' | 'connected';
-  playerId: DevelopmentPlayerId | null;
+  status: 'disconnected' | 'connecting' | 'joining' | 'connected';
+  playerId: string | null;
+  avatar: string;
   snapshot: TableSnapshot | null;
   pending: { kind: 'deal' | 'act'; expectedSeq: number; requestId: number } | null;
   error: ConnectionError | null;
@@ -69,6 +77,30 @@ function defaultStorage(): TokenStorage | null {
   }
 }
 
+function readStorage(storage: TokenStorage | null, key: string): string | null {
+  try {
+    return storage?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(storage: TokenStorage | null, key: string, value: string): void {
+  try {
+    storage?.setItem(key, value);
+  } catch {
+    // Storage may be unavailable in private browsing; keep state in memory.
+  }
+}
+
+function clearStorage(storage: TokenStorage | null, key: string): void {
+  try {
+    storage?.removeItem(key);
+  } catch {
+    // Ignore storage errors when clearing stale keys.
+  }
+}
+
 const CONNECTION_ERROR: ConnectionError = {
   code: 'connection-error',
   message: 'Connection unavailable. Check that the local game server is running, then reconnect manually.',
@@ -96,11 +128,20 @@ export function createConnection(options: {
   const createSocket = options.createSocket ?? ((address: string) => new WebSocket(address));
   const storage = options.storage === undefined ? defaultStorage() : options.storage;
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const storedPlayerId = readStorage(storage, PLAYER_ID_STORAGE_KEY);
+  const storedAvatar = readStorage(storage, AVATAR_STORAGE_KEY);
   let state: ConnectionState = {
-    status: 'disconnected', playerId: null, snapshot: null, pending: null, error: null, authRequired: false,
+    status: 'disconnected',
+    playerId: storedPlayerId || null,
+    avatar: isValidAvatar(storedAvatar) ? storedAvatar : PLAYER_AVATARS[0],
+    snapshot: null,
+    pending: null,
+    error: null,
+    authRequired: false,
   };
   let socket: LiveSocket | null = null;
   let sessionToken: string | null = null;
+  let activeTarget: ConnectTarget | null = null;
   let disposed = false;
   let requestCounter = 0;
   const listeners = new Set<() => void>();
@@ -141,12 +182,28 @@ export function createConnection(options: {
     }
   };
 
-  const connect = (playerId: DevelopmentPlayerId) => {
+  const samePlayerAsSnapshot = (target: ConnectTarget): boolean => {
+    const currentMe = state.snapshot && state.snapshot.mySeat !== null
+      ? state.snapshot.seats[state.snapshot.mySeat]?.player ?? null
+      : null;
+    if (!currentMe) return false;
+    if ('playerId' in target) return currentMe.id === target.playerId;
+    const targetKey = normalizePlayerName(target.name)?.nameKey;
+    const currentKey = normalizePlayerName(currentMe.name)?.nameKey;
+    return targetKey !== undefined && targetKey === currentKey;
+  };
+
+  const connect = (target: ConnectTarget) => {
     if (disposed) return;
     releaseSocket();
+    activeTarget = target;
+    const nextAvatar = target.avatar && isValidAvatar(target.avatar) ? target.avatar : state.avatar;
     update({
-      status: 'connecting', playerId, pending: null, error: null,
-      snapshot: state.playerId === playerId ? state.snapshot : null,
+      status: 'connecting',
+      avatar: nextAvatar,
+      pending: null,
+      error: null,
+      snapshot: samePlayerAsSnapshot(target) ? state.snapshot : null,
     });
     let current: LiveSocket;
     try {
@@ -162,51 +219,39 @@ export function createConnection(options: {
     current.onopen = () => {
       if (socket !== current || state.status !== 'connecting') return;
       if (!sessionToken) {
-        try {
-          const stored = storage?.getItem(SESSION_STORAGE_KEY);
-          if (stored) sessionToken = stored;
-        } catch {
-          // Storage may be unavailable in private browsing; proceed without a stored token.
-        }
+        const stored = readStorage(storage, SESSION_STORAGE_KEY);
+        if (stored) sessionToken = stored;
       }
-      if (sessionToken) {
-        update({ status: 'authenticating' });
-        send({ kind: 'auth', token: sessionToken });
+      update({ status: 'joining' });
+      const tokenPart = sessionToken ? { token: sessionToken } : {};
+      if ('name' in target) {
+        send({ kind: 'hello', ...tokenPart, name: target.name, avatar: target.avatar });
       } else {
-        update({ status: 'identifying' });
-        send({ kind: 'identify', playerId });
+        send({
+          kind: 'hello',
+          ...tokenPart,
+          playerId: target.playerId,
+          ...(target.avatar !== undefined ? { avatar: target.avatar } : {}),
+        });
       }
     };
     current.onmessage = (event) => {
-      if (
-        socket !== current
-        || (state.status !== 'authenticating' && state.status !== 'identifying' && state.status !== 'connected')
-      ) return;
+      if (socket !== current || (state.status !== 'joining' && state.status !== 'connected')) return;
       const message = readServerMessage(event.data);
       if (!message) {
         stop(INVALID_RESPONSE);
-        return;
-      }
-      if (message.kind === 'authenticated') {
-        if (state.status !== 'authenticating') {
-          stop(INVALID_RESPONSE);
-          return;
-        }
-        update({ status: 'identifying', authRequired: false });
-        send({ kind: 'identify', playerId });
         return;
       }
       if (message.kind === 'error') {
         const error = { code: message.code, message: message.message };
         if (message.code === 'unauthorized') {
           sessionToken = null;
-          try {
-            storage?.removeItem(SESSION_STORAGE_KEY);
-          } catch {
-            // Ignore storage errors when clearing a rejected token.
-          }
+          clearStorage(storage, SESSION_STORAGE_KEY);
           stop(error, { authRequired: true });
-        } else if (state.status === 'authenticating' || state.status === 'identifying') {
+        } else if (message.code === 'unknown-player') {
+          clearStorage(storage, PLAYER_ID_STORAGE_KEY);
+          stop(error, { playerId: null });
+        } else if (state.status === 'joining') {
           stop(error);
         } else if (state.pending) {
           if (message.replyTo === state.pending.requestId) update({ error, pending: null });
@@ -214,24 +259,36 @@ export function createConnection(options: {
         return;
       }
 
-      if (state.status === 'authenticating') {
-        stop(INVALID_RESPONSE);
-        return;
-      }
       const view = message.snapshot;
-      if (view.mySeat === null || view.seats[view.mySeat]?.player?.id !== playerId) {
+      const me = view.mySeat !== null ? view.seats[view.mySeat]?.player ?? null : null;
+      if (!me) {
         stop(INVALID_RESPONSE);
         return;
       }
-      const initial = state.status === 'identifying';
+      if (activeTarget && 'playerId' in activeTarget && me.id !== activeTarget.playerId) {
+        stop(INVALID_RESPONSE);
+        return;
+      }
+      if (state.status === 'connected' && state.playerId !== null && me.id !== state.playerId) {
+        stop(INVALID_RESPONSE);
+        return;
+      }
+      const initial = state.status === 'joining';
       const acknowledged = state.pending !== null && message.replyTo === state.pending.requestId;
       // A deliberate new connection may see seq reset after a server restart.
       if (!initial && state.snapshot && view.seq < state.snapshot.seq) {
         if (acknowledged) update({ pending: null });
         return;
       }
+      writeStorage(storage, PLAYER_ID_STORAGE_KEY, me.id);
+      writeStorage(storage, AVATAR_STORAGE_KEY, me.avatar);
       update({
-        status: 'connected', snapshot: view, error: null, authRequired: false,
+        status: 'connected',
+        playerId: me.id,
+        avatar: me.avatar,
+        snapshot: view,
+        error: null,
+        authRequired: false,
         pending: acknowledged ? null : state.pending,
       });
     };
@@ -275,11 +332,7 @@ export function createConnection(options: {
       return { ok: false, message: 'The server sent an invalid session token.' };
     }
     sessionToken = token;
-    try {
-      storage?.setItem(SESSION_STORAGE_KEY, token);
-    } catch {
-      // Storage may be unavailable in private browsing; token stays in memory.
-    }
+    writeStorage(storage, SESSION_STORAGE_KEY, token);
     update({ authRequired: false, error: null });
     return { ok: true };
   };
