@@ -19,29 +19,20 @@ export function Live({ connection: supplied }: Props) {
   const { snapshot, pending } = state;
   const acceptedPlayer = snapshot && snapshot.mySeat !== null
     ? snapshot.seats[snapshot.mySeat]?.player ?? null : null;
-  const [name, setName] = useState(() => acceptedPlayer?.name ?? '');
+  const [name, setName] = useState('');
   const [avatar, setAvatar] = useState(() => state.avatar);
   const [password, setPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const activeConnection = state.status !== 'disconnected';
   const canRequest = state.status === 'connected' && snapshot !== null && pending === null;
-  const normalizedName = normalizePlayerName(name);
-  const canReconnect = normalizedName === null && state.playerId !== null;
-  const canConnect = normalizedName !== null || state.playerId !== null;
-  const connectTarget = (): ConnectTarget | null => {
-    if (normalizedName !== null) return { name, avatar };
-    if (state.playerId !== null) return { playerId: state.playerId, avatar };
-    return null;
-  };
-  const connectLabel = canReconnect || (acceptedPlayer !== null && normalizedName?.nameKey === normalizePlayerName(acceptedPlayer.name)?.nameKey)
-    ? 'Reconnect'
-    : 'Sit down';
+  const target: ConnectTarget | null = normalizePlayerName(name) ? { name, avatar }
+    : state.playerId ? { playerId: state.playerId, avatar } : null;
   const status = state.status === 'disconnected' ? 'Disconnected'
     : state.status === 'connecting' ? 'Connecting…'
     : state.status === 'joining' ? 'Joining…'
     : pending ? 'Waiting for server…'
-    : `Connected as ${acceptedPlayer?.name ?? 'Player'}`;
+    : `Connected as ${acceptedPlayer?.name}`;
   const dealLabel = snapshot?.handStatus === 'complete' ? 'Deal next hand'
     : snapshot?.handStatus === 'playing' ? 'Hand in progress' : 'Deal first hand';
 
@@ -69,7 +60,6 @@ export function Live({ connection: supplied }: Props) {
       return;
     }
     setPassword('');
-    const target = connectTarget();
     if (target) connection.connect(target);
   };
 
@@ -116,14 +106,13 @@ export function Live({ connection: supplied }: Props) {
           ) : (
             <button
               className={styles.button}
-              disabled={authBusy || !canConnect}
+              disabled={authBusy || !target}
               onClick={() => {
                 setAuthError(null);
-                const target = connectTarget();
                 if (target) connection.connect(target);
               }}
             >
-              {connectLabel}
+              {target && 'playerId' in target ? 'Reconnect' : 'Sit down'}
             </button>
           )}
           <button
@@ -166,7 +155,7 @@ export function Live({ connection: supplied }: Props) {
       {snapshot ? (
         <>
           <p className={styles.view}>
-            {state.status === 'connected' ? 'View' : 'Read-only view'}: {acceptedPlayer?.name ?? 'Player'} · revision {snapshot.seq}
+            {state.status === 'connected' ? 'View' : 'Read-only view'}: {acceptedPlayer?.name} · revision {snapshot.seq}
             {' · '}{snapshot.handStatus === 'complete' ? 'Hand complete' : snapshot.handStatus === 'playing' ? 'Playing' : 'Waiting to deal'}
           </p>
           <fieldset
@@ -187,7 +176,7 @@ export function Live({ connection: supplied }: Props) {
         <div className={styles.empty}>
           <h1>Sit down at the table</h1>
           <p>Enter your name, pick an avatar, and sit down. Open a second tab with another name to deal a hand.</p>
-          <p>Either player can deal once at least two connected players have chips. Hands have no time limit or pre-actions.</p>
+          <p>Anyone can deal once at least two players with chips are seated and all of them are connected. Hands have no time limit or pre-actions.</p>
           <p>Disconnecting does not fold a hand. Reconnect manually to continue; restarting the server resets the table.</p>
         </div>
       )}

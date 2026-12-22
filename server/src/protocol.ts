@@ -46,29 +46,17 @@ function hello(value: Record<string, unknown>): HelloMessage {
     ...(buildVersion !== undefined ? { buildVersion } : {}),
   };
 
-  const hasName = value.name !== undefined;
-  const hasPlayerId = value.playerId !== undefined;
-  if (hasName === hasPlayerId) throw new InvalidMessage();
-
-  if (hasName) {
-    if (typeof value.name !== 'string' || normalizePlayerName(value.name) === null || !isValidAvatar(value.avatar)) {
-      throw new InvalidMessage();
-    }
+  if ((value.name === undefined) === (value.playerId === undefined) || !isValidAvatar(value.avatar)) {
+    throw new InvalidMessage();
+  }
+  if (value.name !== undefined) {
+    if (typeof value.name !== 'string' || normalizePlayerName(value.name) === null) throw new InvalidMessage();
     return { kind: 'hello', ...common, name: value.name, avatar: value.avatar };
   }
-
   if (typeof value.playerId !== 'string' || value.playerId.length === 0 || value.playerId.length > 128) {
     throw new InvalidMessage();
   }
-  if (value.avatar !== undefined && !isValidAvatar(value.avatar)) {
-    throw new InvalidMessage();
-  }
-  return {
-    kind: 'hello',
-    ...common,
-    playerId: value.playerId,
-    ...(value.avatar !== undefined ? { avatar: value.avatar } : {}),
-  };
+  return { kind: 'hello', ...common, playerId: value.playerId, avatar: value.avatar };
 }
 
 function action(value: unknown, replyTo?: number): PlayerAction {

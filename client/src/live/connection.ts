@@ -20,9 +20,7 @@ export const SESSION_STORAGE_KEY = 'deadpan.sessionToken';
 export const PLAYER_ID_STORAGE_KEY = 'deadpan.playerId';
 export const AVATAR_STORAGE_KEY = 'deadpan.avatar';
 
-export type ConnectTarget =
-  | { name: string; avatar: string }
-  | { playerId: string; avatar?: string };
+export type ConnectTarget = { avatar: string } & ({ name: string } | { playerId: string });
 
 export interface ConnectionError {
   code: RequestErrorCode | 'connection-error' | 'invalid-response';
@@ -141,7 +139,6 @@ export function createConnection(options: {
   };
   let socket: LiveSocket | null = null;
   let sessionToken: string | null = null;
-  let activeTarget: ConnectTarget | null = null;
   let disposed = false;
   let requestCounter = 0;
   const listeners = new Set<() => void>();
@@ -196,11 +193,9 @@ export function createConnection(options: {
   const connect = (target: ConnectTarget) => {
     if (disposed) return;
     releaseSocket();
-    activeTarget = target;
-    const nextAvatar = target.avatar && isValidAvatar(target.avatar) ? target.avatar : state.avatar;
     update({
       status: 'connecting',
-      avatar: nextAvatar,
+      avatar: target.avatar,
       pending: null,
       error: null,
       snapshot: samePlayerAsSnapshot(target) ? state.snapshot : null,
@@ -223,17 +218,7 @@ export function createConnection(options: {
         if (stored) sessionToken = stored;
       }
       update({ status: 'joining' });
-      const tokenPart = sessionToken ? { token: sessionToken } : {};
-      if ('name' in target) {
-        send({ kind: 'hello', ...tokenPart, name: target.name, avatar: target.avatar });
-      } else {
-        send({
-          kind: 'hello',
-          ...tokenPart,
-          playerId: target.playerId,
-          ...(target.avatar !== undefined ? { avatar: target.avatar } : {}),
-        });
-      }
+      send({ kind: 'hello', ...(sessionToken ? { token: sessionToken } : {}), ...target });
     };
     current.onmessage = (event) => {
       if (socket !== current || (state.status !== 'joining' && state.status !== 'connected')) return;
@@ -265,11 +250,7 @@ export function createConnection(options: {
         stop(INVALID_RESPONSE);
         return;
       }
-      if (activeTarget && 'playerId' in activeTarget && me.id !== activeTarget.playerId) {
-        stop(INVALID_RESPONSE);
-        return;
-      }
-      if (state.status === 'connected' && state.playerId !== null && me.id !== state.playerId) {
+      if (('playerId' in target && me.id !== target.playerId) || (state.status === 'connected' && me.id !== state.playerId)) {
         stop(INVALID_RESPONSE);
         return;
       }

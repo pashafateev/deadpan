@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { ClientMessage, HelloMessage, RequestErrorCode, ServerMessage, TableSnapshot } from '@deadpan/shared';
 import { openDb } from './db';
 import { EngineAdapter, RejectedRequest } from './engine/adapter';
-import { getPlayerById, InvalidPlayerInput, joinPlayer, resumePlayer } from './players';
+import { findPlayer, getPlayerById, savePlayer } from './players';
 
 export interface Connection {
   send(message: ServerMessage): void;
@@ -13,7 +13,6 @@ export interface Connection {
 interface RoomOptions {
   db?: DatabaseSync;
   maxSeats?: number;
-  startingStack?: number;
   /** Optional per-seat starting stacks for deterministic tests. */
   stacks?: readonly number[];
   randomProvider?: () => number;
@@ -22,7 +21,6 @@ interface RoomOptions {
 export class TableRoom {
   private readonly db: DatabaseSync;
   private readonly maxSeats: number;
-  private readonly startingStack: number;
   private readonly stacks?: readonly number[];
   private readonly engine: EngineAdapter;
   private readonly seats = new Map<string, number>();
@@ -34,7 +32,6 @@ export class TableRoom {
   constructor(options: RoomOptions = {}) {
     this.db = options.db ?? openDb(':memory:');
     this.maxSeats = options.maxSeats ?? 9;
-    this.startingStack = options.startingStack ?? 1000;
     this.stacks = options.stacks;
     this.engine = new EngineAdapter([], { maxSeats: this.maxSeats, randomProvider: options.randomProvider });
   }
@@ -52,12 +49,11 @@ export class TableRoom {
     try {
       if (message.kind === 'deal') {
         const view = this.engine.view(null);
-        const readyCount = view.seats.filter((seat) => {
-          const ownerId = this.seatOwners.get(seat.index);
-          return seat.player !== null && seat.player.stack > 0 && ownerId !== undefined && this.controllers.has(ownerId);
-        }).length;
-        if (readyCount < 2 || view.handStatus === 'playing') {
-          return this.error(connection, 'cannot-deal', 'At least two connected players with chips are required to deal, with no hand in progress.', message.requestId);
+        const funded = view.seats.filter((seat) => seat.player && seat.player.stack > 0);
+        // shortcut: a disconnected seated player blocks dealing until they return or the server restarts; #8 deals them out as away.
+        if (funded.length < 2 || view.handStatus === 'playing'
+          || funded.some((seat) => !this.controllers.has(this.seatOwners.get(seat.index)!))) {
+          return this.error(connection, 'cannot-deal', 'Everyone seated with chips must be connected, with at least two of them and no hand in progress.', message.requestId);
         }
         this.engine.deal();
       } else {
@@ -92,41 +88,27 @@ export class TableRoom {
     if (this.identities.has(connection)) {
       return this.error(connection, 'invalid-message', 'This connection already controls a player.');
     }
-    let record;
-    try {
-      record = 'name' in message
-        ? joinPlayer(this.db, { name: message.name, avatar: message.avatar })
-        : resumePlayer(this.db, { playerId: message.playerId, avatar: message.avatar });
-    } catch (error) {
-      if (error instanceof InvalidPlayerInput) {
-        return this.error(connection, 'invalid-message', error.message);
-      }
-      throw error;
-    }
-    if (!record) {
+    // Check before writing, so a rejected join changes no player row.
+    const existing = findPlayer(this.db, message);
+    if (!existing && 'playerId' in message) {
       return this.error(connection, 'unknown-player', 'Player not found. Enter a name to sit down.');
     }
-    if (this.controllers.has(record.id)) {
+    if (existing && this.controllers.has(existing.id)) {
       return this.error(connection, 'player-in-use', 'That player is already seated in another tab.');
     }
-    if (!this.seats.has(record.id)) {
-      let openSeat: number | null = null;
-      for (let index = 0; index < this.maxSeats; index++) {
-        if (!this.seatOwners.has(index)) {
-          openSeat = index;
-          break;
-        }
-      }
-      if (openSeat === null) {
-        return this.error(connection, 'table-full', 'The table is full.');
-      }
-      const stack = this.stacks?.[openSeat] ?? this.startingStack;
-      this.engine.sit({ id: record.id, name: record.name, seat: openSeat, stack });
-      this.seats.set(record.id, openSeat);
-      this.seatOwners.set(openSeat, record.id);
+    let openSeat: number | undefined;
+    if (!existing || !this.seats.has(existing.id)) {
+      openSeat = [...Array(this.maxSeats).keys()].find((index) => !this.seatOwners.has(index));
+      if (openSeat === undefined) return this.error(connection, 'table-full', 'The table is full.');
     }
-    this.identities.set(connection, record.id);
-    this.controllers.set(record.id, connection);
+    const player = savePlayer(this.db, message, existing);
+    if (openSeat !== undefined) {
+      this.engine.sit({ id: player.id, name: player.name, seat: openSeat, stack: this.stacks?.[openSeat] ?? 1000 });
+      this.seats.set(player.id, openSeat);
+      this.seatOwners.set(openSeat, player.id);
+    }
+    this.identities.set(connection, player.id);
+    this.controllers.set(player.id, connection);
     this.publish();
   }
 

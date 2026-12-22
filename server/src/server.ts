@@ -211,11 +211,7 @@ export async function startServer({
         if (binary) throw new InvalidMessage();
         const message = parseClientMessage(data.toString());
         if (message.kind === 'hello') {
-          if (authEnabled) {
-            if (authenticated) {
-              sendMessage({ kind: 'error', code: 'invalid-message', message: 'This connection already controls a player.' });
-              return;
-            }
+          if (authEnabled && !authenticated) {
             if (!message.token || verifySessionToken(message.token, sessionSecret) === null) {
               sendMessage({ kind: 'error', code: 'unauthorized', message: 'Session expired or invalid. Enter the table password.' });
               socket.close(4401, 'Unauthorized');

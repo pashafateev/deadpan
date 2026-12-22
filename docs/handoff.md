@@ -29,8 +29,8 @@ in the same PR as the change.
 - **Not built:** settings (#7), seat modes (#8), live table save/restore (#9),
   end of night (#10), timers/pre-actions, automatic reconnect (#11), event
   playback, deployment (#12/#13), and sleep/wake.
-- **Checks in this worktree:** `pnpm test` passes 402 tests in 22 files
-  (170 client, 232 server);
+- **Checks in this worktree:** `pnpm test` passes 403 tests in 22 files
+  (170 client, 233 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass. There is no CI yet (#14).
 
@@ -42,9 +42,13 @@ Production access/reconnect/storage work remains deferred.
 
 ## Local playable-hand milestone
 
-Two fixed development players begin with 1,000 chips and 5/10 blinds. Both must
-be connected and funded to deal manually; stacks carry forward and the button
-rotates. All-ins run out automatically, and a bust prevents the next deal.
+Players sit down by name in seats 0–8 with 1,000 chips and 5/10 blinds. Dealing
+is manual and needs at least two players with chips, all of them connected, so
+a seated player who leaves blocks the deal until they return or the server
+restarts (#8 makes them `away` instead). Seats are never released before a
+restart. Stacks carry forward and the button rotates. All-ins run out
+automatically; a busted player is skipped, and the table stops when only one
+player has chips.
 Restart the server to reset, then reconnect manually. See
 [the archived tasks](../openspec/changes/archive/2026-10-24-local-playable-hand/tasks.md)
 for the completed milestone, [the gameplay spec](../openspec/specs/table-gameplay/spec.md)

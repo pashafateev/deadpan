@@ -3,26 +3,16 @@ import type { TableSnapshot } from './table';
 
 /**
  * Single initial WebSocket handshake message (coordinated with #11): carries
- * optional auth token, join (name + avatar) or resume (playerId + optional avatar),
- * and optional reconnect/deploy fields (`lastSeq`, `buildVersion`).
+ * optional auth token, join by name or resume by remembered playerId, the
+ * avatar, and optional reconnect/deploy fields (`lastSeq`, `buildVersion`).
  */
-export type HelloMessage =
-  | {
-      kind: 'hello';
-      token?: string;
-      name: string;
-      avatar: string;
-      lastSeq?: number;
-      buildVersion?: string;
-    }
-  | {
-      kind: 'hello';
-      token?: string;
-      playerId: string;
-      avatar?: string;
-      lastSeq?: number;
-      buildVersion?: string;
-    };
+export type HelloMessage = {
+  kind: 'hello';
+  token?: string;
+  avatar: string;
+  lastSeq?: number;
+  buildVersion?: string;
+} & ({ name: string } | { playerId: string });
 
 export type ClientMessage =
   | HelloMessage

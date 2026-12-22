@@ -79,11 +79,11 @@ describe('local WebSocket transport', () => {
     a.send({ kind: 'deal', expectedSeq: 0 });
     const [before] = await Promise.all([snapshot(a), snapshot(b)]);
     const duplicate = await connect(server.port);
-    duplicate.send({ kind: 'hello', playerId: alexId });
+    duplicate.send({ kind: 'hello', playerId: alexId, avatar: '🦊' });
     expect(await duplicate.next()).toMatchObject({ kind: 'error', code: 'player-in-use' });
     await a.close();
     const fresh = await connect(server.port);
-    fresh.send({ kind: 'hello', playerId: alexId });
+    fresh.send({ kind: 'hello', playerId: alexId, avatar: '🦊' });
     expect(await snapshot(fresh)).toEqual(before);
   });
 

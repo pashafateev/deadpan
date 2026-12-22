@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isValidAvatar, normalizePlayerName, PLAYER_AVATARS } from '@deadpan/shared';
 import { openDb } from './db';
-import { getPlayerById, InvalidPlayerInput, joinPlayer, resumePlayer } from './players';
+import { findPlayer, getPlayerById, savePlayer } from './players';
 
 describe('normalizePlayerName & isValidAvatar', () => {
   it('trims, collapses whitespace, and NFKC-normalizes names', () => {
@@ -31,49 +31,29 @@ describe('SQLite players store', () => {
   it('creates a new player with a stable id and matches case/NFKC variants on return', () => {
     const db = openDb(':memory:');
     try {
-      const created = joinPlayer(db, { name: '  Mike  ', avatar: '🦊', now: 1000 });
+      const join = { kind: 'hello', name: '  Mike  ', avatar: '🦊' } as const;
+      expect(findPlayer(db, join)).toBeNull();
+      const created = savePlayer(db, join, null, 1000);
+      expect(created).toMatchObject({ name: 'Mike', nameKey: 'mike', avatar: '🦊', createdAt: 1000, lastSeenAt: 1000 });
       expect(created.id).toMatch(/^[0-9a-f-]{36}$/);
-      expect(created.name).toBe('Mike');
-      expect(created.nameKey).toBe('mike');
-      expect(created.avatar).toBe('🦊');
-      expect(created.createdAt).toBe(1000);
-      expect(created.lastSeenAt).toBe(1000);
 
-      const returning = joinPlayer(db, { name: 'ｍｉｋｅ', avatar: '🐼', now: 2000 });
-      expect(returning.id).toBe(created.id);
-      expect(returning.name).toBe('Mike');
-      expect(returning.avatar).toBe('🐼');
-      expect(returning.createdAt).toBe(1000);
-      expect(returning.lastSeenAt).toBe(2000);
-
-      expect(getPlayerById(db, created.id)).toEqual(returning);
+      const returning = { kind: 'hello', name: 'ｍｉｋｅ', avatar: '🐼' } as const;
+      const found = findPlayer(db, returning);
+      expect(found).toEqual(created);
+      const saved = savePlayer(db, returning, found, 2000);
+      expect(saved).toEqual({ ...created, avatar: '🐼', lastSeenAt: 2000 });
+      expect(getPlayerById(db, created.id)).toEqual(saved);
     } finally {
       db.close();
     }
   });
 
-  it('resumes an existing player by id and returns null for unknown ids', () => {
+  it('finds a remembered player by id and returns null for unknown ids', () => {
     const db = openDb(':memory:');
     try {
-      const created = joinPlayer(db, { name: 'Sam', avatar: '🐻', now: 100 });
-      const resumed = resumePlayer(db, { playerId: created.id, avatar: '🐸', now: 500 });
-      expect(resumed).toEqual({ ...created, avatar: '🐸', lastSeenAt: 500 });
-
-      const resumedSameAvatar = resumePlayer(db, { playerId: created.id, now: 900 });
-      expect(resumedSameAvatar).toEqual({ ...created, avatar: '🐸', lastSeenAt: 900 });
-
-      expect(resumePlayer(db, { playerId: 'missing-id', now: 900 })).toBeNull();
-    } finally {
-      db.close();
-    }
-  });
-
-  it('rejects invalid names and avatars', () => {
-    const db = openDb(':memory:');
-    try {
-      expect(() => joinPlayer(db, { name: '   ', avatar: '🦊' })).toThrow(InvalidPlayerInput);
-      expect(() => joinPlayer(db, { name: 'Mike', avatar: 'bad' })).toThrow(InvalidPlayerInput);
-      expect(() => resumePlayer(db, { playerId: 'any', avatar: 'bad' })).toThrow(InvalidPlayerInput);
+      const created = savePlayer(db, { kind: 'hello', name: 'Sam', avatar: '🐻' }, null, 100);
+      expect(findPlayer(db, { kind: 'hello', playerId: created.id, avatar: '🐸' })).toEqual(created);
+      expect(findPlayer(db, { kind: 'hello', playerId: 'missing-id', avatar: '🐸' })).toBeNull();
     } finally {
       db.close();
     }
