@@ -55,15 +55,14 @@ test('the production process serves /healthz, gates /ws behind a password sessio
     const anonymousReply = new Promise<{ kind: string; code: string }>((resolve) => {
       anonymous.once('message', (raw) => resolve(JSON.parse(raw.toString())));
     });
-    anonymous.send(JSON.stringify({ kind: 'identify', playerId: 'dev-a' }));
+    anonymous.send(JSON.stringify({ kind: 'hello', name: 'Alex', avatar: '🦊' }));
     expect(await anonymousReply).toMatchObject({ kind: 'error', code: 'unauthorized' });
 
     const socket = await open(ORIGIN);
     const replies: { kind: string }[] = [];
     socket.on('message', (raw) => replies.push(JSON.parse(raw.toString())));
-    socket.send(JSON.stringify({ kind: 'auth', token }));
-    socket.send(JSON.stringify({ kind: 'identify', playerId: 'dev-a' }));
-    await expect.poll(() => replies.map((reply) => reply.kind)).toEqual(['authenticated', 'snapshot']);
+    socket.send(JSON.stringify({ kind: 'hello', token, name: 'Alex', avatar: '🦊' }));
+    await expect.poll(() => replies.map((reply) => reply.kind)).toEqual(['snapshot']);
     socket.close();
 
     await expect(open('https://evil.example')).rejects.toThrow('401');

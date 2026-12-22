@@ -94,9 +94,8 @@ describe('readServerMessage', () => {
     expect(readServerMessage(JSON.stringify(message))).toStrictEqual(message);
   });
 
-  test('accepts authenticated handshake messages without replyTo', () => {
-    expect(readServerMessage(JSON.stringify({ kind: 'authenticated' }))).toStrictEqual({ kind: 'authenticated' });
-    expect(readServerMessage(JSON.stringify({ kind: 'authenticated', replyTo: 1 }))).toBeNull();
+  test('rejects removed authenticated messages', () => {
+    expect(readServerMessage(JSON.stringify({ kind: 'authenticated' }))).toBeNull();
   });
 
   test('accepts bounded server errors as text, not executable markup', () => {

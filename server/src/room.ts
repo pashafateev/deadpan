@@ -1,6 +1,8 @@
-import { DEVELOPMENT_PLAYERS } from '@deadpan/shared';
-import type { ClientMessage, DevelopmentPlayerId, RequestErrorCode, ServerMessage, TableSnapshot } from '@deadpan/shared';
+import type { DatabaseSync } from 'node:sqlite';
+import type { ClientMessage, HelloMessage, RequestErrorCode, ServerMessage, TableSnapshot } from '@deadpan/shared';
+import { openDb } from './db';
 import { EngineAdapter, RejectedRequest } from './engine/adapter';
+import { findPlayer, getPlayerById, savePlayer } from './players';
 
 export interface Connection {
   send(message: ServerMessage): void;
@@ -9,44 +11,55 @@ export interface Connection {
 }
 
 interface RoomOptions {
-  stacks?: readonly [number, number];
+  db?: DatabaseSync;
+  maxSeats?: number;
+  /** Optional per-seat starting stacks for deterministic tests. */
+  stacks?: readonly number[];
   randomProvider?: () => number;
 }
 
 export class TableRoom {
+  private readonly db: DatabaseSync;
+  private readonly maxSeats: number;
+  private readonly stacks?: readonly number[];
   private readonly engine: EngineAdapter;
-  private readonly identities = new Map<Connection, DevelopmentPlayerId>();
-  private readonly controllers = new Map<DevelopmentPlayerId, Connection>();
+  private readonly seats = new Map<string, number>();
+  private readonly seatOwners = new Map<number, string>();
+  private readonly identities = new Map<Connection, string>();
+  private readonly controllers = new Map<string, Connection>();
   private seq = 0;
 
   constructor(options: RoomOptions = {}) {
-    this.engine = new EngineAdapter(DEVELOPMENT_PLAYERS.map((player, index) => ({
-      ...player, stack: options.stacks?.[index] ?? 1000,
-    })), { randomProvider: options.randomProvider });
+    this.db = options.db ?? openDb(':memory:');
+    this.maxSeats = options.maxSeats ?? 9;
+    this.stacks = options.stacks;
+    this.engine = new EngineAdapter([], { maxSeats: this.maxSeats, randomProvider: options.randomProvider });
   }
 
-  receive(connection: Connection, message: Exclude<ClientMessage, { kind: 'auth' }>): void {
-    if (message.kind === 'identify') {
-      this.identify(connection, message.playerId);
+  receive(connection: Connection, message: ClientMessage): void {
+    if (message.kind === 'hello') {
+      this.hello(connection, message);
       return;
     }
     const playerId = this.identities.get(connection);
-    if (!playerId) return this.error(connection, 'not-identified', 'Select a development player first.', message.requestId);
+    if (!playerId) return this.error(connection, 'not-identified', 'Join the table first.', message.requestId);
     if (message.expectedSeq !== this.seq) {
       return this.error(connection, 'stale-state', 'The table changed. Use the latest view and try again.', message.requestId);
     }
     try {
       if (message.kind === 'deal') {
         const view = this.engine.view(null);
-        if (this.controllers.size !== DEVELOPMENT_PLAYERS.length
-          || view.handStatus === 'playing'
-          || view.seats.some((seat) => !seat.player || seat.player.stack <= 0)) {
-          return this.error(connection, 'cannot-deal', 'Both players must be connected and have chips, with no hand in progress.', message.requestId);
+        const funded = view.seats.filter((seat) => seat.player && seat.player.stack > 0);
+        // shortcut: a disconnected seated player blocks dealing until they return or the server restarts; #8 deals them out as away.
+        if (funded.length < 2 || view.handStatus === 'playing'
+          || funded.some((seat) => !this.controllers.has(this.seatOwners.get(seat.index)!))) {
+          return this.error(connection, 'cannot-deal', 'Everyone seated with chips must be connected, with at least two of them and no hand in progress.', message.requestId);
         }
         this.engine.deal();
       } else {
-        const player = DEVELOPMENT_PLAYERS.find((candidate) => candidate.id === playerId)!;
-        this.engine.act(player.seat, message.action);
+        const seat = this.seats.get(playerId);
+        if (seat === undefined) return this.error(connection, 'not-identified', 'Join the table first.', message.requestId);
+        this.engine.act(seat, message.action);
       }
     } catch (error) {
       if (!(error instanceof RejectedRequest)) throw error;
@@ -66,38 +79,55 @@ export class TableRoom {
   private remove(connection: Connection): boolean {
     const id = this.identities.get(connection);
     if (!id) return false;
-    if (id && this.controllers.get(id) === connection) this.controllers.delete(id);
+    if (this.controllers.get(id) === connection) this.controllers.delete(id);
     this.identities.delete(connection);
     return true;
   }
 
-  private identify(connection: Connection, id: DevelopmentPlayerId): void {
+  private hello(connection: Connection, message: HelloMessage): void {
     if (this.identities.has(connection)) {
       return this.error(connection, 'invalid-message', 'This connection already controls a player.');
     }
-    if (!DEVELOPMENT_PLAYERS.some((player) => player.id === id)) {
-      return this.error(connection, 'invalid-message', 'Unknown development player.');
+    // Check before writing, so a rejected join changes no player row.
+    const existing = findPlayer(this.db, message);
+    if (!existing && 'playerId' in message) {
+      return this.error(connection, 'unknown-player', 'Player not found. Enter a name to sit down.');
     }
-    if (this.controllers.has(id)) {
-      return this.error(connection, 'player-in-use', 'That player is already controlled by another tab.');
+    if (existing && this.controllers.has(existing.id)) {
+      return this.error(connection, 'player-in-use', 'That player is already seated in another tab.');
     }
-    this.identities.set(connection, id);
-    this.controllers.set(id, connection);
+    let openSeat: number | undefined;
+    if (!existing || !this.seats.has(existing.id)) {
+      openSeat = [...Array(this.maxSeats).keys()].find((index) => !this.seatOwners.has(index));
+      if (openSeat === undefined) return this.error(connection, 'table-full', 'The table is full.');
+    }
+    const player = savePlayer(this.db, message, existing);
+    if (openSeat !== undefined) {
+      this.engine.sit({ id: player.id, name: player.name, seat: openSeat, stack: this.stacks?.[openSeat] ?? 1000 });
+      this.seats.set(player.id, openSeat);
+      this.seatOwners.set(openSeat, player.id);
+    }
+    this.identities.set(connection, player.id);
+    this.controllers.set(player.id, connection);
     this.publish();
   }
 
-  private snapshot(id: DevelopmentPlayerId): TableSnapshot {
-    const viewer = DEVELOPMENT_PLAYERS.find((player) => player.id === id)!;
-    const game = this.engine.view(viewer.seat);
+  private snapshot(id: string): TableSnapshot {
+    const viewerSeat = this.seats.get(id) ?? null;
+    const game = this.engine.view(viewerSeat);
     return {
       ...game,
       seq: this.seq,
       seats: game.seats.map((seat) => {
-        const metadata = DEVELOPMENT_PLAYERS.find((player) => player.seat === seat.index);
+        const ownerId = this.seatOwners.get(seat.index);
+        const metadata = ownerId ? getPlayerById(this.db, ownerId) : null;
         return {
           index: seat.index,
           player: seat.player && metadata ? {
-            id: metadata.id, name: metadata.name, avatar: metadata.avatar, ...seat.player,
+            id: metadata.id,
+            name: metadata.name,
+            avatar: metadata.avatar,
+            ...seat.player,
             status: this.controllers.has(metadata.id) ? seat.player.status : 'disconnected',
           } : null,
         };

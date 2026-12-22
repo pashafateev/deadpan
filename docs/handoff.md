@@ -1,31 +1,36 @@
 # Handoff
 
-Implementation state after the password gate and session tokens (#5), which
-follows SQLite storage (#4), the server skeleton (#3), and `local-playable-hand`
-from [PR #24](https://github.com/pashafateev/deadpan/pull/24). This is still a
+Implementation state after stable player IDs behind lobby names (#6), which
+follows the password gate and session tokens (#5), SQLite storage (#4), the
+server skeleton (#3), and `local-playable-hand` from
+[PR #24](https://github.com/pashafateev/deadpan/pull/24). This is still a
 local-development milestone rather than the production launch. Update this file
 in the same PR as the change.
 
 ## Summary
 
-- **Built:** the existing table/playground plus a local two-player live screen,
-  server-only rules adapter, in-memory room, SQLite storage at
-  `$DATA_DIR/deadpan.db` (`node:sqlite`, WAL mode, transactional migrations),
-  password gate (`POST /api/session` with constant-time SHA-256 comparison,
-  per-IP rate limiting, stateless HMAC-SHA256 session tokens in `localStorage`
-  sent as the first `/ws` message), and one server process that serves the built
-  client, `GET /healthz` (with a database check), `POST /api/session`, and the
-  WebSocket at `/ws` on one port, with env config and a production mode
-  (`NODE_ENV=production`). `pnpm dev` runs server and client together. `/`
-  remains fake data; `/live` runs real hands in two tabs on one computer.
+- **Built:** the existing table/playground plus a live screen with a name/avatar
+  lobby backed by SQLite `players` rows (NFKC-normalized names, case-insensitive
+  `name_key`, stable UUIDs, remembered `playerId` + `avatar` in `localStorage`,
+  single-message `hello` WebSocket handshake combining optional auth token and
+  join/resume), server-only rules adapter, in-memory room (2–9 dynamic seats),
+  SQLite storage at `$DATA_DIR/deadpan.db` (`node:sqlite`, WAL mode,
+  transactional migrations), password gate (`POST /api/session` with
+  constant-time SHA-256 comparison, per-IP rate limiting, stateless HMAC-SHA256
+  session tokens in `localStorage` sent in the first `/ws` `hello` message), and
+  one server process that serves the built client, `GET /healthz` (with a
+  database check), `POST /api/session`, and the WebSocket at `/ws` on one port,
+  with env config and a production mode (`NODE_ENV=production`). `pnpm dev` runs
+  server and client together. `/` remains fake data; `/live` runs real hands in
+  multiple tabs on one computer.
 - **Rules:** the user approved `@pokertools/engine@2.1.0`, engine only, after
   `poker-ts@1.5.0` failed short-all-in and side-pot tests. No rules fork and no
   upstream API/authentication/database/worker application was adopted.
-- **Not built:** stored player records (#6), settings (#7), seat modes (#8),
-  live table save/restore (#9), timers/pre-actions, automatic reconnect (#11),
-  event playback, lobby, deployment (#12/#13), and sleep/wake.
-- **Checks in this worktree:** `pnpm test` passes 383 tests in 21 files
-  (169 client, 214 server);
+- **Not built:** settings (#7), seat modes (#8), live table save/restore (#9),
+  end of night (#10), timers/pre-actions, automatic reconnect (#11), event
+  playback, deployment (#12/#13), and sleep/wake.
+- **Checks in this worktree:** `pnpm test` passes 403 tests in 22 files
+  (170 client, 233 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass. There is no CI yet (#14).
 
@@ -37,9 +42,13 @@ Production access/reconnect/storage work remains deferred.
 
 ## Local playable-hand milestone
 
-Two fixed development players begin with 1,000 chips and 5/10 blinds. Both must
-be connected and funded to deal manually; stacks carry forward and the button
-rotates. All-ins run out automatically, and a bust prevents the next deal.
+Players sit down by name in seats 0–8 with 1,000 chips and 5/10 blinds. Dealing
+is manual and needs at least two players with chips, all of them connected, so
+a seated player who leaves blocks the deal until they return or the server
+restarts (#8 makes them `away` instead). Seats are never released before a
+restart. Stacks carry forward and the button rotates. All-ins run out
+automatically; a busted player is skipped, and the table stops when only one
+player has chips.
 Restart the server to reset, then reconnect manually. See
 [the archived tasks](../openspec/changes/archive/2026-10-24-local-playable-hand/tasks.md)
 for the completed milestone, [the gameplay spec](../openspec/specs/table-gameplay/spec.md)
@@ -179,7 +188,7 @@ Dependencies stated in the issues:
 - #19 depends on #16 and #18.
 - #20 depends on #16.
 
-#3, #4, and #5 are done. A workable order: #6 and #7, then #8 to #11, then #12 to #14.
+#3, #4, #5, and #6 are done. A workable order: #7, then #8 to #11, then #12 to #14.
 
 **The core local game shipped in PR #24; its `local-playable-hand` OpenSpec
 change is archived.** It implements the adapter, local room, and live client.

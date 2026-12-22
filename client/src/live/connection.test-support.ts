@@ -1,6 +1,11 @@
-import { DEVELOPMENT_PLAYERS, type ServerMessage, type TableSnapshot } from '@deadpan/shared';
+import type { ServerMessage, TableSnapshot } from '@deadpan/shared';
 import { vi } from 'vitest';
 import { createConnection, type LiveSocket } from './connection';
+
+export const TEST_PLAYERS = [
+  { id: 'player-alex', name: 'Alex', avatar: '🦊', seat: 0 },
+  { id: 'player-sam', name: 'Sam', avatar: '🐼', seat: 1 },
+] as const;
 
 export class FakeSocket implements LiveSocket {
   readyState = 0;
@@ -44,7 +49,7 @@ export function snapshot(patch: Partial<TableSnapshot> = {}): TableSnapshot {
     seq: 0,
     handStatus: 'waiting',
     maxSeats: 2,
-    seats: DEVELOPMENT_PLAYERS.map(({ id, name, avatar, seat }) => ({
+    seats: TEST_PLAYERS.map(({ id, name, avatar, seat }) => ({
       index: seat,
       player: { id, name, avatar, stack: 1000, bet: 0, status: 'active', cards: { kind: 'none' } },
     })),
@@ -84,13 +89,13 @@ export function setup(url?: string) {
     sockets.push(socket);
     return socket;
   });
-  const connection = createConnection({ url, createSocket });
+  const connection = createConnection({ url, createSocket, storage: null });
   return { connection, sockets, createSocket };
 }
 
 export function connected(initial = snapshot()) {
   const result = setup();
-  result.connection.connect('dev-a');
+  result.connection.connect({ name: 'Alex', avatar: '🦊' });
   result.sockets[0]!.open();
   result.sockets[0]!.message({ kind: 'snapshot', snapshot: initial });
   return { ...result, socket: result.sockets[0]! };

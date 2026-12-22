@@ -1,4 +1,4 @@
-import { DEVELOPMENT_PLAYERS } from '@deadpan/shared';
+import { PLAYER_AVATARS } from '@deadpan/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test, vi } from 'vitest';
 import { createConnection } from './connection';
@@ -15,34 +15,35 @@ describe('live screen markup', () => {
     }
   });
 
-  test('labels the mode and server, maps fixed names to IDs, and starts disconnected without a table', () => {
+  test('renders lobby name input, avatar picker, and starts disconnected without a table', () => {
     const { connection, createSocket } = setup('ws://localhost:4567');
     const html = renderToStaticMarkup(<Live connection={connection} />);
     expect(html).toContain('Local development');
     expect(html).toContain('Unauthenticated');
     expect(html).toContain('ws://localhost:4567');
     expect(html).toContain('href="/"');
-    for (const player of DEVELOPMENT_PLAYERS) {
-      expect(html).toContain(`value="${player.id}"`);
-      expect(html).toContain(player.name);
+    expect(html).toContain('placeholder="Your name"');
+    for (const avatar of PLAYER_AVATARS) {
+      expect(html).toContain(`value="${avatar}"`);
     }
     expect(html).toContain('Disconnected');
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Sit down<\/button>/);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Deal first hand<\/button>/);
     expect(html).not.toContain('<fieldset');
     expect(createSocket).not.toHaveBeenCalled();
   });
 
-  test.each(DEVELOPMENT_PLAYERS)('keeps Connect after the first identify is refused for $name', (player) => {
+  test('keeps Sit down after the first join is refused', () => {
     const { connection, sockets } = setup();
-    connection.connect(player.id);
+    connection.connect({ name: 'Alex', avatar: '🦊' });
     const socket = sockets[0]!;
     socket.open();
     socket.message({ kind: 'error', code: 'player-in-use', message: 'This player is already connected.' });
-    expect(connection.getState().playerId).toBe(player.id);
+    expect(connection.getState().playerId).toBeNull();
     expect(connection.getState().snapshot).toBeNull();
     const html = renderToStaticMarkup(<Live connection={connection} />);
     expect(html).toContain('This player is already connected.');
-    expect(html).toContain('>Connect</button>');
+    expect(html).toContain('>Sit down</button>');
     expect(html).not.toContain('>Reconnect</button>');
   });
 
@@ -52,7 +53,7 @@ describe('live screen markup', () => {
     const html = renderToStaticMarkup(<Live connection={connection} />);
     expect(html).toContain('Read-only view');
     expect(html).toContain('>Reconnect</button>');
-    expect(html).not.toContain('>Connect</button>');
+    expect(html).not.toContain('>Sit down</button>');
   });
 
   test('renders an untimed active snapshot with controls and an acting highlight, not a countdown', () => {
@@ -119,7 +120,7 @@ describe('live screen markup', () => {
       fetchImpl,
     });
 
-    connection.connect('dev-a');
+    connection.connect({ name: 'Alex', avatar: '🦊' });
     sockets[0]!.open();
     sockets[0]!.message({ kind: 'error', code: 'unauthorized', message: 'Authentication required.' });
     const gated = renderToStaticMarkup(<Live connection={connection} />);
@@ -130,14 +131,13 @@ describe('live screen markup', () => {
     expect(gated).toMatch(/<button[^>]*disabled=""[^>]*>Unlock<\/button>/);
 
     expect(await connection.authenticate('river')).toEqual({ ok: true });
-    connection.connect('dev-a');
+    connection.connect({ name: 'Alex', avatar: '🦊' });
     sockets[1]!.open();
-    const authenticating = renderToStaticMarkup(<Live connection={connection} />);
-    expect(authenticating).toContain('Authenticating…');
-    expect(authenticating).not.toContain('Table password');
-    expect(authenticating).toMatch(/<select[^>]*disabled/);
+    const joining = renderToStaticMarkup(<Live connection={connection} />);
+    expect(joining).toContain('Joining…');
+    expect(joining).not.toContain('Table password');
+    expect(joining).toMatch(/<select[^>]*disabled/);
 
-    sockets[1]!.message({ kind: 'authenticated' });
     sockets[1]!.message({ kind: 'snapshot', snapshot: snapshot() });
     const authed = renderToStaticMarkup(<Live connection={connection} />);
     expect(authed).toContain('Connected as Alex');

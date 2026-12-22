@@ -1,5 +1,8 @@
 import { describe, expect, test, vi } from 'vitest';
-import { createConnection, getServerUrl, getSessionUrl, SESSION_STORAGE_KEY, type TokenStorage } from './connection';
+import {
+  AVATAR_STORAGE_KEY, createConnection, getServerUrl, getSessionUrl,
+  PLAYER_ID_STORAGE_KEY, SESSION_STORAGE_KEY, type TokenStorage,
+} from './connection';
 import { connected, FakeSocket, playing, setup, snapshot } from './connection.test-support';
 
 function memoryStorage(initial: Record<string, string> = {}): TokenStorage {
@@ -25,7 +28,7 @@ describe('server URL selection', () => {
   test('a configured server address wins over the page origin', () => {
     expect(getServerUrl(' ws://localhost:4567/ws ', { protocol: 'http:', host: 'localhost:5173' })).toBe('ws://localhost:4567/ws');
     const { connection, createSocket } = setup('ws://localhost:4567');
-    connection.connect('dev-b');
+    connection.connect({ name: 'Sam', avatar: '🐼' });
     expect(createSocket).toHaveBeenCalledWith('ws://localhost:4567');
   });
 
@@ -36,28 +39,56 @@ describe('server URL selection', () => {
   });
 });
 
-describe('session token authentication', () => {
-  test('sends a stored token in the first WebSocket message, never the URL, then identifies', () => {
+describe('session token authentication & remembered player', () => {
+  test('sends stored token and join fields in one hello message, then saves playerId and avatar', () => {
     const sockets: FakeSocket[] = [];
     const createSocket = vi.fn(() => { const s = new FakeSocket(); sockets.push(s); return s; });
     const storage = memoryStorage({ [SESSION_STORAGE_KEY]: 'stored.token' });
     const connection = createConnection({ url: 'ws://127.0.0.1:3001/ws', createSocket, storage });
 
-    connection.connect('dev-a');
+    connection.connect({ name: 'Alex', avatar: '🦊' });
     expect(createSocket).toHaveBeenCalledWith('ws://127.0.0.1:3001/ws');
     sockets[0]!.open();
-    expect(connection.getState().status).toBe('authenticating');
-    expect(sockets[0]!.messages()).toEqual([{ kind: 'auth', token: 'stored.token' }]);
-
-    sockets[0]!.message({ kind: 'authenticated' });
-    expect(connection.getState().status).toBe('identifying');
+    expect(connection.getState().status).toBe('joining');
     expect(sockets[0]!.messages()).toEqual([
-      { kind: 'auth', token: 'stored.token' },
-      { kind: 'identify', playerId: 'dev-a' },
+      { kind: 'hello', token: 'stored.token', name: 'Alex', avatar: '🦊' },
     ]);
 
     sockets[0]!.message({ kind: 'snapshot', snapshot: snapshot() });
-    expect(connection.getState()).toMatchObject({ status: 'connected', authRequired: false });
+    expect(connection.getState()).toMatchObject({
+      status: 'connected',
+      playerId: 'player-alex',
+      avatar: '🦊',
+      authRequired: false,
+    });
+    expect(storage.getItem(PLAYER_ID_STORAGE_KEY)).toBe('player-alex');
+    expect(storage.getItem(AVATAR_STORAGE_KEY)).toBe('🦊');
+  });
+
+  test('loads remembered playerId and avatar from storage and clears playerId on unknown-player', () => {
+    const sockets: FakeSocket[] = [];
+    const storage = memoryStorage({
+      [PLAYER_ID_STORAGE_KEY]: 'player-alex',
+      [AVATAR_STORAGE_KEY]: '🦉',
+    });
+    const connection = createConnection({
+      url: 'ws://127.0.0.1:3001/ws',
+      createSocket: () => { const s = new FakeSocket(); sockets.push(s); return s; },
+      storage,
+    });
+    expect(connection.getState()).toMatchObject({ playerId: 'player-alex', avatar: '🦉' });
+
+    connection.connect({ playerId: 'player-alex', avatar: '🦉' });
+    sockets[0]!.open();
+    expect(sockets[0]!.messages()).toEqual([{ kind: 'hello', playerId: 'player-alex', avatar: '🦉' }]);
+
+    sockets[0]!.message({ kind: 'error', code: 'unknown-player', message: 'Player not found.' });
+    expect(storage.getItem(PLAYER_ID_STORAGE_KEY)).toBeNull();
+    expect(connection.getState()).toMatchObject({
+      status: 'disconnected',
+      playerId: null,
+      error: { code: 'unknown-player', message: 'Player not found.' },
+    });
   });
 
   test('clears an invalid token and sets authRequired on unauthorized error', () => {
@@ -69,7 +100,7 @@ describe('session token authentication', () => {
       storage,
     });
 
-    connection.connect('dev-a');
+    connection.connect({ name: 'Alex', avatar: '🦊' });
     sockets[0]!.open();
     sockets[0]!.message({ kind: 'error', code: 'unauthorized', message: 'Session expired.' });
     expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
@@ -124,17 +155,17 @@ describe('session token authentication', () => {
       });
 
       expect(await connection.authenticate('river')).toEqual({ ok: true });
-      connection.connect('dev-a');
+      connection.connect({ name: 'Alex', avatar: '🦊' });
       sockets[0]!.open();
-      expect(connection.getState().status).toBe('authenticating');
-      expect(sockets[0]!.messages()).toEqual([{ kind: 'auth', token: 'mem.token' }]);
+      expect(connection.getState().status).toBe('joining');
+      expect(sockets[0]!.messages()).toEqual([{ kind: 'hello', token: 'mem.token', name: 'Alex', avatar: '🦊' }]);
 
       // Clearing on unauthorized also drops the in-memory token.
       sockets[0]!.message({ kind: 'error', code: 'unauthorized', message: 'Expired.' });
       expect(connection.getState().authRequired).toBe(true);
-      connection.connect('dev-a');
+      connection.connect({ name: 'Alex', avatar: '🦊' });
       sockets[1]!.open();
-      expect(sockets[1]!.messages()).toEqual([{ kind: 'identify', playerId: 'dev-a' }]);
+      expect(sockets[1]!.messages()).toEqual([{ kind: 'hello', name: 'Alex', avatar: '🦊' }]);
     }
   });
 
@@ -163,34 +194,9 @@ describe('session token authentication', () => {
       message: 'The server sent an invalid session token.',
     });
   });
-
-  test('fails closed on out-of-order authenticated or snapshot handshake messages', () => {
-    const { connection: openConn, sockets: openSockets } = setup();
-    openConn.connect('dev-a');
-    openSockets[0]!.open();
-    openSockets[0]!.message({ kind: 'authenticated' });
-    expect(openConn.getState()).toMatchObject({
-      status: 'disconnected',
-      error: { code: 'invalid-response' },
-    });
-
-    const sockets: FakeSocket[] = [];
-    const authConn = createConnection({
-      url: 'ws://127.0.0.1:3001/ws',
-      createSocket: () => { const s = new FakeSocket(); sockets.push(s); return s; },
-      storage: memoryStorage({ [SESSION_STORAGE_KEY]: 'stored.token' }),
-    });
-    authConn.connect('dev-a');
-    sockets[0]!.open();
-    sockets[0]!.message({ kind: 'snapshot', snapshot: snapshot() });
-    expect(authConn.getState()).toMatchObject({
-      status: 'disconnected',
-      error: { code: 'invalid-response' },
-    });
-  });
 });
 
-describe('connection lifecycle and identification', () => {
+describe('connection lifecycle and joining', () => {
   test('does not connect automatically and has stable observable state between updates', () => {
     const { connection, createSocket } = setup();
     const state = connection.getState();
@@ -201,20 +207,20 @@ describe('connection lifecycle and identification', () => {
     expect(connection.act({ kind: 'fold' }, 0)).toBe(false);
   });
 
-  test('identifies once after opening and waits for the private snapshot before enabling requests', () => {
+  test('sends hello once after opening and waits for the private snapshot before enabling requests', () => {
     const { connection, sockets } = setup();
-    connection.connect('dev-b');
+    connection.connect({ name: 'Sam', avatar: '🐼' });
     const socket = sockets[0]!;
-    expect(connection.getState()).toMatchObject({ status: 'connecting', playerId: 'dev-b' });
+    expect(connection.getState()).toMatchObject({ status: 'connecting', avatar: '🐼' });
     expect(socket.sent).toEqual([]);
     socket.open();
     socket.open();
-    expect(socket.messages()).toEqual([{ kind: 'identify', playerId: 'dev-b' }]);
-    expect(connection.getState().status).toBe('identifying');
+    expect(socket.messages()).toEqual([{ kind: 'hello', name: 'Sam', avatar: '🐼' }]);
+    expect(connection.getState().status).toBe('joining');
     expect(connection.deal(0)).toBe(false);
     socket.message({ kind: 'snapshot', snapshot: snapshot({ mySeat: 1 }) });
     expect(connection.getState()).toMatchObject({
-      status: 'connected', playerId: 'dev-b', snapshot: snapshot({ mySeat: 1 }), pending: null,
+      status: 'connected', playerId: 'player-sam', avatar: '🐼', snapshot: snapshot({ mySeat: 1 }), pending: null,
     });
   });
 
@@ -222,16 +228,16 @@ describe('connection lifecycle and identification', () => {
     const { connection } = setup();
     const listener = vi.fn();
     const unsubscribe = connection.subscribe(listener);
-    connection.connect('dev-a');
+    connection.connect({ name: 'Alex', avatar: '🦊' });
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
     connection.disconnect();
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  test('surfaces an identify rejection, closes that socket, and allows selecting the other player', () => {
+  test('surfaces a join rejection, closes that socket, and allows trying another player', () => {
     const { connection, sockets } = setup();
-    connection.connect('dev-a');
+    connection.connect({ name: 'Alex', avatar: '🦊' });
     sockets[0]!.open();
     sockets[0]!.message({ kind: 'error', code: 'player-in-use', message: 'Alex is already connected.' });
     expect(connection.getState()).toMatchObject({
@@ -239,7 +245,7 @@ describe('connection lifecycle and identification', () => {
       error: { code: 'player-in-use', message: 'Alex is already connected.' },
     });
     expect(sockets[0]!.close).toHaveBeenCalledTimes(1);
-    connection.connect('dev-b');
+    connection.connect({ name: 'Sam', avatar: '🐼' });
     sockets[1]!.open();
     sockets[1]!.message({ kind: 'snapshot', snapshot: snapshot({ mySeat: 1 }) });
     expect(connection.getState().status).toBe('connected');
@@ -248,8 +254,9 @@ describe('connection lifecycle and identification', () => {
   test('reports socket creation failure without exposing thrown details', () => {
     const connection = createConnection({
       createSocket: () => { throw new Error('private implementation detail'); },
+      storage: null,
     });
-    expect(() => connection.connect('dev-a')).not.toThrow();
+    expect(() => connection.connect({ name: 'Alex', avatar: '🦊' })).not.toThrow();
     expect(connection.getState()).toMatchObject({ status: 'disconnected', pending: null });
     expect(connection.getState().error?.message).not.toContain('private implementation detail');
     expect(connection.getState().error?.code).toBe('connection-error');
@@ -266,7 +273,7 @@ describe('authoritative requests and revisions', () => {
     expect(connection.deal(0)).toBe(false);
     expect(connection.act({ kind: 'fold' }, 0)).toBe(false);
     expect(socket.messages()).toEqual([
-      { kind: 'identify', playerId: 'dev-a' }, { kind: 'deal', expectedSeq: 0, requestId: 1 },
+      { kind: 'hello', name: 'Alex', avatar: '🦊' }, { kind: 'deal', expectedSeq: 0, requestId: 1 },
     ]);
     socket.message({ kind: 'snapshot', snapshot: snapshot() });
     expect(connection.getState().pending).not.toBeNull();
@@ -342,7 +349,7 @@ describe('authoritative requests and revisions', () => {
     const { connection, socket } = connected();
     socket.message({ kind: 'snapshot', snapshot: playing({ seq: 9 }) });
     expect(connection.getState().snapshot).toEqual(playing({ seq: 9 }));
-    expect(socket.messages()).toEqual([{ kind: 'identify', playerId: 'dev-a' }]);
+    expect(socket.messages()).toEqual([{ kind: 'hello', name: 'Alex', avatar: '🦊' }]);
   });
 
   test('opponent updates cannot acknowledge our request or unlock a second submission', () => {
@@ -437,14 +444,14 @@ describe('disconnect, replacement, and disposal', () => {
     expect(connection.getState().status).toBe('disconnected');
   });
 
-  test('manual reconnect waits for identity and accepts a reset server revision', () => {
+  test('manual reconnect waits for hello reply and accepts a reset server revision', () => {
     const { connection, socket, sockets } = connected(playing({ seq: 12 }));
     socket.closed();
-    connection.connect('dev-a');
+    connection.connect({ playerId: 'player-alex', avatar: '🦊' });
     expect(connection.getState().snapshot?.seq).toBe(12);
     expect(connection.act({ kind: 'call' }, 12)).toBe(false);
     sockets[1]!.open();
-    expect(connection.getState().status).toBe('identifying');
+    expect(connection.getState().status).toBe('joining');
     sockets[1]!.message({ kind: 'snapshot', snapshot: snapshot() });
     expect(connection.getState()).toMatchObject({ status: 'connected', snapshot: snapshot() });
   });
@@ -454,7 +461,7 @@ describe('disconnect, replacement, and disposal', () => {
     const late = {
       open: socket.onopen, message: socket.onmessage, error: socket.onerror, close: socket.onclose,
     };
-    connection.connect('dev-b');
+    connection.connect({ name: 'Sam', avatar: '🐼' });
     expect(connection.getState().snapshot).toBeNull();
     expect(socket.close).toHaveBeenCalledTimes(1);
     sockets[1]!.open();
@@ -476,7 +483,7 @@ describe('disconnect, replacement, and disposal', () => {
     const before = connection.getState();
     lateMessage?.({ data: JSON.stringify({ kind: 'snapshot', snapshot: playing({ seq: 99 }) }) } as MessageEvent);
     lateClose?.({} as CloseEvent);
-    connection.connect('dev-b');
+    connection.connect({ name: 'Sam', avatar: '🐼' });
     expect(connection.getState()).toBe(before);
     expect(connection.getState().status).toBe('disconnected');
     expect(connection.act({ kind: 'call' }, 1)).toBe(false);
@@ -504,9 +511,9 @@ describe('unexpected network responses', () => {
     expect(connection.getState().snapshot).toBe(before);
   });
 
-  test('does not accept a private snapshot belonging to a different player', () => {
+  test('does not accept a private snapshot belonging to a different player when resuming by playerId', () => {
     const { connection, sockets } = setup();
-    connection.connect('dev-a');
+    connection.connect({ playerId: 'player-alex', avatar: '🦊' });
     sockets[0]!.open();
     sockets[0]!.message({ kind: 'snapshot', snapshot: snapshot({ mySeat: 1 }) });
     expect(connection.getState()).toMatchObject({ status: 'disconnected', snapshot: null });

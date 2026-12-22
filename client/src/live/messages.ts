@@ -145,9 +145,6 @@ export function readServerMessage(data: unknown): ServerMessage | null {
   if (!record(value)) return null;
   if (value.replyTo !== undefined && (!chips(value.replyTo) || value.replyTo === 0)) return null;
   const reply = value.replyTo === undefined ? {} : { replyTo: value.replyTo };
-  if (value.kind === 'authenticated' && value.replyTo === undefined) {
-    return { kind: 'authenticated' };
-  }
   if (value.kind === 'snapshot' && snapshot(value.snapshot)) {
     return { kind: 'snapshot', snapshot: copySnapshot(value.snapshot), ...reply };
   }

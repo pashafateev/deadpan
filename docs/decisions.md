@@ -95,10 +95,25 @@ a shared password.
   HMAC-SHA256 token signed with `SESSION_SECRET` carrying `issuedAt` (and later
   `playerId`). Rotating `SESSION_SECRET` logs everyone out; changing
   `TABLE_PASSWORD` alone does not. The client stores the token in `localStorage`
-  (Capacitor-ready when the server origin differs) and sends it as the first
-  WebSocket message (`{ kind: 'auth', token }`), never in the URL. In
-  development, `TABLE_PASSWORD` and `SESSION_SECRET` are optional but must be
-  set together.
+  (Capacitor-ready when the server origin differs) and sends it in the first
+  WebSocket `hello` message, never in the URL. In development, `TABLE_PASSWORD`
+  and `SESSION_SECRET` are optional but must be set together.
+- **Stable player IDs (#6):** players join via a name + avatar lobby; names are
+  trimmed, whitespace-collapsed, and NFKC-normalized (1–20 printable chars),
+  matched case-insensitively on `players.name_key` so returning names keep the
+  same UUID `players.id` and stored display `players.name` while updating
+  `avatar` and `last_seen_at`. A rejected join (player in use, table full,
+  unknown id) writes nothing. Seats are keyed by `player_id`, preventing the
+  same player from sitting twice at once. The browser remembers `playerId` and
+  `avatar` in `localStorage`. Auth token and join/resume travel in one `hello`
+  WebSocket handshake message (with optional `lastSeq` and `buildVersion` slots
+  for #11) that replies directly with a `snapshot`. Resuming by bare `playerId`
+  is no weaker than typing the name while there are no PINs; once a player has a
+  PIN, resuming as them must require a token carrying that `playerId` (#16).
+- **Dealing with dynamic seats (#6):** a deal needs at least two players with
+  chips and every one of them connected, because the engine deals in every
+  funded seat and nothing times out a missing player yet. Seat modes (#8) will
+  deal disconnected players out as `away` instead.
 
 ## Architecture direction
 

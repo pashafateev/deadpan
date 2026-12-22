@@ -136,7 +136,7 @@ describe('WebSocket on the same port as the client', () => {
     const message = new Promise<ServerMessage>((resolve) => {
       socket.once('message', (raw) => resolve(JSON.parse(raw.toString())));
     });
-    socket.send(JSON.stringify({ kind: 'identify', playerId: 'dev-a' }));
+    socket.send(JSON.stringify({ kind: 'hello', name: 'Alex', avatar: '🦊' }));
     expect(await message).toMatchObject({ kind: 'snapshot', snapshot: { mySeat: 0 } });
   });
 
