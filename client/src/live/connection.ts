@@ -37,7 +37,7 @@ export interface ConnectionState {
   playerId: string | null;
   avatar: string;
   snapshot: TableSnapshot | null;
-  pending: { kind: 'deal' | 'act'; expectedSeq: number; requestId: number } | null;
+  pending: { kind: 'deal' | 'act' | 'sit-out' | 'sit-in'; expectedSeq: number; requestId: number } | null;
   error: ConnectionError | null;
   authRequired: boolean;
   /**
@@ -160,7 +160,8 @@ const INVALID_RESPONSE: ConnectionError = {
 const OPEN = 1;
 type RequestIntent =
   | Omit<Extract<ClientMessage, { kind: 'deal' }>, 'requestId'>
-  | Omit<Extract<ClientMessage, { kind: 'act' }>, 'requestId'>;
+  | Omit<Extract<ClientMessage, { kind: 'act' }>, 'requestId'>
+  | Omit<Extract<ClientMessage, { kind: 'sit-out' | 'sit-in' }>, 'requestId'>;
 
 /**
  * Owns transport state, not poker state. Only incoming snapshots change the
@@ -532,7 +533,9 @@ export function createConnection(options: {
     if (disposed || state.status !== 'connected' || !view || state.pending || message.expectedSeq !== view.seq) {
       return false;
     }
-    if (message.kind === 'deal' ? view.handStatus === 'playing' : tableControls(view) !== 'actions') {
+    // Whether a seat mode change is allowed is the server's decision; it needs only a seat.
+    if (message.kind === 'sit-out' || message.kind === 'sit-in' ? view.mySeat === null
+      : message.kind === 'deal' ? view.handStatus === 'playing' : tableControls(view) !== 'actions') {
       return false;
     }
     const requestId = ++requestCounter;
@@ -559,6 +562,8 @@ export function createConnection(options: {
     disconnect: () => { if (!disposed) halt(); },
     deal: (expectedSeq: number) => submit({ kind: 'deal', expectedSeq }),
     act: (action: PlayerAction, expectedSeq: number) => submit({ kind: 'act', expectedSeq, action }),
+    sitOut: (expectedSeq: number) => submit({ kind: 'sit-out', expectedSeq }),
+    sitIn: (expectedSeq: number) => submit({ kind: 'sit-in', expectedSeq }),
     dispose: () => {
       if (disposed) return;
       halt();

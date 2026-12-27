@@ -1,5 +1,5 @@
 import {
-  HAND_STATUSES, PLAYER_STATUSES, RANKS, REQUEST_ERROR_CODES, STREETS, SUITS,
+  HAND_STATUSES, PLAYER_STATUSES, RANKS, REQUEST_ERROR_CODES, SEAT_MODE_REASONS, SEAT_MODES, STREETS, SUITS,
   type Card, type PlayerView, type ServerMessage, type TableSnapshot,
 } from '@deadpan/shared';
 
@@ -19,7 +19,9 @@ const nullableChips = (value: unknown) => value === null || chips(value);
 function player(value: unknown): value is PlayerView {
   if (!record(value) || typeof value.id !== 'string' || typeof value.name !== 'string' ||
       typeof value.avatar !== 'string' || !chips(value.stack) || !chips(value.bet) ||
-      !oneOf(value.status, PLAYER_STATUSES) ||
+      !oneOf(value.status, PLAYER_STATUSES) || !oneOf(value.seatMode, SEAT_MODES) ||
+      // A reason is present exactly when the seat is not playing.
+      (value.seatMode === 'playing' ? value.seatModeReason !== null : !oneOf(value.seatModeReason, SEAT_MODE_REASONS)) ||
       !record(value.cards)) return false;
   const hand = value.cards;
   return hand.kind === 'none' || hand.kind === 'hidden' ||
@@ -80,6 +82,8 @@ function copyPlayer(value: PlayerView): PlayerView {
     stack: value.stack,
     bet: value.bet,
     status: value.status,
+    seatMode: value.seatMode,
+    seatModeReason: value.seatModeReason,
     cards: value.cards.kind === 'shown'
       ? { kind: 'shown', cards: [copyCard(value.cards.cards[0]), copyCard(value.cards.cards[1])] }
       : { kind: value.cards.kind },

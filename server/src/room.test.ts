@@ -160,7 +160,7 @@ describe('TableRoom', () => {
     expect(a.snapshot().seats[0]?.player?.stack).toBe(1000);
   });
 
-  test('a manual deal needs at least two connected funded players; another join does not reset anything', () => {
+  test('a manual deal needs at least two funded players; another join does not reset anything', () => {
     const room = new TableRoom({ settings: seats(2) });
     const a = client(); const b = client();
     room.receive(a.connection, { kind: 'hello', name: 'Alex', avatar: '🦊' });
@@ -173,20 +173,17 @@ describe('TableRoom', () => {
     expect(b.snapshot().seq).toBe(1);
   });
 
-  test('a disconnected seated player with chips blocks the deal until they return', () => {
+  test('a disconnected seated player with chips no longer blocks the deal', () => {
     const room = new TableRoom({ settings: seats(3) });
     const a = client(); const b = client(); const c = client();
     room.receive(a.connection, { kind: 'hello', name: 'Alex', avatar: '🦊' });
     room.receive(b.connection, { kind: 'hello', name: 'Sam', avatar: '🐼' });
     room.receive(c.connection, { kind: 'hello', name: 'Casey', avatar: '🐻' });
-    const caseyId = c.snapshot().seats[2]!.player!.id;
     room.disconnect(c.connection);
     room.receive(a.connection, { kind: 'deal', expectedSeq: 0, requestId: 1 });
-    expect(a.last()).toMatchObject({ kind: 'error', code: 'cannot-deal' });
-    const back = client();
-    room.receive(back.connection, { kind: 'hello', playerId: caseyId, avatar: '🐻' });
-    room.receive(a.connection, { kind: 'deal', expectedSeq: 0, requestId: 2 });
     expect(a.snapshot()).toMatchObject({ seq: 1, handStatus: 'playing' });
+    // The seat-mode cases are in room.seatModes.test.ts.
+    expect(a.snapshot().seats[2]?.player).toMatchObject({ seatMode: 'away', seatModeReason: 'timeout' });
   });
 
   test('rejects duplicate controllers without evicting the existing player', () => {
@@ -275,7 +272,7 @@ describe('TableRoom', () => {
       expect(snapshot.seats[own]?.player?.cards.kind).toBe('shown');
       expect(snapshot.seats[other]?.player?.cards).toEqual({ kind: 'hidden' });
       for (const key of ['deck', 'config', 'actionHistory', 'previousStates']) expect(snapshot).not.toHaveProperty(key);
-      expect(Object.keys(snapshot.seats[own]!.player!).sort()).toEqual(['avatar', 'bet', 'cards', 'id', 'name', 'stack', 'status']);
+      expect(Object.keys(snapshot.seats[own]!.player!).sort()).toEqual(['avatar', 'bet', 'cards', 'id', 'name', 'seatMode', 'seatModeReason', 'stack', 'status']);
     }
     act(a, { kind: 'fold' });
     expect(a.snapshot().seats[1]?.player?.cards.kind).toBe('hidden');

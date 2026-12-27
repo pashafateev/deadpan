@@ -1,5 +1,6 @@
 import { normalizePlayerName, PLAYER_AVATARS, PLAYER_NAME_MAX_LENGTH } from '@deadpan/shared';
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { seatModeControl } from '../table/display';
 import { Table } from '../table/Table';
 import { createConnection, type ConnectTarget } from './connection';
 import styles from './Live.module.css';
@@ -38,6 +39,7 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
     : state.status === 'reconnecting' ? 'Connection lost. Reconnecting…'
     : pending ? 'Waiting for server…'
     : `Connected as ${acceptedPlayer?.name}`;
+  const modeControl = snapshot ? seatModeControl(snapshot) : null;
   const dealLabel = snapshot?.handStatus === 'complete' ? 'Deal next hand'
     : snapshot?.handStatus === 'playing' ? 'Hand in progress' : 'Deal first hand';
 
@@ -129,7 +131,25 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
           >
             {dealLabel}
           </button>
+          {snapshot && modeControl && (
+            <button
+              className={styles.button}
+              disabled={!canRequest || modeControl.disabled}
+              title={modeControl.hint}
+              onClick={() => {
+                if (modeControl.request === 'sit-out') connection.sitOut(snapshot.seq);
+                else connection.sitIn(snapshot.seq);
+              }}
+            >
+              {modeControl.label}
+            </button>
+          )}
         </div>
+        {modeControl && acceptedPlayer?.seatMode !== 'playing' && (
+          <p className={styles.notice} role="note">
+            {acceptedPlayer?.seatMode === 'away' ? 'You are sitting out. ' : 'Your seat folds every hand. '}{modeControl.hint}
+          </p>
+        )}
         <div className={styles.feedback}>
           <span role="status" className={styles.status} data-status={state.status}>{status}</span>
           <span className={styles.server}>Server: <code>{connection.url}</code></span>
@@ -190,7 +210,7 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
         <div className={styles.empty}>
           <h1>Sit down at the table</h1>
           <p>Enter your name, pick an avatar, and sit down. Open a second tab with another name to deal a hand.</p>
-          <p>Anyone can deal once at least two players with chips are seated and all of them are connected. Hands have no time limit or pre-actions.</p>
+          <p>Anyone can deal once at least two players with chips are seated, connected and not sitting out. A player who is not connected when a hand is dealt sits out until they tap “I’m back”. Hands have no time limit or pre-actions.</p>
           <p>Losing your connection does not fold a hand. The page reconnects on its own; restarting the server resets the table.</p>
         </div>
       )}

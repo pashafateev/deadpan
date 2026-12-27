@@ -16,7 +16,7 @@ export interface EngineOptions extends Pick<TableSettings, 'smallBlind' | 'bigBl
   randomProvider?: () => number;
 }
 
-type PokerPlayer = Omit<PlayerView, 'id' | 'name' | 'avatar'>;
+type PokerPlayer = Omit<PlayerView, 'id' | 'name' | 'avatar' | 'seatMode' | 'seatModeReason'>;
 export type EngineView = Omit<TableSnapshot, 'seq' | 'seats' | 'preAction' | 'preActionsEnabled'> & {
   seats: { index: number; player: PokerPlayer | null }[];
 };
@@ -58,20 +58,35 @@ export class EngineAdapter {
     this.engine.sit(player.seat, player.id, player.name, player.stack);
   }
 
-  deal(): void {
-    if (!this.engine.validate({ type: ActionType.DEAL }).valid) {
-      throw new RejectedRequest('cannot-deal', 'A new hand cannot be dealt now.');
-    }
-    this.engine.deal();
+  /**
+   * `sittingOut` lists the seats to leave out of this hand. The library keeps a
+   * sit-out flag per player and decides what it means for cards, blinds and the
+   * button; it offers no request that sets the flag between hands, so the flags
+   * are written into its own snapshot before the deal.
+   */
+  deal(sittingOut: readonly number[] = []): void {
+    const snapshot = this.engine.snapshot;
     // The live undo graph recursively retains prior hands despite its root cap.
     // Start each hand with only its current state through supported APIs. Keep
     // this snapshot in memory: JSON would discard the injected randomProvider.
-    this.engine = PokerEngine.restore({ ...this.engine.snapshot, previousStates: [] });
+    const next = PokerEngine.restore({
+      ...snapshot,
+      previousStates: [],
+      players: snapshot.players.map((player) => player && { ...player, isSittingOut: sittingOut.includes(player.seat) }),
+    });
+    if (!next.validate({ type: ActionType.DEAL }).valid) {
+      throw new RejectedRequest('cannot-deal', 'A new hand cannot be dealt now.');
+    }
+    next.deal();
+    this.engine = PokerEngine.restore({ ...next.snapshot, previousStates: [] });
     const state = this.engine.state;
     // Posted blinds identify positions without recalculating the engine's rules.
-    // In an immediate heads-up all-in runout, bets are already paid out.
-    this.smallBlindSeat = [...state.currentBets.keys()].find((seat) => seat !== state.bigBlindSeat)
-      ?? (state.players.filter((player) => player?.hand?.length === 2).length === 2 ? state.buttonSeat : null);
+    // In an immediate heads-up all-in runout, bets are already paid out. When
+    // only the big blind is posted, the small blind seat is sitting out or empty.
+    const posted = [...state.currentBets.keys()];
+    this.smallBlindSeat = posted.find((seat) => seat !== state.bigBlindSeat)
+      ?? (posted.length === 0 && state.players.filter((player) => player?.hand?.length === 2).length === 2
+        ? state.buttonSeat : null);
     this.lastBettingStreet = 'preflop';
   }
 
@@ -108,7 +123,9 @@ export class EngineAdapter {
       mySeat: viewerSeat !== null && state.players[viewerSeat] ? viewerSeat : null,
       seats: state.players.map((player, index) => {
         if (!player) return { index, player: null };
-        const folded = player.status === EngineStatus.FOLDED;
+        // A seat left out of the deal has no hand; the library marks it folded.
+        const dealtOut = handStatus !== 'waiting' && !player.hand;
+        const folded = player.status === EngineStatus.FOLDED && !dealtOut;
         const own = index === viewerSeat;
         const shown = own || (!folded && complete && contested);
         const cards: PokerPlayer['cards'] = !player.hand || (folded && !own)
@@ -118,7 +135,7 @@ export class EngineAdapter {
             : { kind: 'hidden' };
         // ALL_IN is a betting status the library retains after payout, not a
         // completed-hand status. Preserve folds and distinguish busted players.
-        const sittingOut = player.status === EngineStatus.SITTING_OUT || player.status === EngineStatus.BUSTED
+        const sittingOut = dealtOut || player.status === EngineStatus.SITTING_OUT || player.status === EngineStatus.BUSTED
           || (complete && player.stack === 0);
         const status: PokerPlayer['status'] = folded ? 'folded'
           : sittingOut ? 'sitting-out'

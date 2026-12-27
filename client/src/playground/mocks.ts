@@ -52,6 +52,8 @@ export function makeSnapshot(scenario: Scenario, playerCount: number, seq: numbe
       stack: friend.stack,
       bet: 0,
       status: 'active',
+      seatMode: 'playing',
+      seatModeReason: null,
       cards: seat === ME ? shown('Ah', 'Kd') : { kind: 'hidden' },
     });
   }
@@ -114,7 +116,7 @@ export function makeSnapshot(scenario: Scenario, playerCount: number, seq: numbe
       if (i % 2 === 0) update(seat, { status: 'folded', cards: NO_CARDS });
     });
     if (others.length >= 6) {
-      update(others.at(-1)!, { status: 'sitting-out', cards: NO_CARDS });
+      update(others.at(-1)!, { status: 'sitting-out', seatMode: 'away', seatModeReason: 'self', cards: NO_CARDS });
       update(others.at(-2)!, { status: 'disconnected', cards: { kind: 'hidden' } });
     }
     const villainBets = !(scenario === 'waiting' && headsUp);

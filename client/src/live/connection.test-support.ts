@@ -51,7 +51,7 @@ export function snapshot(patch: Partial<TableSnapshot> = {}): TableSnapshot {
     maxSeats: 2,
     seats: TEST_PLAYERS.map(({ id, name, avatar, seat }) => ({
       index: seat,
-      player: { id, name, avatar, stack: 1000, bet: 0, status: 'active', cards: { kind: 'none' } },
+      player: { id, name, avatar, stack: 1000, bet: 0, status: 'active', seatMode: 'playing', seatModeReason: null, cards: { kind: 'none' } },
     })),
     mySeat: 0,
     buttonSeat: null,

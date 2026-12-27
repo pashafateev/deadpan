@@ -8,6 +8,8 @@ describe('parseClientMessage', () => {
     { kind: 'hello', playerId: 'player-123', avatar: '🐼' },
     { kind: 'hello', token: 'payload.signature', playerId: 'player-123', avatar: '🐼', lastSeq: 4, buildVersion: 'v1' },
     { kind: 'deal', expectedSeq: 0, requestId: 1 },
+    { kind: 'sit-out', expectedSeq: 3, requestId: 4 },
+    { kind: 'sit-in', expectedSeq: 3, requestId: 5 },
     ...['fold', 'check', 'call'].map((kind) => ({ kind: 'act', expectedSeq: 12, requestId: 2, action: { kind } })),
     { kind: 'act', expectedSeq: 12, requestId: 3, action: { kind: 'raise', to: 60 } },
   ])('accepts a supported message: %j', (message) => {
@@ -33,6 +35,16 @@ describe('parseClientMessage', () => {
     JSON.stringify({ kind: 'hello', playerId: 'p1', avatar: '🦊', lastSeq: -1 }),
     JSON.stringify({ kind: 'hello', playerId: 'p1', avatar: '🦊', buildVersion: '' }),
     JSON.stringify({ kind: 'deal' }),
+    ...['sit-out', 'sit-in'].flatMap((kind) => [
+      JSON.stringify({ kind }),
+      JSON.stringify({ kind, expectedSeq: 1 }),
+      JSON.stringify({ kind, expectedSeq: -1, requestId: 1 }),
+      JSON.stringify({ kind, expectedSeq: 1, requestId: 0 }),
+      JSON.stringify({ kind, expectedSeq: 1, requestId: 1, playerId: 'someone-else' }),
+      JSON.stringify({ kind, expectedSeq: 1, requestId: 1, mode: 'auto-fold' }),
+      JSON.stringify({ kind, expectedSeq: 1, requestId: 1, reason: 'admin' }),
+    ]),
+    JSON.stringify({ kind: 'set-seat-mode', expectedSeq: 1, requestId: 1, mode: 'auto-fold' }),
     ...[-1, 0.5, Number.MAX_SAFE_INTEGER + 1, '1', null].map((expectedSeq) => JSON.stringify({ kind: 'deal', expectedSeq, requestId: 1 })),
     ...[undefined, 0, -1, 0.5, Number.MAX_SAFE_INTEGER + 1, '1', null].map((requestId) =>
       JSON.stringify({ kind: 'deal', expectedSeq: 1, requestId })),
