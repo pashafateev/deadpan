@@ -452,6 +452,42 @@ describe('TableRoom turn clock: saving, restoring and shutting down', () => {
     errors.mockRestore();
   });
 
+  describe('sync: a page asking for the table as it is now', () => {
+    test('only the asker is answered, at the same revision, with the time left now', () => {
+      const t = table();
+      t.deal();
+      const seq = t.view().seq;
+      t.time.advance(20_000);
+      const sent = t.players.map((who) => who.messages.length);
+      const asker = (t.actor() + 1) % 3;
+      t.room.receive(t.players[asker]!.connection, { kind: 'sync', requestId: 77 });
+      expect(t.players.map((who) => who.messages.length)).toEqual(sent.map((count, seat) => count + (seat === asker ? 1 : 0)));
+      expect(t.players[asker]!.messages.at(-1)).toMatchObject({
+        kind: 'snapshot', replyTo: 77, snapshot: { seq, mySeat: asker, turn: { seat: t.actor(), clock: { ...FULL, turnRemainingMs: TURN - 20_000 } } },
+      });
+      expect(t.time.live()).toHaveLength(1);
+      expect(t.room.turnClockState.timeBanks).toEqual({});
+    });
+
+    test('asking does not give the player to act any more time', () => {
+      const t = table();
+      t.deal();
+      const first = t.actor();
+      t.time.advance(TURN + BANK - 1);
+      t.room.receive(t.players[first]!.connection, { kind: 'sync', requestId: 1 });
+      expect(t.players[first]!.messages.at(-1)).toMatchObject({ snapshot: { turn: { clock: { turnRemainingMs: 0, timeBankRemainingMs: 1 } } } });
+      t.time.advance(1);
+      expect(t.player(first)).toMatchObject({ status: 'folded', seatMode: 'away', seatModeReason: 'timeout' });
+    });
+
+    test('a connection that has not joined is refused', () => {
+      const t = table();
+      const stranger = client();
+      t.room.receive(stranger.connection, { kind: 'sync', requestId: 5 });
+      expect(stranger.messages).toEqual([expect.objectContaining({ kind: 'error', code: 'not-identified', replyTo: 5 })]);
+    });
+  });
+
   describe('with a player held out of the hand (#43)', () => {
     /** Plays the hand out by checking or calling, and returns every player the clock ran for. */
     function timedPlayers(t: ReturnType<typeof table>): string[] {

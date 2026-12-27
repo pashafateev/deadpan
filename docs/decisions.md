@@ -134,7 +134,7 @@ a shared password.
   is refused and nothing changes.
 - **Coming back needs a tap (#8, provisional):** reconnecting does not clear
   `away`; the player taps "I'm back", whether they sat out themselves, were
-  absent at a deal, or (later) missed a turn. It is one rule for every way of
+  absent at a deal, or missed a turn (#42). It is one rule for every way of
   becoming away, and the architect may change it: with automatic reconnect
   (#11) a short network drop at the moment of a deal leaves a player sitting
   out until they notice. The rule is one function, `modeAfterReconnect` in
@@ -207,6 +207,19 @@ a shared password.
   with the server. The cost is that a client counts from when the snapshot
   arrived, so its ring runs behind the server by the network delay; the
   server alone decides when time is up.
+- **A page asks again when it is shown (#42):** a frozen page (locked phone,
+  background tab) handles the snapshots it was sent only when it runs again,
+  and would count a turn clock from that moment, showing more time than is
+  left. The device's clocks cannot tell a snapshot handled late from one that
+  arrived late. So on every return to visible the client sends
+  `sync { requestId }` on the open socket and the server answers that
+  connection alone with a snapshot at the current revision. It was chosen
+  over reconnecting with `hello`: no new socket, no "reconnecting" state, no
+  presence change for the others on a quick tab switch. Only the answer to
+  the latest `sync` counts, and none within 10 seconds means a dead socket
+  and a reconnect. A page hidden for 30 seconds or more still reconnects
+  (#11). The sleep correction from the device's clocks stays as the reading
+  until the answer arrives.
 - **Time bank is saved without clock times (#42):** the saved turn-clock
   state is each player's remaining time bank and who was on the clock. After
   a restore (#9) the player to act gets a fresh turn clock.

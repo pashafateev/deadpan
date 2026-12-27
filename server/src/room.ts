@@ -80,6 +80,17 @@ export class TableRoom {
     }
     const playerId = this.identities.get(connection);
     if (!playerId) return this.error(connection, 'not-identified', 'Join the table first.', message.requestId);
+    if (message.kind === 'sync') {
+      // The table as it is now, for the asker alone: nothing changes, so no revision and no word to the others.
+      try {
+        connection.send({ kind: 'snapshot', snapshot: this.snapshot(playerId), replyTo: message.requestId });
+      } catch (error) {
+        console.error('Could not send local table view:', error);
+        this.drop(connection);
+        this.publish();
+      }
+      return;
+    }
     if (message.kind === 'sit-out' || message.kind === 'sit-in') {
       // Like presence, a seat mode never changes the hand in progress: no revision to match, none advanced.
       const change = (message.kind === 'sit-out' ? sitOut : sitIn)(seatModeOf(this.modes, playerId));

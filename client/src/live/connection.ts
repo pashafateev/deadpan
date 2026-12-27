@@ -201,6 +201,9 @@ export function createConnection(options: {
   /** Guards the current socket: the attempt timeout while it opens, the quiet timeout once joined. */
   let socketTimer: ReturnType<typeof setTimeout> | null = null;
   let requestTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The latest `sync` still waiting for its answer, and the timer that gives the socket up if none comes. */
+  let syncRequestId: number | null = null;
+  let syncTimer: ReturnType<typeof setTimeout> | null = null;
   let attemptStartedAt = 0;
   let stopListening: (() => void) | null = null;
   let connectedAt = 0;
@@ -219,6 +222,12 @@ export function createConnection(options: {
     requestTimer = null;
   };
 
+  const clearSync = () => {
+    if (syncTimer !== null) clearTimeout(syncTimer);
+    syncTimer = null;
+    syncRequestId = null;
+  };
+
   const releaseSocket = () => {
     const previous = socket;
     socket = null;
@@ -226,6 +235,7 @@ export function createConnection(options: {
     if (socketTimer !== null) clearTimeout(socketTimer);
     socketTimer = null;
     clearRequestTimer();
+    clearSync();
     if (!previous) return;
     previous.onopen = previous.onmessage = previous.onerror = previous.onclose = null;
     try {
@@ -384,7 +394,11 @@ export function createConnection(options: {
       // past the quiet timeout means it died without a close event.
       if (phase === 'open') watch(QUIET_TIMEOUT_MS);
       if (message.kind === 'heartbeat') return;
+      const syncAnswered = syncRequestId !== null && message.replyTo === syncRequestId;
+      if (syncAnswered) clearSync();
       if (message.kind === 'error') {
+        // A refused sync still proves the socket alive; the snapshot on screen stays.
+        if (syncAnswered) return;
         const error = { code: message.code, message: message.message };
         if (phase === 'joining' || message.code === 'unauthorized' || message.code === 'version-mismatch'
           || message.code === 'unknown-player') {
@@ -466,12 +480,37 @@ export function createConnection(options: {
     const stale = event === 'online' || (hiddenAt !== null && Date.now() - hiddenAt >= STALE_AFTER_HIDDEN_MS);
     hiddenAt = null;
     const attemptAgeMs = phase === 'connecting' || phase === 'joining' ? Date.now() - attemptStartedAt : undefined;
-    if (step({ type: 'wake', stale, attemptAgeMs }).kind !== 'open') return;
+    if (step({ type: 'wake', stale, attemptAgeMs }).kind !== 'open') {
+      if (event === 'visible') sync();
+      return;
+    }
     if (state.status !== 'reconnecting') {
       releaseSocket();
       update({ status: 'reconnecting', pending: null, error: null, stopped: null });
     }
     resume();
+  };
+
+  /**
+   * Asks the server for the table as it is now, on the socket already open. A
+   * frozen page handles the snapshots it was sent only when it runs again, and
+   * a turn clock counts from the moment it is handled, so one handled late
+   * shows more time than is left. The device cannot tell how late that was;
+   * the server can simply say what is left now. Every return to the page asks
+   * again, and only the answer to the latest ask counts: an earlier answer may
+   * itself have waited in a frozen page. No answer means the socket is dead.
+   * Nothing on screen changes while waiting, so a quick tab switch shows nothing.
+   */
+  const sync = () => {
+    if (phase !== 'open' || state.status !== 'connected') return;
+    clearSync();
+    const requestId = ++requestCounter;
+    if (!send({ kind: 'sync', requestId })) return;
+    syncRequestId = requestId;
+    syncTimer = setTimeout(() => {
+      syncTimer = null;
+      if (syncRequestId === requestId) lose();
+    }, REQUEST_TIMEOUT_MS);
   };
 
   const connect = (target: ConnectTarget) => {

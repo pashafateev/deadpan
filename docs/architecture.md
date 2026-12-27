@@ -119,7 +119,9 @@ payouts from there. `decisions.md` has the rule and the reasons.
 - `turn` is either absent (`null`) or an acting seat plus an optional `clock`.
   The clock holds the time left when the snapshot was sent (turn time, then
   the acting player's time bank), never a time of day. The room times every
-  turn and acts for a player whose time is spent (#42).
+  turn and acts for a player whose time is spent (#42). A page shown again
+  sends `sync { requestId }` and is answered, alone, with the current
+  snapshot, so its clock is never counted from a snapshot handled late.
 - Only the acting viewer gets `legalActions`. Street-total raises and stack-capped
   calls come from the engine. `preActionsEnabled` is false on the live table and
   `preAction` is null; the playground retains its advance-action controls.

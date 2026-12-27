@@ -62,8 +62,10 @@ export function elapsedSince(arrived: ClockStamp, now: ClockStamp): number {
 }
 
 let sleptMs = 0;
-let hiddenAt: DeviceClocks | null = null;
 const deviceClocks = (): DeviceClocks => ({ monotonic: performance.now(), wall: Date.now() });
+/** Set while the page is hidden. A page can load hidden, and sleep before it is first shown. */
+let hiddenAt: DeviceClocks | null =
+  typeof document !== 'undefined' && document.visibilityState === 'hidden' ? deviceClocks() : null;
 
 /**
  * Adds to the total any sleep since the page was hidden, and measures from

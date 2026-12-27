@@ -187,6 +187,25 @@ describe('local WebSocket transport', () => {
     expect(time.live()).toHaveLength(0);
   });
 
+  test('sync is answered over the socket with the time left now, to the asker alone', async () => {
+    const time = fakeTurnTimer();
+    const server = await start(new TableRoom({
+      settings: { ...DEFAULT_TABLE_SETTINGS, maxSeats: 2 }, randomProvider: seededRandom(), turnTimer: time.timer,
+    }));
+    const { a, b } = await players(server.port);
+    a.send({ kind: 'deal', expectedSeq: 0 });
+    const [dealt] = await Promise.all([snapshot(a), snapshot(b)]);
+    time.skip(20_000);
+    a.send({ kind: 'sync', requestId: 41 });
+    expect(await a.next()).toMatchObject({
+      kind: 'snapshot', replyTo: 41,
+      snapshot: { seq: dealt.seq, turn: { seat: dealt.turn!.seat, clock: { turnRemainingMs: 10_000, timeBankRemainingMs: 60_000 } } },
+    });
+    // The next thing the other player hears is the reply to their own request, not a copy of that answer.
+    b.send({ kind: 'sync', requestId: 7 });
+    expect(await b.next()).toMatchObject({ kind: 'snapshot', replyTo: 7 });
+  });
+
   test('closing the server stops the turn clock', async () => {
     const time = fakeTurnTimer();
     const server = await start(new TableRoom({

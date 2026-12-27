@@ -53,8 +53,8 @@ in the same PR as the change.
 - **Not built:** live table save/restore (#9),
   end of night (#10), pre-actions, pauses between streets, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 798 tests in 38 files
-  (339 client, 459 server);
+- **Checks in this worktree:** `pnpm test` passes 819 tests in 40 files
+  (351 client, 468 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -292,7 +292,12 @@ database/authentication/worker architecture.
   sleeps, so the time a hidden page slept (`sleepGapMs`, the only use of the
   time of day) is added back when the page is shown again, or when a snapshot
   arrives while it is still hidden, so each snapshot is charged only for sleep
-  after it arrived. The ring turns red
+  after it arrived. That is only a stopgap: on every return to visible
+  `live/connection.ts` sends `sync` and the server's answer, a snapshot with
+  the time left now, replaces the clock on screen (no reconnect, nothing
+  shown while waiting; no answer in 10 seconds reconnects). Not checked on a
+  real phone: when a browser delivers WebSocket messages that queued while
+  the page was frozen, and their order against `visibilitychange`. The ring turns red
   while the time bank drains; the readout is hidden at a table with no time
   bank.
   The playground has a "My turn, time bank running" scenario.
