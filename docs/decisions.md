@@ -127,6 +127,42 @@ a shared password.
 - **Placeholder timer values (#7):** `turnTimeMs` (30 seconds) and `timeBankMs`
   (60 seconds) in the defaults are placeholders so the settings shape is
   complete. Nothing reads them, and the real lengths are still deferred below.
+- **Connection resilience (#11):** the server sends a WebSocket ping every 25
+  seconds and drops a connection that leaves two unanswered, which also bounds
+  how long a dead tab holds its player. The client reconnects with backoff
+  (0.5s doubling to a 10s cap, no jitter for nine players) and immediately when
+  the page becomes visible or the network returns; a page hidden for 30 seconds
+  or more replaces its socket on return rather than trusting it. Only an
+  established connection reconnects by itself, and a reconnect that does not
+  last 5 seconds does not reset the backoff. Three close codes stop the loop
+  (`CLOSE_CODES` in `shared/src/messages.ts`): 4401 unauthorized (password
+  prompt), 4410 night over (Rejoin button; #10 sends it), 4426 version mismatch
+  (reload prompt, shown rather than reloading automatically so a cached old page
+  cannot loop). A second connection for a player is still refused, not swapped
+  in; a reconnecting client retries `player-in-use` for 90 seconds.
+- **Client liveness (#11):** the server sends a `heartbeat` message with every
+  ping, because a page cannot see pings. The client treats a socket silent for
+  60 seconds (two heartbeats plus slack), or a request unanswered for 10
+  seconds, as lost. A reconnect attempt is abandoned after 8 seconds.
+- **Giving up on reconnecting (#11), placeholder numbers:** after 5 minutes of
+  failed attempts, or 2 minutes while the page is hidden, the client stops and
+  shows Rejoin; returning to the page tries again by itself. This keeps a
+  forgotten tab from waking the host forever once it sleeps between nights
+  (#13). The time counted is the waiting between attempts, so a frozen phone
+  does not use it up. The architect may change both numbers
+  (`GIVE_UP_MS`, `GIVE_UP_HIDDEN_MS` in `client/src/live/reconnect.ts`).
+- **Build version (#11):** a production client build carries `BUILD_VERSION`
+  (default: the build time) and writes it to `client/dist/version.json`. The
+  server reads that file at each `hello`, so the version it enforces is always
+  that of the client it serves, with no extra server setting. A version is 1 to
+  64 characters of `A-Z a-z 0-9 . _ + -`; the build fails on anything else. A `hello` with a different
+  version is refused before the password check. A `hello` with no version (the
+  Vite dev server, local tools) is not checked.
+- **Capacitor origins (#11):** `ALLOWED_ORIGINS` accepts `capacitor://host`
+  (iOS sends `capacitor://localhost`) as well as http(s) origins. Nothing is
+  allowed by default; the origin must be listed. `VITE_SERVER_URL` may be given
+  as http(s) or ws(s), and from an HTTPS page `ws://` is upgraded to `wss://`
+  except for loopback.
 
 ## Architecture direction
 
@@ -145,5 +181,5 @@ a shared password.
   and time bank in the default table settings are placeholders until then.
 - Showdown rules (proposed: everyone still in shows their cards) and whether the
   next hand starts automatically (proposed: yes).
-- Reconnection details and hosting.
+- How long a disconnected player keeps their seat, and hosting.
 - Comparing results across nights.

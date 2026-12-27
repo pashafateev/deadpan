@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { DatabaseSync } from 'node:sqlite';
 import type { Duplex } from 'node:stream';
 import WebSocket, { WebSocketServer } from 'ws';
-import type { ServerMessage } from '@deadpan/shared';
+import { CLOSE_CODES, type ServerMessage } from '@deadpan/shared';
 import { createRateLimiter, signSessionToken, verifyPassword, verifySessionToken } from './auth';
 import { InvalidMessage, parseClientMessage } from './protocol';
 import { TableRoom, type Connection } from './room';
@@ -14,6 +14,10 @@ export const WEBSOCKET_PATH = '/ws';
 /** Password gate endpoint that exchanges the shared password for a signed session token. */
 const SESSION_PATH = '/api/session';
 const MAX_JSON_BODY_BYTES = 4096;
+/** Short enough that proxies do not close a quiet table as idle. */
+const PING_INTERVAL_MS = 25_000;
+/** A connection that leaves this many pings unanswered is dropped at the next one. */
+const MISSED_PINGS_ALLOWED = 2;
 
 interface ServerOptions {
   /** Interface to listen on; defaults to loopback. */
@@ -34,6 +38,16 @@ interface ServerOptions {
   sessionSecret?: string | null;
   /** Optional custom rate limiter for POST /api/session (defaults to 10/min per IP). */
   rateLimiter?: ReturnType<typeof createRateLimiter>;
+  /**
+   * Runs the heartbeat: calls `tick` every 25 seconds until the returned
+   * function is called. Replaceable so tests can fire ticks by hand.
+   */
+  heartbeatTimer?: (tick: () => void) => () => void;
+  /**
+   * The built client's version, or a function returning it, called at each
+   * hello. A hello carrying a different one is told to reload; null skips the check.
+   */
+  buildVersion?: string | null | (() => string | null);
 }
 
 function rejectUpgrade(socket: Duplex, status: 401 | 404, text: string) {
@@ -87,6 +101,12 @@ export async function startServer({
   tablePassword = null,
   sessionSecret = null,
   rateLimiter = createRateLimiter(),
+  heartbeatTimer = (tick) => {
+    const interval = setInterval(tick, PING_INTERVAL_MS);
+    interval.unref();
+    return () => clearInterval(interval);
+  },
+  buildVersion = null,
 }: ServerOptions = {}) {
   if ((tablePassword !== null) !== (sessionSecret !== null)) {
     throw new Error('tablePassword and sessionSecret must be configured together.');
@@ -195,7 +215,28 @@ export async function startServer({
     if (!isAllowedOrigin(request.headers.origin, allowedOrigins, production)) return rejectUpgrade(socket, 401, 'Unauthorized');
     server.handleUpgrade(request, socket, head, (ws) => server.emit('connection', ws, request));
   });
+  // Heartbeat: phones that slept, lost signal, or closed the lid leave sockets
+  // that never say goodbye. Pinging frees their players for a new tab and keeps
+  // proxies from timing out a quiet table. Browsers answer pings by themselves.
+  const missedPings = new WeakMap<WebSocket, number>();
+  // The page cannot see pings, so each one is followed by a heartbeat message
+  // that lets the client notice a socket that has gone quiet.
+  const HEARTBEAT = JSON.stringify({ kind: 'heartbeat' } satisfies ServerMessage);
+  const stopHeartbeat = heartbeatTimer(() => {
+    for (const socket of server.clients) {
+      const missed = missedPings.get(socket) ?? 0;
+      if (missed >= MISSED_PINGS_ALLOWED) {
+        socket.terminate();
+        continue;
+      }
+      missedPings.set(socket, missed + 1);
+      if (socket.readyState !== WebSocket.OPEN) continue;
+      socket.ping();
+      socket.send(HEARTBEAT, (error) => { if (error) socket.terminate(); });
+    }
+  });
   server.on('connection', (socket) => {
+    socket.on('pong', () => missedPings.set(socket, 0));
     let authenticated = !authEnabled;
     const sendMessage = (message: ServerMessage) => {
       if (socket.readyState === WebSocket.OPEN) {
@@ -211,10 +252,19 @@ export async function startServer({
         if (binary) throw new InvalidMessage();
         const message = parseClientMessage(data.toString());
         if (message.kind === 'hello') {
+          // Before the password check: a page from an older build should reload,
+          // not be asked for a password by JavaScript that is about to be replaced.
+          // lastSeq needs no handling: every hello is answered with the latest snapshot.
+          const expected = typeof buildVersion === 'function' ? buildVersion() : buildVersion;
+          if (expected !== null && message.buildVersion !== undefined && message.buildVersion !== expected) {
+            sendMessage({ kind: 'error', code: 'version-mismatch', message: 'A new version is available. Reload to continue.' });
+            socket.close(CLOSE_CODES.versionMismatch, 'Reload required');
+            return;
+          }
           if (authEnabled && !authenticated) {
             if (!message.token || verifySessionToken(message.token, sessionSecret) === null) {
               sendMessage({ kind: 'error', code: 'unauthorized', message: 'Session expired or invalid. Enter the table password.' });
-              socket.close(4401, 'Unauthorized');
+              socket.close(CLOSE_CODES.unauthorized, 'Unauthorized');
               return;
             }
             authenticated = true;
@@ -224,7 +274,7 @@ export async function startServer({
         }
         if (!authenticated) {
           sendMessage({ kind: 'error', code: 'unauthorized', message: 'Authentication required.' });
-          socket.close(4401, 'Unauthorized');
+          socket.close(CLOSE_CODES.unauthorized, 'Unauthorized');
           return;
         }
         replyTo = message.requestId;
@@ -233,7 +283,7 @@ export async function startServer({
         if (error instanceof InvalidMessage) {
           if (!authenticated) {
             sendMessage({ kind: 'error', code: 'unauthorized', message: 'Authentication required.' });
-            socket.close(4401, 'Unauthorized');
+            socket.close(CLOSE_CODES.unauthorized, 'Unauthorized');
           } else {
             sendMessage({
               kind: 'error', code: 'invalid-message', message: 'Invalid message.',
@@ -268,6 +318,7 @@ export async function startServer({
     host,
     port: address.port,
     close: () => closing ??= new Promise<void>((resolve, reject) => {
+      stopHeartbeat();
       for (const socket of server.clients) socket.terminate();
       server.close();
       http.close((error) => error ? reject(error) : resolve());

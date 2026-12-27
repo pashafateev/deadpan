@@ -6,6 +6,10 @@ import { makeSnapshot } from '../playground/mocks';
 import { readServerMessage } from './messages';
 
 describe('readServerMessage', () => {
+  test('accepts a heartbeat and passes nothing else from it to the UI', () => {
+    expect(readServerMessage('{"kind":"heartbeat","extra":{"x":1}}')).toStrictEqual({ kind: 'heartbeat' });
+  });
+
   test('accepts timed, untimed, and terminal snapshot shapes without deriving game state', () => {
     for (const scenario of ['my-turn', 'waiting', 'all-in', 'showdown', 'not-seated'] as const) {
       const snapshot = makeSnapshot(scenario, 9, 1, 1000);

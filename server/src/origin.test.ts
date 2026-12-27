@@ -47,7 +47,21 @@ describe('configured browser origins (ALLOWED_ORIGINS)', () => {
     ['https://deadpan.example', true], ['http://localhost:5173', true], ['https://deadpan.example:8443', true],
     ['https://deadpan.example/', false], ['deadpan.example', false], ['*', false], ['null', false],
     ['ws://deadpan.example', false], ['https://u@deadpan.example', false], ['https://Deadpan.example', false],
+    // Capacitor's iOS shell serves the app from capacitor://localhost.
+    ['capacitor://localhost', true], ['capacitor://deadpan.example', true],
+    ['capacitor://localhost/', false], ['capacitor://localhost/path', false], ['capacitor://', false],
+    ['capacitor:localhost', false], ['capacitor://u@localhost', false], ['capacitor://localhost?x=1', false],
+    ['capacitor://Localhost', false], ['ionic://localhost', false], ['file://localhost', false],
   ] as const)('isWebOrigin(%j) is %s', (origin, expected) => {
     expect(isWebOrigin(origin)).toBe(expected);
+  });
+});
+
+describe('a Capacitor origin', () => {
+  test('is accepted only when ALLOWED_ORIGINS lists it, never by the loopback default', () => {
+    expect(isAllowedOrigin('capacitor://localhost', null)).toBe(false);
+    expect(isLocalDevelopmentOrigin('capacitor://localhost')).toBe(false);
+    expect(isAllowedOrigin('capacitor://localhost', ['https://deadpan.example', 'capacitor://localhost'], true)).toBe(true);
+    expect(isAllowedOrigin('capacitor://localhost', ['https://deadpan.example'], true)).toBe(false);
   });
 });

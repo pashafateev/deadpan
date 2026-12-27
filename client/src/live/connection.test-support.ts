@@ -1,6 +1,6 @@
 import type { ServerMessage, TableSnapshot } from '@deadpan/shared';
 import { vi } from 'vitest';
-import { createConnection, type LiveSocket } from './connection';
+import { createConnection, type LifecycleEvent, type LiveSocket, type PageLifecycle, type TokenStorage } from './connection';
 
 export const TEST_PLAYERS = [
   { id: 'player-alex', name: 'Alex', avatar: '🦊', seat: 0 },
@@ -30,9 +30,9 @@ export class FakeSocket implements LiveSocket {
     this.receive(JSON.stringify(message));
   }
 
-  closed() {
+  closed(code?: number) {
     this.readyState = 3;
-    this.onclose?.({} as CloseEvent);
+    this.onclose?.({ code } as CloseEvent);
   }
 
   fail() {
@@ -82,19 +82,34 @@ export function playing(patch: Partial<TableSnapshot> = {}): TableSnapshot {
   });
 }
 
-export function setup(url?: string) {
+/** Stands in for the page's visibility and network events. */
+export function fakeLifecycle() {
+  const listeners = new Set<(event: LifecycleEvent) => void>();
+  const lifecycle: PageLifecycle = {
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+  };
+  return { lifecycle, listeners, emit: (event: LifecycleEvent) => [...listeners].forEach((listener) => listener(event)) };
+}
+
+export function setup(url?: string, options: { storage?: TokenStorage | null; buildVersion?: string } = {}) {
   const sockets: FakeSocket[] = [];
   const createSocket = vi.fn(() => {
     const socket = new FakeSocket();
     sockets.push(socket);
     return socket;
   });
-  const connection = createConnection({ url, createSocket, storage: null });
-  return { connection, sockets, createSocket };
+  const page = fakeLifecycle();
+  const connection = createConnection({
+    url, createSocket, storage: options.storage ?? null, lifecycle: page.lifecycle, buildVersion: options.buildVersion,
+  });
+  return { connection, sockets, createSocket, page };
 }
 
-export function connected(initial = snapshot()) {
-  const result = setup();
+export function connected(initial = snapshot(), options: Parameters<typeof setup>[1] = {}) {
+  const result = setup(undefined, options);
   result.connection.connect({ name: 'Alex', avatar: '🦊' });
   result.sockets[0]!.open();
   result.sockets[0]!.message({ kind: 'snapshot', snapshot: initial });

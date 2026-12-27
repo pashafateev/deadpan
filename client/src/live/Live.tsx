@@ -6,14 +6,18 @@ import styles from './Live.module.css';
 
 interface Props {
   connection?: ReturnType<typeof createConnection>;
+  /** Loads the new build after a deploy; replaceable in tests. */
+  reload?: () => void;
 }
 
 const ignore = () => {};
+const reloadPage = () => window.location.reload();
 
 /** A local lobby and transport toolbar around the same snapshot-driven table as the playground. */
-export function Live({ connection: supplied }: Props) {
+export function Live({ connection: supplied, reload = reloadPage }: Props) {
   const [connection] = useState(() => supplied ?? createConnection({
     url: import.meta.env.VITE_SERVER_URL,
+    buildVersion: import.meta.env.VITE_BUILD_VERSION,
   }));
   const state = useSyncExternalStore(connection.subscribe, connection.getState, connection.getState);
   const { snapshot, pending } = state;
@@ -31,6 +35,7 @@ export function Live({ connection: supplied }: Props) {
   const status = state.status === 'disconnected' ? 'Disconnected'
     : state.status === 'connecting' ? 'Connecting…'
     : state.status === 'joining' ? 'Joining…'
+    : state.status === 'reconnecting' ? 'Connection lost. Reconnecting…'
     : pending ? 'Waiting for server…'
     : `Connected as ${acceptedPlayer?.name}`;
   const dealLabel = snapshot?.handStatus === 'complete' ? 'Deal next hand'
@@ -103,6 +108,8 @@ export function Live({ connection: supplied }: Props) {
           </label>
           {activeConnection ? (
             <button className={styles.button} onClick={() => { setAuthError(null); connection.disconnect(); }}>Disconnect</button>
+          ) : state.stopped === 'reload' ? (
+            <button className={styles.deal} onClick={reload}>Reload</button>
           ) : (
             <button
               className={styles.button}
@@ -112,7 +119,7 @@ export function Live({ connection: supplied }: Props) {
                 if (target) connection.connect(target);
               }}
             >
-              {target && 'playerId' in target ? 'Reconnect' : 'Sit down'}
+              {state.stopped ? 'Rejoin' : target && 'playerId' in target ? 'Reconnect' : 'Sit down'}
             </button>
           )}
           <button
@@ -127,6 +134,13 @@ export function Live({ connection: supplied }: Props) {
           <span role="status" className={styles.status} data-status={state.status}>{status}</span>
           <span className={styles.server}>Server: <code>{connection.url}</code></span>
         </div>
+        {state.stopped && (
+          <p className={styles.notice} role="status">
+            {state.stopped === 'night-over' ? 'The night is over. Rejoin to start a new one.'
+              : state.stopped === 'unreachable' ? 'Could not reach the table. Rejoin to try again.'
+              : 'A new version of deadpan is available. Reload to keep playing.'}
+          </p>
+        )}
         {state.error && !gateError && (
           <p className={styles.error} role="alert">
             {state.error.message} <span>({state.error.code})</span>
@@ -177,7 +191,7 @@ export function Live({ connection: supplied }: Props) {
           <h1>Sit down at the table</h1>
           <p>Enter your name, pick an avatar, and sit down. Open a second tab with another name to deal a hand.</p>
           <p>Anyone can deal once at least two players with chips are seated and all of them are connected. Hands have no time limit or pre-actions.</p>
-          <p>Disconnecting does not fold a hand. Reconnect manually to continue; restarting the server resets the table.</p>
+          <p>Losing your connection does not fold a hand. The page reconnects on its own; restarting the server resets the table.</p>
         </div>
       )}
     </main>

@@ -1,4 +1,4 @@
-import { isValidAvatar, normalizePlayerName } from '@deadpan/shared';
+import { isValidAvatar, isValidBuildVersion, normalizePlayerName } from '@deadpan/shared';
 import type { ClientMessage, HelloMessage, PlayerAction } from '@deadpan/shared';
 
 export class InvalidMessage extends Error {
@@ -35,9 +35,7 @@ function hello(value: Record<string, unknown>): HelloMessage {
   }
   let buildVersion: string | undefined;
   if (value.buildVersion !== undefined) {
-    if (typeof value.buildVersion !== 'string' || value.buildVersion.length === 0 || value.buildVersion.length > 64) {
-      throw new InvalidMessage();
-    }
+    if (!isValidBuildVersion(value.buildVersion)) throw new InvalidMessage();
     buildVersion = value.buildVersion;
   }
   const common = {

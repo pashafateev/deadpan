@@ -32,6 +32,22 @@ describe('server URL selection', () => {
     expect(createSocket).toHaveBeenCalledWith('ws://localhost:4567');
   });
 
+  test('reads an http(s) server address as ws(s), keeping its path', () => {
+    const page = { protocol: 'capacitor:', host: 'localhost' };
+    expect(getServerUrl('https://deadpan.example/ws', page)).toBe('wss://deadpan.example/ws');
+    expect(getServerUrl('http://192.168.1.20:3001/ws', page)).toBe('ws://192.168.1.20:3001/ws');
+  });
+
+  test('from an HTTPS page a plain ws:// address becomes wss://, except on loopback', () => {
+    const page = { protocol: 'https:', host: 'deadpan.example' };
+    expect(getServerUrl('ws://table.example/ws', page)).toBe('wss://table.example/ws');
+    expect(getServerUrl('http://table.example/ws', page)).toBe('wss://table.example/ws');
+    expect(getServerUrl('wss://table.example/ws', page)).toBe('wss://table.example/ws');
+    expect(getServerUrl('ws://localhost:3001/ws', page)).toBe('ws://localhost:3001/ws');
+    expect(getServerUrl('ws://127.0.0.1:3001/ws', page)).toBe('ws://127.0.0.1:3001/ws');
+    expect(getServerUrl('ws://table.example/ws', { protocol: 'http:', host: 'localhost:5173' })).toBe('ws://table.example/ws');
+  });
+
   test('derives the HTTP session endpoint from the WebSocket URL', () => {
     expect(getSessionUrl('ws://localhost:5173/ws')).toBe('http://localhost:5173/api/session');
     expect(getSessionUrl('wss://deadpan.example/ws')).toBe('https://deadpan.example/api/session');
@@ -399,17 +415,17 @@ describe('authoritative requests and revisions', () => {
 });
 
 describe('disconnect, replacement, and disposal', () => {
-  test('connection loss retains the last snapshot, clears pending, and disables submissions without reconnecting', () => {
+  test('connection loss retains the last snapshot, clears pending, and disables submissions while it reconnects', () => {
     const { connection, socket, createSocket } = connected(playing());
     const before = connection.getState().snapshot;
     connection.act({ kind: 'fold' }, 1);
     socket.closed();
-    expect(connection.getState()).toMatchObject({ status: 'disconnected', pending: null });
+    expect(connection.getState()).toMatchObject({ status: 'reconnecting', pending: null, error: null });
     expect(connection.getState().snapshot).toBe(before);
-    expect(connection.getState().error?.code).toBe('connection-error');
     expect(connection.deal(1)).toBe(false);
     expect(connection.act({ kind: 'fold' }, 1)).toBe(false);
     expect(createSocket).toHaveBeenCalledTimes(1);
+    connection.dispose();
   });
 
   test('manual disconnect is silent, retains display, and disables requests', () => {
@@ -422,18 +438,20 @@ describe('disconnect, replacement, and disposal', () => {
     expect(connection.act({ kind: 'fold' }, 1)).toBe(false);
   });
 
-  test('reports socket errors and send failures safely without changing game data', () => {
+  test('treats socket errors and send failures as a lost connection without changing game data', () => {
     const failed = connected(playing());
     failed.socket.fail();
-    expect(failed.connection.getState().status).toBe('disconnected');
+    expect(failed.connection.getState().status).toBe('reconnecting');
     expect(failed.socket.close).toHaveBeenCalledTimes(1);
+    failed.connection.dispose();
     const { connection, socket } = connected(playing());
     const before = connection.getState().snapshot;
     socket.send.mockImplementation(() => { throw new Error('private failure'); });
     expect(() => connection.act({ kind: 'call' }, 1)).not.toThrow();
-    expect(connection.getState()).toMatchObject({ status: 'disconnected', pending: null });
+    expect(connection.getState()).toMatchObject({ status: 'reconnecting', pending: null });
     expect(connection.getState().snapshot).toBe(before);
-    expect(connection.getState().error?.message).not.toContain('private failure');
+    expect(JSON.stringify(connection.getState())).not.toContain('private failure');
+    connection.dispose();
   });
 
   test('does not send if the socket has already stopped being open', () => {
@@ -441,7 +459,8 @@ describe('disconnect, replacement, and disposal', () => {
     socket.readyState = 2;
     expect(connection.act({ kind: 'call' }, 1)).toBe(false);
     expect(socket.sent).toHaveLength(1);
-    expect(connection.getState().status).toBe('disconnected');
+    expect(connection.getState().status).toBe('reconnecting');
+    connection.dispose();
   });
 
   test('manual reconnect waits for hello reply and accepts a reset server revision', () => {

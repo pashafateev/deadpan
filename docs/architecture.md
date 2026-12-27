@@ -47,7 +47,7 @@ It builds to `server/dist/index.js`. Its modules are:
 The server address must be a setting, so the app can be wrapped with Capacitor
 later if wanted. It defaults to `/ws` on the page's own origin (the server
 serves the client, and Vite proxies `/ws` in development); `VITE_SERVER_URL`
-overrides it.
+overrides it, and may be an http(s) or ws(s) address.
 
 ## Selected engine and recovery boundary
 
@@ -134,9 +134,16 @@ This is memory compaction, not persistent recovery.
   `ALLOWED_ORIGINS` is required, matched exactly, and a connection with no
   Origin is refused. This is not authentication, since any script can send any
   Origin. A permanent server-error listener handles errors after startup.
+- The server pings every connection every 25 seconds and drops one that
+  misses two pings. Each ping comes with a `heartbeat` message, and a client
+  that hears nothing for 60 seconds replaces its socket. A dropped client reconnects by itself with backoff and
+  resumes with one `hello { token, playerId, avatar, lastSeq, buildVersion }`;
+  the reply is the latest private snapshot, which replaces whatever was on
+  screen, even at a lower revision after a restart. Close codes 4401
+  (unauthorized), 4410 (night over) and 4426 (build version mismatch) tell the
+  client to stop reconnecting; see `CLOSE_CODES` in `shared/src/messages.ts`.
 - Restarting the server resets the table and version. Persistent recovery,
-  automatic reconnect, timers, production access, and animation events remain
-  separate changes.
+  timers, and animation events remain separate changes.
 
 ## How a hand flows (proposed)
 

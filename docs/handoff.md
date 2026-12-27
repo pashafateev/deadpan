@@ -31,11 +31,19 @@ in the same PR as the change.
 - **Rules:** the user approved `@pokertools/engine@2.1.0`, engine only, after
   `poker-ts@1.5.0` failed short-all-in and side-pot tests. No rules fork and no
   upstream API/authentication/database/worker application was adopted.
+- **Connection resilience (#11):** the server pings every WebSocket every 25
+  seconds and drops one that misses two pings. The client reconnects by itself
+  (0.5s doubling to a 10s cap, and at once when the page becomes visible or the
+  network returns), resuming the remembered player in one `hello` and jumping to
+  the server's latest snapshot. A build-version mismatch asks for a reload; an
+  `unauthorized` / `4401` close shows the password prompt; a night-over close
+  (`4410`, to be sent by #10) shows Rejoin. See
+  [Connection resilience](#connection-resilience-11) below.
 - **Not built:** seat modes (#8), live table save/restore (#9),
-  end of night (#10), timers/pre-actions, automatic reconnect (#11), event
-  playback, deployment (#12/#13), and sleep/wake.
-- **Checks in this worktree:** `pnpm test` passes 427 tests in 23 files
-  (170 client, 257 server);
+  end of night (#10), timers/pre-actions, event playback, deployment
+  (#12/#13), and sleep/wake.
+- **Checks in this worktree:** `pnpm test` passes 524 tests in 28 files
+  (239 client, 285 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -73,6 +81,56 @@ protects `/ws` via `POST /api/session` and first-message token auth; local dev
 without those variables remains unauthenticated. Do not adopt the upstream API's
 database/authentication/worker architecture.
 
+## Connection resilience (#11)
+
+- **Close codes** live in `CLOSE_CODES` in `shared/src/messages.ts`:
+  `unauthorized` 4401, `nightOver` 4410, `versionMismatch` 4426. The client
+  stops reconnecting on these three and retries after any other close.
+  **#10 only has to close sockets with `CLOSE_CODES.nightOver`**; the client
+  already stops and shows a Rejoin button, with tests.
+- **Client:** `client/src/live/reconnect.ts` holds the pure parts: the backoff
+  schedule, the classification of a lost connection, and the reconnect state
+  machine (`reconnectStep`). `connection.ts` owns the socket and the timer and
+  carries out what the state machine returns. A connection the user starts by
+  hand is reported, not retried, when it fails; only an established connection
+  reconnects by itself.
+- **Stale sockets:** a page hidden for 30 seconds or more, or one that gets the
+  browser's `online` event, replaces its socket when it returns instead of
+  trusting it, because a frozen phone's socket can be dead without a close
+  event.
+- **Silent drops while the page is visible:** browsers hide WebSocket pings
+  from JavaScript, so with each ping the server also sends
+  `{ kind: 'heartbeat' }`. The client replaces a socket it has heard nothing
+  from for 60 seconds, or that leaves a deal/act request unanswered for 10.
+- **Attempts that hang:** a connect or hello that takes over 8 seconds is
+  abandoned and retried, and returning to the page restarts an attempt that has
+  been going for 2 seconds or more.
+- **Giving up:** after 5 minutes of failed attempts (2 while the page is
+  hidden) the client stops and shows Rejoin, so a forgotten tab does not keep a
+  sleeping host awake. Returning to the page tries once more by itself. These
+  numbers are placeholders in `reconnect.ts`.
+- **`player-in-use` while reconnecting** is retried for up to 90 seconds, which
+  covers the 75 seconds the server can take to notice the dead socket. After
+  that the seat is held by another live tab and the client stops with the error.
+- **Build version:** the Vite build stamps `BUILD_VERSION` (default: the build
+  time) into the client and into `client/dist/version.json`; the server reads
+  that file at each `hello` (`server/src/buildVersion.ts`), so it follows a
+  client rebuilt under a running server. A `hello` with a different version
+  gets `version-mismatch` and a 4426 close, before the password check. The dev
+  server sends no version and an unbuilt server has none, so both skip the
+  check. One rule, `isValidBuildVersion` in `shared/src/messages.ts` (1 to 64
+  of `A-Z a-z 0-9 . _ + -`), is used by the build, the `hello` parser and the
+  reader; a `BUILD_VERSION` that breaks it fails `pnpm build`.
+- **Heartbeat tests** pass their own `heartbeatTimer` to `startServer` and fire
+  ticks by hand, so they do not depend on real time.
+- **`lastSeq`** is sent on every resume. The server answers every `hello` with
+  the full latest snapshot, which is how missed animations are skipped; the
+  event player will use `lastSeq` when it exists.
+- **Not done here:** the page does not connect by itself when it loads (the
+  player presses Reconnect after a refresh), how long a disconnected player
+  keeps their seat is still undecided, and a disconnected funded player still
+  blocks the deal until #8.
+
 ## Picking up
 
 ```bash
@@ -103,7 +161,7 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
     and acting seat/optional clock.
   - `actions.ts`: `PlayerAction`, a player's request on their turn.
   - `cards.ts`: card types.
-  - `messages.ts`: fixed development IDs and the request/snapshot/error format.
+  - `messages.ts`: the request/snapshot/error format and `CLOSE_CODES`.
   - `settings.ts`: `TableSettings` (blinds, starting stack, seats, turn time,
     time bank) and the pure `validateTableSettings`, which lists every problem
     with a settings object and is meant for the setup screen (#17) to reuse.
@@ -133,6 +191,9 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
     `GET /healthz` (runs `SELECT 1` against the database when provided and
     returns 503 on failure), and the built client via `static.ts` (index.html
     fallback for extensionless paths, nothing outside `client/dist`).
+  - `origin.ts`: the WebSocket/CORS origin checks. `ALLOWED_ORIGINS` accepts
+    `capacitor://host` origins as well as http(s) ones.
+  - `buildVersion.ts`: reads the built client's version for the reload check.
   - `config.ts`: pure parsing of `PORT`, `DATA_DIR`, `TABLE_PASSWORD`,
     `SESSION_SECRET` and `ALLOWED_ORIGINS`. All five are required when
     `NODE_ENV=production`; none is required in development.
@@ -151,9 +212,9 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
     labels.
 - **`client/src/playground/`:** the playground page, and `mocks.ts`, which
   builds the fake tables.
-- **`client/src/live/`:** connection controller, runtime response validation,
-  transport toolbar, and snapshot-driven table integration. There is no
-  optimistic game mutation or automatic reconnect.
+- **`client/src/live/`:** connection controller, the pure reconnect state
+  machine (`reconnect.ts`), runtime response validation, transport toolbar, and
+  snapshot-driven table integration. There is no optimistic game mutation.
 - **`client/src/main.tsx`** selects `/live` or the playground by pathname.
 - **`client/vite.config.ts`** proxies `/ws` to the game server (`PORT`,
   default 3001) for loopback callers only.
@@ -175,6 +236,17 @@ What has been checked, and what hasn't:
   labeling, requester-only acknowledgements, over-stack rejection without
   mutation, visible peer offline/rejoin state, own folded cards, settled all-in
   labels, and rejection of a foreign browser page's WebSocket connection.
+- **Reconnect workflow (#11):** played in the built-in browser with two tabs at
+  375×812 and 1280×800: a single tab's socket dropped mid-hand and resumed the
+  same seat and private cards; the game server was killed and restarted mid-hand
+  and both tabs came back by themselves to a coherent (reset) table; a rotated
+  `SESSION_SECRET` produced the password prompt with no retry loop; a rebuild
+  with a different `BUILD_VERSION`, without restarting the server, produced the
+  reload prompt and Reload connected on the new build; a frozen server process
+  (sockets open, nothing answering) was noticed after 60 seconds and both tabs
+  resumed the same hand when it thawed. A background
+  tab's exit animations pause until it is shown again, so its old cards can
+  linger in the DOM until then.
 - **Playground:** checked without a game server across all scenarios and 2, 6,
   and 9 players at both viewport sizes.
 - **Not checked yet:** a 320px-wide phone (iPhone SE), landscape phones, Safari
@@ -210,7 +282,7 @@ Dependencies stated in the issues:
 - #19 depends on #16 and #18.
 - #20 depends on #16.
 
-#3, #4, #5, #6, and #7 are done. A workable order: #8 to #11, then #12 to #14.
+#3, #4, #5, #6, #7, and #11 are done. A workable order: #8 to #10, then #12 to #14.
 
 **The core local game shipped in PR #24; its `local-playable-hand` OpenSpec
 change is archived.** It implements the adapter, local room, and live client.
@@ -235,8 +307,8 @@ settled, ask the user whether to update `docs/decisions.md` to match.
 - **Snapshot type:** #8 adds `seatMode` and `seatModeReason` to `PlayerView`,
   so `shared/src/table.ts` and the playground mocks will change.
 - **Sessions and connections:** #5 keeps the session token in `localStorage`
-  and sends it in the first WebSocket message. #11 makes the server address
-  `VITE_SERVER_URL`.
+  and sends it in the first WebSocket message. The server address is
+  `VITE_SERVER_URL` (#11).
 - **Phone testing:** #21 notes that wake lock and installing to the home screen
   need HTTPS. The README's tip to test on a phone through the dev server's
   network address uses plain HTTP, so those features won't work that way.

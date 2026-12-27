@@ -143,6 +143,7 @@ export function readServerMessage(data: unknown): ServerMessage | null {
     return null;
   }
   if (!record(value)) return null;
+  if (value.kind === 'heartbeat') return { kind: 'heartbeat' };
   if (value.replyTo !== undefined && (!chips(value.replyTo) || value.replyTo === 0)) return null;
   const reply = value.replyTo === undefined ? {} : { replyTo: value.replyTo };
   if (value.kind === 'snapshot' && snapshot(value.snapshot)) {
