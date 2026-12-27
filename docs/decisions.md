@@ -139,10 +139,38 @@ a shared password.
   (#11) a short network drop at the moment of a deal leaves a player sitting
   out until they notice. The rule is one function, `modeAfterReconnect` in
   `server/src/seatModes.ts`.
-- **Seat modes use the library's sit-out flag (#8):** the rules library decides
-  what sitting out means for cards, blinds and the button. We only tell it
-  which seats are out before each deal, and fold on behalf of `auto-fold`
-  seats. Its button rule with empty or away seats is an open problem (#43).
+- **Away seats are kept out of the library's hand (#8, changed by #43):** the
+  adapter deals to every seated player with chips who is not `away`, and the
+  room folds on behalf of `auto-fold` seats. An `away` player is not handed to
+  the rules library for that hand at all (see the next entry for why); the
+  adapter holds their seat and chips and shows them sitting out.
+- **The moving button is the one poker rule we own (#43):** `nextButtonSeat` in
+  `server/src/engine/button.ts` chooses who holds the button, and nothing else.
+  It is a simple moving button: before each deal the button advances to the
+  next player dealt into that hand (seated, has chips, not `away`; an
+  `auto-fold` seat counts), so it never rests on an empty chair or an away
+  player. The small blind is the next dealt-in player and the big blind the one
+  after, each posted every hand. A player who sits out can therefore miss
+  blinds, and there is no missed-blind posting at launch (#8). The rules
+  library still decides everything from there: who posts which blind, action
+  order, legal actions, pots and payouts. Heads-up keeps the library's own
+  rule: the button posts the small blind, and when a table drops to two
+  players the library may pass the button to the last big blind so nobody
+  posts the big blind twice running.
+  This is the single approved exception to "don't write poker rules
+  ourselves". The library (`@pokertools/engine` 2.1.0 to 2.1.2) has no
+  moving-button or skip-empty-seats option; it moves its button one seat index
+  per hand whatever is in the seat, and three-handed or more takes the small
+  blind from the next seat index, posted or not. Two things follow, both in
+  the adapter's `deal` and both pinned by tests in `engine.contract.test.ts`:
+  1. The library's button marker is left where its own one-seat move lands on
+     the seat index just before the small blind. When the seat after the
+     button holder is empty, that is an empty chair; no dealt-in player sits
+     between it and the holder, so blinds, action order and odd chips are the
+     same, and the adapter reports the holder as the button.
+  2. The library counts every seated player with chips when deciding whether a
+     hand is heads-up, so an away third player would switch its heads-up rule
+     off. That is why away players are kept out of the library for the hand.
 - **Table settings (#7):** the rules a night is played under are one
   `TableSettings` object: small blind, big blind, starting stack, max seats,
   turn time, and time bank. The launch defaults are 5/10 blinds, 1,000 chips,

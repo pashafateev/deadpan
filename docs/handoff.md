@@ -1,6 +1,6 @@
 # Handoff
 
-Implementation state after seat modes (#8), which follows the Docker image
+Implementation state after the moving button (#43) and seat modes (#8), which follow the Docker image
 (#12), connection resilience (#11) and table settings (#7), stable player IDs
 behind lobby names (#6), the password gate and session tokens (#5), SQLite storage (#4), the
 server skeleton (#3), and `local-playable-hand` from
@@ -49,8 +49,8 @@ in the same PR as the change.
 - **Not built:** live table save/restore (#9),
   end of night (#10), timers/pre-actions, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 654 tests in 32 files
-  (294 client, 360 server);
+- **Checks in this worktree:** `pnpm test` passes 680 tests in 34 files
+  (294 client, 386 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -198,12 +198,43 @@ database/authentication/worker architecture.
   "Sitting out", "In next hand" (back, or newly seated, and waiting for a
   deal), "Out next hand" (finishing a hand before sitting out) or
   "Auto-fold". Styling is a placeholder.
-- **Known problem, not fixed here (#43):** the rules library moves the button
-  one seat at a time onto empty and away seats and takes no blind from them.
-  With a full table and one player away this is the ordinary dead-button rule.
-  With empty seats it is unfair: three players at the 9-seat table leave the
-  button on empty seats six hands in nine, with seat 0 posting the big blind
-  each time. This is on `main` without seat modes too.
+- **Button with empty or away seats:** fixed by #43, next section. The
+  library's sit-out flags are no longer used; away seats wait outside the
+  library for the hand.
+
+## Moving button (#43)
+
+- **Rule:** the button advances each hand to the next player dealt in (seated,
+  has chips, not `away`); small and big blind are the next two dealt-in
+  players. It is the one poker rule we own; see `docs/decisions.md`. The
+  library has no option for this in 2.1.0, 2.1.1 or 2.1.2.
+- **Code:** `nextButtonSeat(current, dealtIn)` in `server/src/engine/button.ts`
+  is the pure rule. `EngineAdapter.deal` calls it from one place
+  (`seatBeforeButton`), and sets the library's button marker so the library's
+  own one-seat move puts the blinds on dealt-in players. `EngineAdapter.view`
+  reports the holder as `buttonSeat`, worked out from the library's state
+  (the marker, or the nearest seat before it that has cards), so it needs no
+  extra saved field.
+- **The bench:** `away` players with chips are taken out of the library's
+  player list for the hand and kept in `EngineAdapter.benched`, because the
+  library counts every funded seat when deciding whether a hand is heads-up.
+  `view` shows them as `sitting-out` with their stack; they go back in at the
+  next deal they are not away for. `room.ts` is unchanged: it still passes the
+  away seats to `deal`.
+- **For #9:** `adapter.save()` returns everything needed to rebuild the
+  adapter (`EngineSave`: the library's snapshot, the bench, the small blind
+  seat and the last betting street) and `EngineAdapter.restore(save)` rebuilds
+  it. Both work in memory only: the snapshot holds `Map`s and the injected
+  random function, so #9 still has to choose the stored format. Tests restore
+  between hands and mid-hand and check the rotation continues.
+- **Tests:** `button.test.ts` (the rule), `rotation.test.ts` (the issue's
+  nine-hand acceptance test, one of four away, joins, busts, away and back,
+  three to two players and back, restore, and 300 seeded random tables), and
+  two pins in `engine.contract.test.ts` for the library behaviour this works
+  around. If those pins fail after a library upgrade, revisit `deal`.
+- **Not done:** missed-blind posting (a player who sits out skips blinds for
+  free; deferred per #8), and upgrading the library to 2.1.2, which fixes
+  short all-in blind and side-pot odd-chip cases unrelated to the button.
 
 ## Picking up
 
@@ -376,8 +407,8 @@ Dependencies stated in the issues:
 - #19 depends on #16 and #18.
 - #20 depends on #16.
 
-#3, #4, #5, #6, #7, #8, #11, and #12 are done. A workable order: #9 and #10, then #13 and #14.
-Turn timers (#42) and the button rotation with empty seats (#43) are also open.
+#3, #4, #5, #6, #7, #8, #11, #12 and #43 are done. A workable order: #9 and #10, then #13 and #14.
+Turn timers (#42) are also open.
 
 **The core local game shipped in PR #24; its `local-playable-hand` OpenSpec
 change is archived.** It implements the adapter, local room, and live client.
