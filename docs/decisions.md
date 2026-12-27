@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated 2026-12-16.
+Last updated 2026-12-26.
 
 ## What deadpan is
 
@@ -114,6 +114,19 @@ a shared password.
   chips and every one of them connected, because the engine deals in every
   funded seat and nothing times out a missing player yet. Seat modes (#8) will
   deal disconnected players out as `away` instead.
+- **Table settings (#7):** the rules a night is played under are one
+  `TableSettings` object: small blind, big blind, starting stack, max seats,
+  turn time, and time bank. The launch defaults are 5/10 blinds, 1,000 chips,
+  and 9 seats, written once in `server/src/tableSettings.ts`. They are game
+  rules changed by pull request, not environment variables. The table room is
+  handed its settings when it is created (`new TableRoom({ settings })`) and
+  never reads the defaults directly once #10 passes it the open night's copy
+  from `nights.settings_json`. One pure `validateTableSettings` in `shared/`
+  checks them: whole numbers, big blind above small blind, a starting stack of
+  at least 10 big blinds, and 2 to 9 seats. Rebuy settings arrive with #18.
+- **Placeholder timer values (#7):** `turnTimeMs` (30 seconds) and `timeBankMs`
+  (60 seconds) in the defaults are placeholders so the settings shape is
+  complete. Nothing reads them, and the real lengths are still deferred below.
 
 ## Architecture direction
 
@@ -128,7 +141,8 @@ a shared password.
 
 ## Deferred
 
-- Timer lengths, timeout behavior, and pauses between streets.
+- Timer lengths, timeout behavior, and pauses between streets. The turn time
+  and time bank in the default table settings are placeholders until then.
 - Showdown rules (proposed: everyone still in shows their cards) and whether the
   next hand starts automatically (proposed: yes).
 - Reconnection details and hosting.

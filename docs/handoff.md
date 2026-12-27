@@ -1,7 +1,7 @@
 # Handoff
 
-Implementation state after stable player IDs behind lobby names (#6), which
-follows the password gate and session tokens (#5), SQLite storage (#4), the
+Implementation state after table settings (#7), which follows stable player
+IDs behind lobby names (#6), the password gate and session tokens (#5), SQLite storage (#4), the
 server skeleton (#3), and `local-playable-hand` from
 [PR #24](https://github.com/pashafateev/deadpan/pull/24). This is still a
 local-development milestone rather than the production launch. Update this file
@@ -23,14 +23,19 @@ in the same PR as the change.
   with env config and a production mode (`NODE_ENV=production`). `pnpm dev` runs
   server and client together. `/` remains fake data; `/live` runs real hands in
   multiple tabs on one computer.
+- **Table settings (#7):** blinds, starting stack and seat count come from one
+  `TableSettings` object (`shared/src/settings.ts`). The defaults are in
+  `server/src/tableSettings.ts`, and the room receives its settings through
+  the `settings` option of `new TableRoom({ settings })`, the seam #10 will
+  feed from the open night. Nothing writes `nights.settings_json` yet.
 - **Rules:** the user approved `@pokertools/engine@2.1.0`, engine only, after
   `poker-ts@1.5.0` failed short-all-in and side-pot tests. No rules fork and no
   upstream API/authentication/database/worker application was adopted.
-- **Not built:** settings (#7), seat modes (#8), live table save/restore (#9),
+- **Not built:** seat modes (#8), live table save/restore (#9),
   end of night (#10), timers/pre-actions, automatic reconnect (#11), event
   playback, deployment (#12/#13), and sleep/wake.
-- **Checks in this worktree:** `pnpm test` passes 403 tests in 22 files
-  (170 client, 233 server);
+- **Checks in this worktree:** `pnpm test` passes 426 tests in 23 files
+  (170 client, 256 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -48,7 +53,8 @@ Production access/reconnect/storage work remains deferred.
 
 ## Local playable-hand milestone
 
-Players sit down by name in seats 0–8 with 1,000 chips and 5/10 blinds. Dealing
+Players sit down by name in seats 0–8 with 1,000 chips and 5/10 blinds, the
+default table settings. Dealing
 is manual and needs at least two players with chips, all of them connected, so
 a seated player who leaves blocks the deal until they return or the server
 restarts (#8 makes them `away` instead). Seats are never released before a
@@ -98,11 +104,21 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
   - `actions.ts`: `PlayerAction`, a player's request on their turn.
   - `cards.ts`: card types.
   - `messages.ts`: fixed development IDs and the request/snapshot/error format.
+  - `settings.ts`: `TableSettings` (blinds, starting stack, seats, turn time,
+    time bank) and the pure `validateTableSettings`, which lists every problem
+    with a settings object and is meant for the setup screen (#17) to reuse.
+    `shared/` has no test runner, so its tests are in
+    `server/src/tableSettings.test.ts`.
 - **`server/src/`**
   - `engine/adapter.ts`: the only production module importing the rules library.
     Builds private allowlisted views; legal calls/raises and payouts remain
     library decisions.
-  - `room.ts`: fixed player metadata, controller bindings, manual hands, and
+  - `tableSettings.ts`: `DEFAULT_TABLE_SETTINGS`, the only place the launch
+    rules (5/10, 1,000 chips, 9 seats) are written. Turn time and time bank
+    there are placeholders that nothing reads yet.
+  - `room.ts`: takes `settings` in its constructor (the defaults when
+    omitted), refuses settings that fail validation, and passes them to the
+    adapter, which no longer has defaults of its own. Fixed player metadata, controller bindings, manual hands, and
     synchronous version checking/application/publication.
   - `protocol.ts`: runtime validation of untrusted JSON.
   - `auth.ts`: constant-time password comparison (`crypto.timingSafeEqual` on
@@ -194,7 +210,7 @@ Dependencies stated in the issues:
 - #19 depends on #16 and #18.
 - #20 depends on #16.
 
-#3, #4, #5, and #6 are done. A workable order: #7, then #8 to #11, then #12 to #14.
+#3, #4, #5, #6, and #7 are done. A workable order: #8 to #11, then #12 to #14.
 
 **The core local game shipped in PR #24; its `local-playable-hand` OpenSpec
 change is archived.** It implements the adapter, local room, and live client.

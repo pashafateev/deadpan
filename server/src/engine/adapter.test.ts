@@ -6,7 +6,7 @@ import { ACES_BOARD, THREE_HANDS, reachableStates, riggedRandom, seededRandom } 
 
 const players = (stacks: number[]) => stacks.map((stack, seat) => ({ id: `p${seat}`, name: `Player ${seat}`, seat, stack }));
 const fixture = (stacks = [1000, 1000], randomProvider = seededRandom()) =>
-  new EngineAdapter(players(stacks), { randomProvider });
+  new EngineAdapter(players(stacks), { smallBlind: 5, bigBlind: 10, maxSeats: Math.max(2, stacks.length), randomProvider });
 const finish = (engine: EngineAdapter) => {
   for (let step = 0; engine.view(null).handStatus === 'playing'; step++) {
     expect(step).toBeLessThan(100);
@@ -41,6 +41,14 @@ describe('EngineAdapter', () => {
     engine.act(1, { kind: 'check' });
     expect(engine.view(0)).toMatchObject({ street: 'flop', turn: { seat: 1, clock: null } });
     expect(engine.view(0).board).toHaveLength(3);
+  });
+
+  test('posts the blinds and offers the seats it was given', () => {
+    const engine = new EngineAdapter(players([2000, 2000]), { smallBlind: 20, bigBlind: 40, maxSeats: 6, randomProvider: seededRandom() });
+    expect(engine.view(null)).toMatchObject({ maxSeats: 6, blinds: { small: 20, big: 40 } });
+    engine.deal();
+    expect(engine.view(0)).toMatchObject({ currentBet: 40, legalActions: { callAmount: 20, minRaiseTo: 80, maxRaiseTo: 2000 } });
+    expect(engine.view(0).seats.slice(0, 2).map((seat) => seat.player?.bet)).toEqual([20, 40]);
   });
 
   test('chip amounts are street totals and rejected requests do not mutate the view', () => {

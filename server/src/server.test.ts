@@ -5,6 +5,7 @@ import type { ClientMessage, ServerMessage, TableSnapshot } from '@deadpan/share
 import { startServer } from './server';
 import { TableRoom } from './room';
 import { ACES_BOARD, riggedRandom, seededRandom } from './engine/test-fixtures';
+import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -16,7 +17,7 @@ type Intent = ClientMessage
   | Omit<Extract<ClientMessage, { kind: 'deal' }>, 'requestId'>
   | Omit<Extract<ClientMessage, { kind: 'act' }>, 'requestId'>;
 
-async function start(room = new TableRoom({ maxSeats: 2, randomProvider: seededRandom() })) {
+async function start(room = new TableRoom({ settings: { ...DEFAULT_TABLE_SETTINGS, maxSeats: 2 }, randomProvider: seededRandom() })) {
   const server = await startServer({ port: 0, room });
   cleanups.push(server.close);
   return server;
@@ -147,7 +148,7 @@ describe('local WebSocket transport', () => {
 
   test('all-in completion and a busted player are handled by the real server', async () => {
     const server = await start(new TableRoom({
-      maxSeats: 2,
+      settings: { ...DEFAULT_TABLE_SETTINGS, maxSeats: 2 },
       stacks: [100, 100], randomProvider: riggedRandom([['As', 'Ah'], ['Kc', 'Kd']], ACES_BOARD),
     }));
     const { a, b } = await players(server.port);
