@@ -66,6 +66,10 @@ describe('validateTableSettings', () => {
   });
 
   test('reports every problem together', () => {
+    expect(problems({ smallBlind: 50, bigBlind: 50, startingStack: 100 })).toEqual([
+      'bigBlind must be above smallBlind.',
+      `startingStack must be at least ${MIN_STARTING_STACK_BIG_BLINDS} big blinds (${50 * MIN_STARTING_STACK_BIG_BLINDS}).`,
+    ]);
     expect(problems({ smallBlind: 0, maxSeats: 12, timeBankMs: -5 })).toHaveLength(3);
   });
 });

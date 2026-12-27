@@ -34,8 +34,8 @@ in the same PR as the change.
 - **Not built:** seat modes (#8), live table save/restore (#9),
   end of night (#10), timers/pre-actions, automatic reconnect (#11), event
   playback, deployment (#12/#13), and sleep/wake.
-- **Checks in this worktree:** `pnpm test` passes 426 tests in 23 files
-  (170 client, 256 server);
+- **Checks in this worktree:** `pnpm test` passes 427 tests in 23 files
+  (170 client, 257 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -117,7 +117,7 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
     rules (5/10, 1,000 chips, 9 seats) are written. Turn time and time bank
     there are placeholders that nothing reads yet.
   - `room.ts`: takes `settings` in its constructor (the defaults when
-    omitted), refuses settings that fail validation, and passes them to the
+    omitted), keeps a frozen copy, refuses settings that fail validation, and passes them to the
     adapter, which no longer has defaults of its own. Fixed player metadata, controller bindings, manual hands, and
     synchronous version checking/application/publication.
   - `protocol.ts`: runtime validation of untrusted JSON.

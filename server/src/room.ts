@@ -23,7 +23,7 @@ interface RoomOptions {
 
 export class TableRoom {
   private readonly db: DatabaseSync;
-  private readonly settings: TableSettings;
+  private readonly settings: Readonly<TableSettings>;
   private readonly stacks?: readonly number[];
   private readonly engine: EngineAdapter;
   private readonly seats = new Map<string, number>();
@@ -34,7 +34,8 @@ export class TableRoom {
 
   constructor(options: RoomOptions = {}) {
     this.db = options.db ?? openDb(':memory:');
-    this.settings = options.settings ?? DEFAULT_TABLE_SETTINGS;
+    // A frozen copy: the engine fixes its seats here, so later changes to the caller's object must not reach the room.
+    this.settings = Object.freeze({ ...(options.settings ?? DEFAULT_TABLE_SETTINGS) });
     const problems = validateTableSettings(this.settings);
     if (problems.length > 0) throw new Error(`Invalid table settings: ${problems.join(' ')}`);
     this.stacks = options.stacks;

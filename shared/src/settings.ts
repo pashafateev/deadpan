@@ -56,7 +56,8 @@ export function validateTableSettings(value: unknown): string[] {
   read('timeBankMs');
   if (smallBlind !== null && bigBlind !== null && bigBlind <= smallBlind) {
     problems.push('bigBlind must be above smallBlind.');
-  } else if (bigBlind !== null && startingStack !== null && startingStack < bigBlind * MIN_STARTING_STACK_BIG_BLINDS) {
+  }
+  if (bigBlind !== null && startingStack !== null && startingStack < bigBlind * MIN_STARTING_STACK_BIG_BLINDS) {
     problems.push(
       `startingStack must be at least ${MIN_STARTING_STACK_BIG_BLINDS} big blinds (${bigBlind * MIN_STARTING_STACK_BIG_BLINDS}).`,
     );

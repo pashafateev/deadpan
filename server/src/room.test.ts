@@ -139,6 +139,19 @@ describe('TableRoom', () => {
     expect(() => new TableRoom({ settings: { ...DEFAULT_TABLE_SETTINGS, bigBlind: 5 } })).toThrow(/bigBlind must be above smallBlind/);
   });
 
+  test('the room copies its settings, so a caller changing its object later cannot alter the table', () => {
+    const settings = { ...DEFAULT_TABLE_SETTINGS, maxSeats: 2, startingStack: 5000 };
+    const room = new TableRoom({ settings });
+    const a = client(); const b = client(); const c = client();
+    room.receive(a.connection, { kind: 'hello', name: 'Alex', avatar: '🦊' });
+    settings.maxSeats = 9;
+    settings.startingStack = 20;
+    room.receive(b.connection, { kind: 'hello', name: 'Sam', avatar: '🐼' });
+    expect(b.snapshot().seats.map((seat) => seat.player?.stack)).toEqual([5000, 5000]);
+    room.receive(c.connection, { kind: 'hello', name: 'Casey', avatar: '🐻' });
+    expect(c.last()).toMatchObject({ kind: 'error', code: 'table-full' });
+  });
+
   test('without settings the room uses the defaults', () => {
     const room = new TableRoom();
     const a = client();
