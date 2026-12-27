@@ -12,6 +12,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -56,4 +57,38 @@ test('the button is live straight away when the table view first arrives', () =>
   render(<Live connection={connection} />);
   fireEvent.click(screen.getByRole('button', { name: "I'm back" }));
   expect(sent(socket)).toEqual([{ kind: 'sit-in', requestId: 1 }]);
+});
+
+test('the button does not stay disabled when the control goes away after the guard ran out but before its timer fired', () => {
+  // A throttled background tab: the monotonic clock moves on while the timer callback is still waiting.
+  let now = 5_000;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  const { connection, socket } = connected();
+  render(<Live connection={connection} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Sit out' }));
+  act(() => socket.message({ kind: 'snapshot', snapshot: view('away', 'self'), replyTo: 1 }));
+  expect((screen.getByRole('button', { name: "I'm back" }) as HTMLButtonElement).disabled).toBe(true);
+
+  now += SEAT_MODE_TAP_GUARD_MS + 500;
+  // The seat briefly has no control at all (shown here as busted), then it returns.
+  const busted = view('playing', null);
+  Object.assign(busted.seats[0]!.player!, { stack: 0, status: 'sitting-out' });
+  act(() => socket.message({ kind: 'snapshot', snapshot: busted }));
+  expect(screen.queryByRole('button', { name: "I'm back" })).toBeNull();
+  act(() => socket.message({ kind: 'snapshot', snapshot: view('away', 'self') }));
+  const back = screen.getByRole('button', { name: "I'm back" });
+  expect((back as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(back);
+  expect(sent(socket)).toEqual([{ kind: 'sit-out', requestId: 1 }, { kind: 'sit-in', requestId: 2 }]);
+});
+
+test('the guard uses a monotonic clock, so the wall clock jumping back does not lengthen it', () => {
+  const { connection, socket } = connected();
+  render(<Live connection={connection} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Sit out' }));
+  act(() => socket.message({ kind: 'snapshot', snapshot: view('away', 'self'), replyTo: 1 }));
+  vi.setSystemTime(Date.now() - 60 * 60 * 1000);
+  act(() => { vi.advanceTimersByTime(SEAT_MODE_TAP_GUARD_MS); });
+  fireEvent.click(screen.getByRole('button', { name: "I'm back" }));
+  expect(sent(socket)).toEqual([{ kind: 'sit-out', requestId: 1 }, { kind: 'sit-in', requestId: 2 }]);
 });

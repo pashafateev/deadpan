@@ -50,12 +50,17 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
   const modeFlippedAt = useRef(Number.NEGATIVE_INFINITY);
   const [modeSettling, setModeSettling] = useState(false);
   if (lastModeRequest.current !== modeRequest) {
-    if (lastModeRequest.current !== null && modeRequest !== null) modeFlippedAt.current = Date.now();
+    // A monotonic clock: a wall-clock change must not stretch or skip the guard.
+    if (lastModeRequest.current !== null && modeRequest !== null) modeFlippedAt.current = performance.now();
     lastModeRequest.current = modeRequest;
   }
   useEffect(() => {
-    const wait = modeFlippedAt.current + SEAT_MODE_TAP_GUARD_MS - Date.now();
-    if (wait <= 0) return;
+    const wait = modeFlippedAt.current + SEAT_MODE_TAP_GUARD_MS - performance.now();
+    // Clear it here too: a timer cancelled by this effect's cleanup after the guard ran out never will.
+    if (wait <= 0) {
+      setModeSettling(false);
+      return;
+    }
     setModeSettling(true);
     const timer = setTimeout(() => setModeSettling(false), wait);
     return () => clearTimeout(timer);
@@ -157,7 +162,7 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
               disabled={!canRequest || modeControl.disabled || modeSettling}
               title={modeControl.hint}
               onClick={() => {
-                if (Date.now() - modeFlippedAt.current < SEAT_MODE_TAP_GUARD_MS) return;
+                if (performance.now() - modeFlippedAt.current < SEAT_MODE_TAP_GUARD_MS) return;
                 if (modeControl.request === 'sit-out') connection.sitOut();
                 else connection.sitIn();
               }}

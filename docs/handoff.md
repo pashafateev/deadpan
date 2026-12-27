@@ -49,8 +49,8 @@ in the same PR as the change.
 - **Not built:** live table save/restore (#9),
   end of night (#10), timers/pre-actions, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 652 tests in 32 files
-  (292 client, 360 server);
+- **Checks in this worktree:** `pnpm test` passes 654 tests in 32 files
+  (294 client, 360 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
