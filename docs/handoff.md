@@ -1,8 +1,8 @@
 # Handoff
 
-Implementation state after the Docker image (#12), connection resilience (#11)
-and table settings (#7), which follow stable player IDs behind lobby names
-(#6), the password gate and session tokens (#5), SQLite storage (#4), the
+Implementation state after seat modes (#8), which follows the Docker image
+(#12), connection resilience (#11) and table settings (#7), stable player IDs
+behind lobby names (#6), the password gate and session tokens (#5), SQLite storage (#4), the
 server skeleton (#3), and `local-playable-hand` from
 [PR #24](https://github.com/pashafateev/deadpan/pull/24). This is still a
 local-development milestone rather than the production launch. Update this file
@@ -40,11 +40,17 @@ in the same PR as the change.
   `unauthorized` / `4401` close shows the password prompt; a night-over close
   (`4410`, to be sent by #10) shows Rejoin. See
   [Connection resilience](#connection-resilience-11) below.
-- **Not built:** seat modes (#8), live table save/restore (#9),
+- **Seat modes (#8):** every seated player has a `seatMode` (`playing`,
+  `away`, `auto-fold`) and a `seatModeReason` (`self`, `timeout`, `admin`),
+  separate from their status within a hand. Players sit out and come back with
+  "Sit out" / "I'm back" on the live screen; a player who is not connected when
+  a hand is dealt becomes `away` by `timeout` and the others play on. See
+  [Seat modes](#seat-modes-8) below.
+- **Not built:** live table save/restore (#9),
   end of night (#10), timers/pre-actions, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 524 tests in 28 files
-  (239 client, 285 server);
+- **Checks in this worktree:** `pnpm test` passes 654 tests in 32 files
+  (294 client, 360 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -64,9 +70,9 @@ Production access/reconnect/storage work remains deferred.
 
 Players sit down by name in seats 0–8 with 1,000 chips and 5/10 blinds, the
 default table settings. Dealing
-is manual and needs at least two players with chips, all of them connected, so
-a seated player who leaves blocks the deal until they return or the server
-restarts (#8 makes them `away` instead). Seats are never released before a
+is manual and needs at least two players with chips who are connected and not
+sitting out; a seated player who is not connected at the deal sits out as
+`away` instead of blocking it (#8). Seats are never released before a
 restart. Stacks carry forward and the button rotates. All-ins run out
 automatically; a busted player is skipped, and the table stops when only one
 player has chips.
@@ -128,9 +134,76 @@ database/authentication/worker architecture.
   the full latest snapshot, which is how missed animations are skipped; the
   event player will use `lastSeq` when it exists.
 - **Not done here:** the page does not connect by itself when it loads (the
-  player presses Reconnect after a refresh), how long a disconnected player
-  keeps their seat is still undecided, and a disconnected funded player still
-  blocks the deal until #8.
+  player presses Reconnect after a refresh) and how long a disconnected player
+  keeps their seat is still undecided. Since #8 a disconnected funded player no
+  longer blocks the deal; they sit out as `away`.
+
+## Seat modes (#8)
+
+- **Types:** `SeatMode` and `SeatModeReason` are in `shared/src/table.ts`, and
+  `PlayerView` carries `seatMode` and `seatModeReason` (null exactly when the
+  mode is `playing`). `PlayerStatus` stays the per-hand view: `sitting-out`
+  means the seat is `away` and not in the current hand, and it wins over
+  `disconnected` for such a seat.
+- **Rules:** `server/src/seatModes.ts` is pure functions with tests
+  (`seatModes.test.ts`): who may set or clear what, what a missed turn does,
+  and what happens at deal time. A player can sit out only from `playing`, and
+  can clear only modes whose reason is `self` or `timeout`.
+- **State, for #9:** the room keeps one plain object,
+  `SeatModes = Record<playerId, { mode, reason }>`, holding only seats that are
+  not `playing`. `room.seatModes` returns a copy to save, and
+  `new TableRoom({ seatModes })` starts from a saved one. The library's own
+  sit-out flags are rewritten from this object at every deal, so this object is
+  the only thing to save.
+- **Away:** the adapter's `deal(sittingOut)` writes the library's
+  `isSittingOut` flag into its snapshot before dealing (the library has no
+  request that sets it between hands). The library then deals no cards to and
+  takes no blinds from those seats. Sitting out during a hand takes effect at
+  the next deal: the player still plays the hand they hold. Coming back deals
+  the player in from the next hand, with no missed blind to post.
+- **Auto-fold:** the seat is dealt in and posts blinds; the room folds for it
+  the moment the action reaches it, even when a check is free, inside the same
+  table revision as the request that moved the action.
+- **Deal time:** a `playing` seat with nobody connected becomes `away` by
+  `timeout`. Seats already `away` or `auto-fold` keep their mode and reason. A
+  deal that would leave fewer than two players is refused with `cannot-deal`
+  and changes nothing, including seat modes.
+- **Requests:** `sit-out` and `sit-in` (`shared/src/messages.ts`, validated in
+  `server/src/protocol.ts`) carry only a `requestId`. They have no
+  `expectedSeq` and do not advance `seq`: like presence, a seat mode never
+  changes the hand in progress, so it cannot be stale and cannot invalidate
+  another player's in-flight action. A refused one answers `illegal-action`.
+  `seq` advances only when the hand itself changed (a fold made for an
+  `auto-fold` seat, or the check-or-fold of a missed turn). #9 must therefore
+  save on seat-mode changes too, not only when `seq` moves.
+- **Status against mode:** the mode applies from the next deal. A seat dealt
+  into a hand keeps its real per-hand status until the next deal even if it is
+  now `away` (a winner is not shown as sitting out); a seat not dealt in is
+  `sitting-out`.
+- **Not reachable yet:** nothing in the protocol sets `auto-fold` or reason
+  `admin`; `room.setSeatMode(playerId, mode)` is the entry point for #19.
+- **Missed turns:** **nothing calls `room.missedTurn(playerId)`**; the turn
+  timer (#42) will, and that one call is all it needs. If it is that player's
+  turn the room checks when checking is free and otherwise folds, then a
+  `playing` seat becomes `away` by `timeout`. A seat that checked is still in
+  the hand, so the timer calls again each time the action returns to it.
+- **Reconnecting** alone does not clear `away`; the player taps "I'm back".
+  This is provisional and lives in one function, `modeAfterReconnect`.
+- **Client:** `seatModeControl` in `client/src/table/display.ts` decides the
+  button and the notice (which says the player stays out until they tap);
+  a busted seat gets no button. `connection.sitOut()` / `connection.sitIn()`
+  send the requests. The button changes meaning in place, so `Live.tsx`
+  ignores taps for one second after each flip (`SEAT_MODE_TAP_GUARD_MS`) to
+  stop a double tap undoing itself. `seatLabel` picks the seat's label:
+  "Sitting out", "In next hand" (back, or newly seated, and waiting for a
+  deal), "Out next hand" (finishing a hand before sitting out) or
+  "Auto-fold". Styling is a placeholder.
+- **Known problem, not fixed here (#43):** the rules library moves the button
+  one seat at a time onto empty and away seats and takes no blind from them.
+  With a full table and one player away this is the ordinary dead-button rule.
+  With empty seats it is unfair: three players at the 9-seat table leave the
+  button on empty seats six hands in nine, with seat 0 posting the big blind
+  each time. This is on `main` without seat modes too.
 
 ## Picking up
 
@@ -303,7 +376,8 @@ Dependencies stated in the issues:
 - #19 depends on #16 and #18.
 - #20 depends on #16.
 
-#3, #4, #5, #6, #7, #11, and #12 are done. A workable order: #8 to #10, then #13 and #14.
+#3, #4, #5, #6, #7, #8, #11, and #12 are done. A workable order: #9 and #10, then #13 and #14.
+Turn timers (#42) and the button rotation with empty seats (#43) are also open.
 
 **The core local game shipped in PR #24; its `local-playable-hand` OpenSpec
 change is archived.** It implements the adapter, local room, and live client.
@@ -325,8 +399,6 @@ settled, ask the user whether to update `docs/decisions.md` to match.
 - **Players:** #6 gives players stable IDs behind their lobby names from day
   one. #16 adds per-player PINs after launch. `decisions.md` says "no
   individual accounts", which still holds at launch.
-- **Snapshot type:** #8 adds `seatMode` and `seatModeReason` to `PlayerView`,
-  so `shared/src/table.ts` and the playground mocks will change.
 - **Sessions and connections:** #5 keeps the session token in `localStorage`
   and sends it in the first WebSocket message. The server address is
   `VITE_SERVER_URL` (#11).

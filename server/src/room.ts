@@ -1,9 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { validateTableSettings } from '@deadpan/shared';
-import type { ClientMessage, HelloMessage, RequestErrorCode, ServerMessage, TableSettings, TableSnapshot } from '@deadpan/shared';
+import type {
+  ClientMessage, HelloMessage, RequestErrorCode, SeatMode, ServerMessage, TableSettings, TableSnapshot,
+} from '@deadpan/shared';
 import { openDb } from './db';
 import { EngineAdapter, RejectedRequest } from './engine/adapter';
 import { findPlayer, getPlayerById, savePlayer } from './players';
+import {
+  adminSetMode, isDealtIn, modeAfterMissedTurn, modeAfterReconnect, modeAtDeal, PLAYING, seatModeOf, sitIn, sitOut,
+  type SeatModes, type SeatModeState,
+} from './seatModes';
 import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
 
 export interface Connection {
@@ -19,6 +25,8 @@ interface RoomOptions {
   /** Optional per-seat starting stacks for deterministic tests. */
   stacks?: readonly number[];
   randomProvider?: () => number;
+  /** Seat modes to start from, keyed by player id; #9 passes the saved ones. */
+  seatModes?: SeatModes;
 }
 
 export class TableRoom {
@@ -30,6 +38,8 @@ export class TableRoom {
   private readonly seatOwners = new Map<number, string>();
   private readonly identities = new Map<Connection, string>();
   private readonly controllers = new Map<string, Connection>();
+  /** Plain JSON keyed by player id; only non-`playing` seats have an entry. Saved with the table by #9. */
+  private modes: SeatModes;
   private seq = 0;
 
   constructor(options: RoomOptions = {}) {
@@ -39,6 +49,7 @@ export class TableRoom {
     const problems = validateTableSettings(this.settings);
     if (problems.length > 0) throw new Error(`Invalid table settings: ${problems.join(' ')}`);
     this.stacks = options.stacks;
+    this.modes = structuredClone(options.seatModes ?? {});
     this.engine = new EngineAdapter([], { ...this.settings, randomProvider: options.randomProvider });
   }
 
@@ -49,24 +60,41 @@ export class TableRoom {
     }
     const playerId = this.identities.get(connection);
     if (!playerId) return this.error(connection, 'not-identified', 'Join the table first.', message.requestId);
+    if (message.kind === 'sit-out' || message.kind === 'sit-in') {
+      // Like presence, a seat mode never changes the hand in progress: no revision to match, none advanced.
+      const change = (message.kind === 'sit-out' ? sitOut : sitIn)(seatModeOf(this.modes, playerId));
+      if (!change.ok) return this.error(connection, 'illegal-action', change.message, message.requestId);
+      this.modes = withMode(this.modes, playerId, change.state);
+      return this.publish({ connection, requestId: message.requestId });
+    }
     if (message.expectedSeq !== this.seq) {
       return this.error(connection, 'stale-state', 'The table changed. Use the latest view and try again.', message.requestId);
     }
     try {
       if (message.kind === 'deal') {
         const view = this.engine.view(null);
-        const funded = view.seats.filter((seat) => seat.player && seat.player.stack > 0);
-        // shortcut: a disconnected seated player blocks dealing until they return or the server restarts; #8 deals them out as away.
-        if (funded.length < 2 || view.handStatus === 'playing'
-          || funded.some((seat) => !this.controllers.has(this.seatOwners.get(seat.index)!))) {
-          return this.error(connection, 'cannot-deal', 'Everyone seated with chips must be connected, with at least two of them and no hand in progress.', message.requestId);
+        // A playing seat nobody is connected to is sat out here, so one absent player cannot freeze the hand.
+        let modes = this.modes;
+        for (const [id] of this.seats) {
+          modes = withMode(modes, id, modeAtDeal(seatModeOf(modes, id), this.controllers.has(id)));
         }
-        this.engine.deal();
+        const funded = view.seats.filter((seat) => seat.player && seat.player.stack > 0);
+        const away = funded.filter((seat) => !isDealtIn(seatModeOf(modes, this.seatOwners.get(seat.index)!)));
+        if (view.handStatus === 'playing') {
+          return this.error(connection, 'cannot-deal', 'A hand is already in progress.', message.requestId);
+        }
+        if (funded.length - away.length < 2) {
+          // Refused deals change nothing, including the seat modes worked out above.
+          return this.error(connection, 'cannot-deal', 'A deal needs at least two players with chips who are connected and not sitting out.', message.requestId);
+        }
+        this.engine.deal(away.map((seat) => seat.index));
+        this.modes = modes;
       } else {
         const seat = this.seats.get(playerId);
         if (seat === undefined) return this.error(connection, 'not-identified', 'Join the table first.', message.requestId);
         this.engine.act(seat, message.action);
       }
+      this.foldAutoFoldSeats();
     } catch (error) {
       if (!(error instanceof RejectedRequest)) throw error;
       this.error(connection, error.code, error.message, message.requestId);
@@ -76,6 +104,54 @@ export class TableRoom {
     // rejection. Failed viewers are closed independently; healthy peers advance.
     this.seq++;
     this.publish({ connection, requestId: message.requestId });
+  }
+
+  /** A copy of every seat mode, keyed by player id, for saving (#9). */
+  get seatModes(): SeatModes {
+    return structuredClone(this.modes);
+  }
+
+  /** An admin sets a seat's mode. Nothing in the protocol calls this yet; #19 adds the request. */
+  setSeatMode(playerId: string, mode: SeatMode): void {
+    this.changeMode(playerId, adminSetMode(mode));
+  }
+
+  /**
+   * The player let a turn run out. Nothing calls this yet: the turn timer (#42)
+   * will, and this is all it needs to call. If it is that player's turn, the
+   * room acts for them (a check when checking is free, otherwise a fold) so the
+   * hand moves on; then a `playing` seat becomes `away` by `timeout`. A seat
+   * that checked is still in the hand, so the timer calls this again each time
+   * the action comes back to it.
+   */
+  missedTurn(playerId: string): void {
+    const seat = this.seats.get(playerId);
+    if (seat === undefined) throw new Error('That player is not seated.');
+    const view = this.engine.view(seat);
+    const onTurn = view.handStatus === 'playing' && view.turn?.seat === seat && view.legalActions !== null;
+    if (onTurn) this.engine.act(seat, { kind: view.legalActions!.canCheck ? 'check' : 'fold' });
+    this.changeMode(playerId, modeAfterMissedTurn(seatModeOf(this.modes, playerId)), onTurn);
+  }
+
+  /** The revision advances only if the hand itself changed; a mode alone is published at the same revision. */
+  private changeMode(playerId: string, next: SeatModeState, handChanged = false): void {
+    if (!this.seats.has(playerId)) throw new Error('That player is not seated.');
+    const current = seatModeOf(this.modes, playerId);
+    const modeChanged = current.mode !== next.mode || current.reason !== next.reason;
+    if (!modeChanged && !handChanged) return;
+    this.modes = withMode(this.modes, playerId, next);
+    if (this.foldAutoFoldSeats() || handChanged) this.seq++;
+    this.publish();
+  }
+
+  /** An `auto-fold` seat folds the moment the action reaches it, even when a check is free. Returns whether any did. */
+  private foldAutoFoldSeats(): boolean {
+    for (let folded = false; ; folded = true) {
+      const { handStatus, turn } = this.engine.view(null);
+      if (handStatus !== 'playing' || !turn) return folded;
+      if (seatModeOf(this.modes, this.seatOwners.get(turn.seat)!).mode !== 'auto-fold') return folded;
+      this.engine.act(turn.seat, { kind: 'fold' });
+    }
   }
 
   disconnect(connection: Connection): void {
@@ -115,6 +191,7 @@ export class TableRoom {
     }
     this.identities.set(connection, player.id);
     this.controllers.set(player.id, connection);
+    this.modes = withMode(this.modes, player.id, modeAfterReconnect(seatModeOf(this.modes, player.id)));
     this.publish();
   }
 
@@ -127,6 +204,10 @@ export class TableRoom {
       seats: game.seats.map((seat) => {
         const ownerId = this.seatOwners.get(seat.index);
         const metadata = ownerId ? getPlayerById(this.db, ownerId) : null;
+        const mode = ownerId ? seatModeOf(this.modes, ownerId) : PLAYING;
+        // An away seat keeps its real status for a hand it was dealt into, until the next deal;
+        // otherwise it shows as sitting out, connected or not.
+        const sittingOut = mode.mode === 'away' && (game.handStatus === 'waiting' || seat.player?.status === 'sitting-out');
         return {
           index: seat.index,
           player: seat.player && metadata ? {
@@ -134,7 +215,9 @@ export class TableRoom {
             name: metadata.name,
             avatar: metadata.avatar,
             ...seat.player,
-            status: this.controllers.has(metadata.id) ? seat.player.status : 'disconnected',
+            status: sittingOut ? 'sitting-out' : this.controllers.has(metadata.id) ? seat.player.status : 'disconnected',
+            seatMode: mode.mode,
+            seatModeReason: mode.reason,
           } : null,
         };
       }),
@@ -183,4 +266,10 @@ export class TableRoom {
       this.publish();
     }
   }
+}
+
+/** Returns a new map; `playing` is stored as no entry, so the saved state stays small. */
+function withMode(modes: SeatModes, playerId: string, state: SeatModeState): SeatModes {
+  const { [playerId]: _previous, ...rest } = modes;
+  return state.mode === 'playing' ? rest : { ...rest, [playerId]: { mode: state.mode, reason: state.reason } };
 }

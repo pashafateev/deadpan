@@ -43,7 +43,9 @@ pnpm dev
    and the button moves. If someone busts, restart `pnpm dev` to reset the
    development fixture, then deliberately reconnect both tabs.
 
-Both players must be connected and have chips before a deal. If a tab loses its
+A deal needs at least two players with chips who are connected and not sitting
+out. A player can tap "Sit out" and later "I'm back"; a player who is not
+connected when a hand is dealt sits out until they tap "I'm back". If a tab loses its
 connection, its controls are disabled while it reconnects by itself (0.5s
 doubling to 10s between tries) and resumes its seat with the server's latest
 view. The other tab sees the disconnected seat without changing chips or turns.

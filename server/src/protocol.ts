@@ -89,6 +89,9 @@ export function parseClientMessage(raw: string): ClientMessage {
     } else if (value.kind === 'deal' && fields(value, ['kind', 'expectedSeq', 'requestId'])
       && revision(value.expectedSeq) && replyTo !== undefined) {
       return { kind: 'deal', expectedSeq: value.expectedSeq, requestId: replyTo };
+    } else if ((value.kind === 'sit-out' || value.kind === 'sit-in')
+      && fields(value, ['kind', 'requestId']) && replyTo !== undefined) {
+      return { kind: value.kind, requestId: replyTo };
     } else if (value.kind === 'act' && fields(value, ['kind', 'expectedSeq', 'requestId', 'action'])
       && revision(value.expectedSeq) && replyTo !== undefined) {
       return { kind: 'act', expectedSeq: value.expectedSeq, requestId: replyTo, action: action(value.action, replyTo) };

@@ -17,7 +17,15 @@ export type HelloMessage = {
 export type ClientMessage =
   | HelloMessage
   | { kind: 'deal'; requestId: number; expectedSeq: number }
-  | { kind: 'act'; requestId: number; expectedSeq: number; action: PlayerAction };
+  | { kind: 'act'; requestId: number; expectedSeq: number; action: PlayerAction }
+  /**
+   * Sit out from the next hand (seat mode `away`, reason `self`). Seat mode
+   * requests carry no `expectedSeq`: they never change the hand in progress,
+   * so they cannot be stale and do not advance the table revision.
+   */
+  | { kind: 'sit-out'; requestId: number }
+  /** "I'm back": return to `playing` from the next hand. */
+  | { kind: 'sit-in'; requestId: number };
 
 export const REQUEST_ERROR_CODES = [
   'unauthorized', 'invalid-message', 'not-identified', 'player-in-use', 'table-full',

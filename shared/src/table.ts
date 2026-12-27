@@ -10,6 +10,18 @@ export type Street = (typeof STREETS)[number];
 export const PLAYER_STATUSES = ['active', 'folded', 'all-in', 'sitting-out', 'disconnected'] as const;
 export type PlayerStatus = (typeof PLAYER_STATUSES)[number];
 
+/**
+ * Whether a seated player takes part in hands, separately from their status
+ * within one hand. `away` is not dealt in and never posts blinds. `auto-fold`
+ * is dealt in and posts blinds, but folds as soon as it is their turn.
+ */
+export const SEAT_MODES = ['playing', 'away', 'auto-fold'] as const;
+export type SeatMode = (typeof SEAT_MODES)[number];
+
+/** Who put a seat into its mode. A player can clear only `self` and `timeout`. */
+export const SEAT_MODE_REASONS = ['self', 'timeout', 'admin'] as const;
+export type SeatModeReason = (typeof SEAT_MODE_REASONS)[number];
+
 export const HAND_STATUSES = ['waiting', 'playing', 'complete'] as const;
 export type HandStatus = (typeof HAND_STATUSES)[number];
 
@@ -27,7 +39,11 @@ export interface PlayerView {
   stack: number;
   /** Chips this player has put in on the current street. */
   bet: number;
+  /** The per-hand view. `sitting-out` means the seat is `away` and not in this hand. */
   status: PlayerStatus;
+  seatMode: SeatMode;
+  /** null while the seat is `playing`. */
+  seatModeReason: SeatModeReason | null;
   cards: HoleCards;
 }
 

@@ -1,5 +1,6 @@
 import { normalizePlayerName, PLAYER_AVATARS, PLAYER_NAME_MAX_LENGTH } from '@deadpan/shared';
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { seatModeControl } from '../table/display';
 import { Table } from '../table/Table';
 import { createConnection, type ConnectTarget } from './connection';
 import styles from './Live.module.css';
@@ -11,6 +12,8 @@ interface Props {
 }
 
 const ignore = () => {};
+/** How long the seat mode button ignores taps after it changes meaning, so a double tap cannot undo itself. */
+export const SEAT_MODE_TAP_GUARD_MS = 1000;
 const reloadPage = () => window.location.reload();
 
 /** A local lobby and transport toolbar around the same snapshot-driven table as the playground. */
@@ -38,6 +41,30 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
     : state.status === 'reconnecting' ? 'Connection lost. Reconnecting…'
     : pending ? 'Waiting for server…'
     : `Connected as ${acceptedPlayer?.name}`;
+  const modeControl = snapshot ? seatModeControl(snapshot) : null;
+  // "Sit out" turns into "I'm back" in place when the server answers. A second tap
+  // meant for the old label would send the opposite request, so taps are ignored
+  // (and the button is disabled) for a moment after each flip.
+  const modeRequest = modeControl?.request ?? null;
+  const lastModeRequest = useRef(modeRequest);
+  const modeFlippedAt = useRef(Number.NEGATIVE_INFINITY);
+  const [modeSettling, setModeSettling] = useState(false);
+  if (lastModeRequest.current !== modeRequest) {
+    // A monotonic clock: a wall-clock change must not stretch or skip the guard.
+    if (lastModeRequest.current !== null && modeRequest !== null) modeFlippedAt.current = performance.now();
+    lastModeRequest.current = modeRequest;
+  }
+  useEffect(() => {
+    const wait = modeFlippedAt.current + SEAT_MODE_TAP_GUARD_MS - performance.now();
+    // Clear it here too: a timer cancelled by this effect's cleanup after the guard ran out never will.
+    if (wait <= 0) {
+      setModeSettling(false);
+      return;
+    }
+    setModeSettling(true);
+    const timer = setTimeout(() => setModeSettling(false), wait);
+    return () => clearTimeout(timer);
+  }, [modeRequest]);
   const dealLabel = snapshot?.handStatus === 'complete' ? 'Deal next hand'
     : snapshot?.handStatus === 'playing' ? 'Hand in progress' : 'Deal first hand';
 
@@ -129,7 +156,22 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
           >
             {dealLabel}
           </button>
+          {snapshot && modeControl && (
+            <button
+              className={styles.button}
+              disabled={!canRequest || modeControl.disabled || modeSettling}
+              title={modeControl.hint}
+              onClick={() => {
+                if (performance.now() - modeFlippedAt.current < SEAT_MODE_TAP_GUARD_MS) return;
+                if (modeControl.request === 'sit-out') connection.sitOut();
+                else connection.sitIn();
+              }}
+            >
+              {modeControl.label}
+            </button>
+          )}
         </div>
+        {modeControl?.notice && <p className={styles.notice} role="note">{modeControl.notice}</p>}
         <div className={styles.feedback}>
           <span role="status" className={styles.status} data-status={state.status}>{status}</span>
           <span className={styles.server}>Server: <code>{connection.url}</code></span>
@@ -190,7 +232,7 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
         <div className={styles.empty}>
           <h1>Sit down at the table</h1>
           <p>Enter your name, pick an avatar, and sit down. Open a second tab with another name to deal a hand.</p>
-          <p>Anyone can deal once at least two players with chips are seated and all of them are connected. Hands have no time limit or pre-actions.</p>
+          <p>Anyone can deal once at least two players with chips are seated, connected and not sitting out. A player who is not connected when a hand is dealt sits out until they tap “I’m back”. Hands have no time limit or pre-actions.</p>
           <p>Losing your connection does not fold a hand. The page reconnects on its own; restarting the server resets the table.</p>
         </div>
       )}
