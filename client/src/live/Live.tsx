@@ -119,7 +119,7 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
                 if (target) connection.connect(target);
               }}
             >
-              {state.stopped === 'night-over' ? 'Rejoin' : target && 'playerId' in target ? 'Reconnect' : 'Sit down'}
+              {state.stopped ? 'Rejoin' : target && 'playerId' in target ? 'Reconnect' : 'Sit down'}
             </button>
           )}
           <button
@@ -136,8 +136,8 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
         </div>
         {state.stopped && (
           <p className={styles.notice} role="status">
-            {state.stopped === 'night-over'
-              ? 'The night is over. Rejoin to start a new one.'
+            {state.stopped === 'night-over' ? 'The night is over. Rejoin to start a new one.'
+              : state.stopped === 'unreachable' ? 'Could not reach the table. Rejoin to try again.'
               : 'A new version of deadpan is available. Reload to keep playing.'}
           </p>
         )}

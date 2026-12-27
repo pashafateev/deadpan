@@ -38,10 +38,16 @@ interface ServerOptions {
   sessionSecret?: string | null;
   /** Optional custom rate limiter for POST /api/session (defaults to 10/min per IP). */
   rateLimiter?: ReturnType<typeof createRateLimiter>;
-  /** How often every WebSocket is pinged; a connection that misses two pings is dropped. */
-  pingIntervalMs?: number;
-  /** The built client's version. A hello carrying a different one is told to reload; null skips the check. */
-  buildVersion?: string | null;
+  /**
+   * Runs the heartbeat: calls `tick` every 25 seconds until the returned
+   * function is called. Replaceable so tests can fire ticks by hand.
+   */
+  heartbeatTimer?: (tick: () => void) => () => void;
+  /**
+   * The built client's version, or a function returning it, called at each
+   * hello. A hello carrying a different one is told to reload; null skips the check.
+   */
+  buildVersion?: string | null | (() => string | null);
 }
 
 function rejectUpgrade(socket: Duplex, status: 401 | 404, text: string) {
@@ -95,7 +101,11 @@ export async function startServer({
   tablePassword = null,
   sessionSecret = null,
   rateLimiter = createRateLimiter(),
-  pingIntervalMs = PING_INTERVAL_MS,
+  heartbeatTimer = (tick) => {
+    const interval = setInterval(tick, PING_INTERVAL_MS);
+    interval.unref();
+    return () => clearInterval(interval);
+  },
   buildVersion = null,
 }: ServerOptions = {}) {
   if ((tablePassword !== null) !== (sessionSecret !== null)) {
@@ -209,7 +219,10 @@ export async function startServer({
   // that never say goodbye. Pinging frees their players for a new tab and keeps
   // proxies from timing out a quiet table. Browsers answer pings by themselves.
   const missedPings = new WeakMap<WebSocket, number>();
-  const heartbeat = setInterval(() => {
+  // The page cannot see pings, so each one is followed by a heartbeat message
+  // that lets the client notice a socket that has gone quiet.
+  const HEARTBEAT = JSON.stringify({ kind: 'heartbeat' } satisfies ServerMessage);
+  const stopHeartbeat = heartbeatTimer(() => {
     for (const socket of server.clients) {
       const missed = missedPings.get(socket) ?? 0;
       if (missed >= MISSED_PINGS_ALLOWED) {
@@ -217,10 +230,11 @@ export async function startServer({
         continue;
       }
       missedPings.set(socket, missed + 1);
-      if (socket.readyState === WebSocket.OPEN) socket.ping();
+      if (socket.readyState !== WebSocket.OPEN) continue;
+      socket.ping();
+      socket.send(HEARTBEAT, (error) => { if (error) socket.terminate(); });
     }
-  }, pingIntervalMs);
-  heartbeat.unref();
+  });
   server.on('connection', (socket) => {
     socket.on('pong', () => missedPings.set(socket, 0));
     let authenticated = !authEnabled;
@@ -241,7 +255,8 @@ export async function startServer({
           // Before the password check: a page from an older build should reload,
           // not be asked for a password by JavaScript that is about to be replaced.
           // lastSeq needs no handling: every hello is answered with the latest snapshot.
-          if (buildVersion !== null && message.buildVersion !== undefined && message.buildVersion !== buildVersion) {
+          const expected = typeof buildVersion === 'function' ? buildVersion() : buildVersion;
+          if (expected !== null && message.buildVersion !== undefined && message.buildVersion !== expected) {
             sendMessage({ kind: 'error', code: 'version-mismatch', message: 'A new version is available. Reload to continue.' });
             socket.close(CLOSE_CODES.versionMismatch, 'Reload required');
             return;
@@ -303,7 +318,7 @@ export async function startServer({
     host,
     port: address.port,
     close: () => closing ??= new Promise<void>((resolve, reject) => {
-      clearInterval(heartbeat);
+      stopHeartbeat();
       for (const socket of server.clients) socket.terminate();
       server.close();
       http.close((error) => error ? reject(error) : resolve());

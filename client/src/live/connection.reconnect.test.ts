@@ -2,7 +2,10 @@ import { CLOSE_CODES } from '@deadpan/shared';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { PLAYER_ID_STORAGE_KEY, SESSION_STORAGE_KEY, type TokenStorage } from './connection';
 import { connected, playing, setup, snapshot } from './connection.test-support';
-import { STALE_AFTER_HIDDEN_MS, STABLE_CONNECTION_MS } from './reconnect';
+import {
+  ATTEMPT_TIMEOUT_MS, GIVE_UP_MS, QUIET_TIMEOUT_MS, REQUEST_TIMEOUT_MS, STALE_AFTER_HIDDEN_MS, STABLE_CONNECTION_MS,
+  STALLED_ATTEMPT_MS,
+} from './reconnect';
 
 function memoryStorage(initial: Record<string, string> = {}): TokenStorage {
   const map = new Map(Object.entries(initial));
@@ -311,5 +314,131 @@ describe('cancelling', () => {
     expect(connection.getState().status).toBe('connecting');
     vi.advanceTimersByTime(60_000);
     expect(sockets).toHaveLength(2);
+  });
+});
+
+describe('noticing a connection that died without saying so', () => {
+  test('a socket that goes quiet for longer than two server heartbeats is replaced', () => {
+    const { connection, socket, sockets } = established(playing({ seq: 3 }));
+    vi.advanceTimersByTime(QUIET_TIMEOUT_MS - STABLE_CONNECTION_MS - 1);
+    expect(connection.getState().status).toBe('connected');
+    vi.advanceTimersByTime(1);
+    expect(connection.getState()).toMatchObject({ status: 'reconnecting', error: null });
+    expect(socket.close).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(500);
+    sockets[1]!.open();
+    expect(sockets[1]!.messages()[0]).toMatchObject({ kind: 'hello', playerId: 'player-alex', lastSeq: 3 });
+  });
+
+  test('server heartbeats and table updates keep a healthy connection, and a heartbeat changes nothing on screen', () => {
+    const { connection, socket, sockets } = established(playing());
+    const before = connection.getState();
+    for (let i = 0; i < 20; i++) {
+      socket.message(i % 2 ? { kind: 'heartbeat' } : { kind: 'snapshot', snapshot: playing() });
+      vi.advanceTimersByTime(QUIET_TIMEOUT_MS - 1);
+    }
+    socket.message({ kind: 'heartbeat' });
+    expect(connection.getState().error).toBeNull();
+    expect(connection.getState().status).toBe('connected');
+    expect(connection.getState().snapshot).toEqual(before.snapshot);
+    expect(sockets).toHaveLength(1);
+  });
+
+  test('a heartbeat before the join reply is ignored rather than taken for the reply', () => {
+    const { connection, sockets } = setup();
+    connection.connect({ name: 'Alex', avatar: '🦊' });
+    sockets[0]!.open();
+    sockets[0]!.message({ kind: 'heartbeat' });
+    expect(connection.getState().status).toBe('joining');
+  });
+
+  test('a request the server never answers is treated as a lost connection', () => {
+    const { connection, sockets } = established(playing());
+    expect(connection.act({ kind: 'call' }, 1)).toBe(true);
+    vi.advanceTimersByTime(REQUEST_TIMEOUT_MS - 1);
+    expect(connection.getState().pending).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(connection.getState()).toMatchObject({ status: 'reconnecting', pending: null });
+    vi.advanceTimersByTime(500);
+    expect(sockets).toHaveLength(2);
+  });
+
+  test('an answered request does not trip the timeout later', () => {
+    const { connection, socket, sockets } = established(playing());
+    connection.act({ kind: 'call' }, 1);
+    socket.message({ kind: 'snapshot', snapshot: playing({ seq: 2 }), replyTo: 1 });
+    vi.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+    expect(connection.getState().status).toBe('connected');
+    connection.act({ kind: 'call' }, 2);
+    socket.message({ kind: 'error', code: 'stale-state', message: 'Changed.', replyTo: 2 });
+    vi.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+    expect(connection.getState().status).toBe('connected');
+    expect(sockets).toHaveLength(1);
+  });
+});
+
+describe('attempts that hang', () => {
+  test.each([
+    ['never opens', () => {}],
+    ['opens but never answers hello', (socket: ReturnType<typeof connected>['socket']) => socket.open()],
+  ])('a reconnect attempt that %s is abandoned after the attempt timeout and retried', (_name, hang) => {
+    const { connection, socket, sockets } = established();
+    socket.closed();
+    vi.advanceTimersByTime(500);
+    hang(sockets[1]!);
+    vi.advanceTimersByTime(ATTEMPT_TIMEOUT_MS - 1);
+    expect(sockets[1]!.close).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(sockets[1]!.close).toHaveBeenCalledTimes(1);
+    expect(connection.getState().status).toBe('reconnecting');
+    vi.advanceTimersByTime(1000);
+    expect(sockets).toHaveLength(3);
+  });
+
+  test('a hand-started connection that hangs is reported after the attempt timeout', () => {
+    const { connection, sockets } = setup();
+    connection.connect({ name: 'Alex', avatar: '🦊' });
+    vi.advanceTimersByTime(ATTEMPT_TIMEOUT_MS);
+    expect(connection.getState()).toMatchObject({ status: 'disconnected', error: { code: 'connection-error' } });
+    expect(sockets[0]!.close).toHaveBeenCalledTimes(1);
+  });
+
+  test('coming back to the page restarts a stalled attempt instead of waiting for it', () => {
+    const { socket, sockets, page } = established();
+    socket.closed();
+    vi.advanceTimersByTime(500);
+    page.emit('visible');
+    expect(sockets).toHaveLength(2);
+    vi.advanceTimersByTime(STALLED_ATTEMPT_MS);
+    page.emit('visible');
+    expect(sockets).toHaveLength(3);
+    expect(sockets[1]!.close).toHaveBeenCalledTimes(1);
+    // The replaced attempt's timeout must not fire against the new one.
+    vi.advanceTimersByTime(ATTEMPT_TIMEOUT_MS - 1);
+    expect(sockets[2]!.close).not.toHaveBeenCalled();
+  });
+});
+
+describe('giving up', () => {
+  test('after five minutes without the server it stops and offers Rejoin; returning to the page tries again', () => {
+    const { connection, socket, sockets, page } = established(playing({ seq: 5 }));
+    socket.closed();
+    for (let waited = 0; waited < GIVE_UP_MS + 20_000 && connection.getState().status === 'reconnecting'; waited += 250) {
+      vi.advanceTimersByTime(250);
+      const latest = sockets.at(-1)!;
+      if (latest.close.mock.calls.length === 0 && latest.readyState === 0) latest.fail();
+    }
+    expect(connection.getState()).toMatchObject({ status: 'disconnected', stopped: 'unreachable', error: null });
+    expect(connection.getState().snapshot?.seq).toBe(5);
+    const count = sockets.length;
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(sockets).toHaveLength(count);
+
+    page.emit('visible');
+    expect(sockets).toHaveLength(count + 1);
+    expect(connection.getState()).toMatchObject({ status: 'reconnecting', stopped: null });
+    sockets.at(-1)!.open();
+    sockets.at(-1)!.message({ kind: 'snapshot', snapshot: playing({ seq: 6 }) });
+    expect(connection.getState()).toMatchObject({ status: 'connected', stopped: null });
   });
 });

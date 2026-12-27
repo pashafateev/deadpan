@@ -5,7 +5,7 @@ import {
 import { tableControls } from '../table/display';
 import { readServerMessage } from './messages';
 import {
-  classifyLoss, reconnectStep, STALE_AFTER_HIDDEN_MS,
+  ATTEMPT_TIMEOUT_MS, classifyLoss, QUIET_TIMEOUT_MS, reconnectStep, REQUEST_TIMEOUT_MS, STALE_AFTER_HIDDEN_MS,
   type ReconnectEvent, type ReconnectState,
 } from './reconnect';
 
@@ -40,8 +40,11 @@ export interface ConnectionState {
   pending: { kind: 'deal' | 'act'; expectedSeq: number; requestId: number } | null;
   error: ConnectionError | null;
   authRequired: boolean;
-  /** Why reconnecting stopped for good: the night ended (offer Rejoin) or this page is out of date (offer Reload). */
-  stopped: 'night-over' | 'reload' | null;
+  /**
+   * Why reconnecting stopped: the night ended or the server stayed unreachable
+   * (offer Rejoin), or this page is out of date (offer Reload).
+   */
+  stopped: 'night-over' | 'reload' | 'unreachable' | null;
 }
 
 export type LifecycleEvent = 'hidden' | 'visible' | 'online';
@@ -195,6 +198,10 @@ export function createConnection(options: {
   let phase: 'closed' | 'connecting' | 'joining' | 'open' = 'closed';
   let machine: ReconnectState = { phase: 'idle' };
   let timer: ReturnType<typeof setTimeout> | null = null;
+  /** Guards the current socket: the attempt timeout while it opens, the quiet timeout once joined. */
+  let socketTimer: ReturnType<typeof setTimeout> | null = null;
+  let requestTimer: ReturnType<typeof setTimeout> | null = null;
+  let attemptStartedAt = 0;
   let stopListening: (() => void) | null = null;
   let connectedAt = 0;
   let hiddenAt: number | null = null;
@@ -207,10 +214,18 @@ export function createConnection(options: {
     listeners.forEach((listener) => listener());
   };
 
+  const clearRequestTimer = () => {
+    if (requestTimer !== null) clearTimeout(requestTimer);
+    requestTimer = null;
+  };
+
   const releaseSocket = () => {
     const previous = socket;
     socket = null;
     phase = 'closed';
+    if (socketTimer !== null) clearTimeout(socketTimer);
+    socketTimer = null;
+    clearRequestTimer();
     if (!previous) return;
     previous.onopen = previous.onmessage = previous.onerror = previous.onclose = null;
     try {
@@ -256,7 +271,7 @@ export function createConnection(options: {
     const uptimeMs = phase === 'open' ? Date.now() - connectedAt : 0;
     releaseSocket();
     const outcome = classifyLoss({ closeCode: cause.closeCode, errorCode: cause.error?.code });
-    const effect = step({ type: 'lost', outcome, uptimeMs });
+    const effect = step({ type: 'lost', outcome, uptimeMs, hidden: hiddenAt !== null });
     if (effect.kind === 'schedule') {
       timer = setTimeout(() => {
         timer = null;
@@ -266,8 +281,13 @@ export function createConnection(options: {
       update({ status: 'reconnecting', pending: null, error: null });
       return;
     }
-    ignoreLifecycle();
     const patch: Partial<ConnectionState> = { status: 'disconnected', pending: null };
+    if (machine.phase === 'stopped' && machine.reason === 'unreachable') {
+      // Keep listening to the page: coming back to it is worth one more try.
+      update({ ...patch, error: null, stopped: 'unreachable' });
+      return;
+    }
+    ignoreLifecycle();
     if (outcome === 'unauthorized') {
       sessionToken = null;
       clearStorage(storage, SESSION_STORAGE_KEY);
@@ -312,6 +332,7 @@ export function createConnection(options: {
   const open = (target: ConnectTarget, visible: boolean) => {
     releaseSocket();
     phase = 'connecting';
+    attemptStartedAt = Date.now();
     let current: LiveSocket;
     try {
       current = createSocket(url);
@@ -320,6 +341,16 @@ export function createConnection(options: {
       return;
     }
     socket = current;
+    /** (Re)arms the one timer watching this socket; when it fires the socket is given up as lost. */
+    const watch = (ms: number) => {
+      if (socketTimer !== null) clearTimeout(socketTimer);
+      socketTimer = setTimeout(() => {
+        socketTimer = null;
+        if (socket === current) lose();
+      }, ms);
+    };
+    // A connect or hello that hangs must not block the next attempt.
+    watch(ATTEMPT_TIMEOUT_MS);
 
     // Identity checks protect against events already queued before detaching
     // handlers from a replaced, disconnected, or disposed socket.
@@ -348,13 +379,21 @@ export function createConnection(options: {
         lose({ error: INVALID_RESPONSE });
         return;
       }
+      // Browsers hide the server's pings from the page, so the server also sends
+      // a heartbeat message. Anything heard proves the socket alive; silence
+      // past the quiet timeout means it died without a close event.
+      if (phase === 'open') watch(QUIET_TIMEOUT_MS);
+      if (message.kind === 'heartbeat') return;
       if (message.kind === 'error') {
         const error = { code: message.code, message: message.message };
         if (phase === 'joining' || message.code === 'unauthorized' || message.code === 'version-mismatch'
           || message.code === 'unknown-player') {
           lose({ error });
         } else if (state.pending) {
-          if (message.replyTo === state.pending.requestId) update({ error, pending: null });
+          if (message.replyTo === state.pending.requestId) {
+            clearRequestTimer();
+            update({ error, pending: null });
+          }
         } else if (message.replyTo === undefined) update({ error });
         return;
       }
@@ -371,6 +410,7 @@ export function createConnection(options: {
       }
       const initial = phase === 'joining';
       const acknowledged = state.pending !== null && message.replyTo === state.pending.requestId;
+      if (acknowledged) clearRequestTimer();
       // The reply to hello replaces whatever is on screen, even with a lower
       // revision: a restarted server starts counting again. Missed revisions are
       // skipped, not replayed.
@@ -382,6 +422,7 @@ export function createConnection(options: {
         phase = 'open';
         connectedAt = Date.now();
         step({ type: 'joined' });
+        watch(QUIET_TIMEOUT_MS);
       }
       writeStorage(storage, PLAYER_ID_STORAGE_KEY, me.id);
       writeStorage(storage, AVATAR_STORAGE_KEY, me.avatar);
@@ -424,10 +465,11 @@ export function createConnection(options: {
     // network changes, so after a long absence it is replaced, not trusted.
     const stale = event === 'online' || (hiddenAt !== null && Date.now() - hiddenAt >= STALE_AFTER_HIDDEN_MS);
     hiddenAt = null;
-    if (step({ type: 'wake', stale }).kind !== 'open') return;
+    const attemptAgeMs = phase === 'connecting' || phase === 'joining' ? Date.now() - attemptStartedAt : undefined;
+    if (step({ type: 'wake', stale, attemptAgeMs }).kind !== 'open') return;
     if (state.status !== 'reconnecting') {
       releaseSocket();
-      update({ status: 'reconnecting', pending: null, error: null });
+      update({ status: 'reconnecting', pending: null, error: null, stopped: null });
     }
     resume();
   };
@@ -495,7 +537,13 @@ export function createConnection(options: {
     }
     const requestId = ++requestCounter;
     update({ pending: { kind: message.kind, expectedSeq: message.expectedSeq, requestId }, error: null });
-    return send({ ...message, requestId });
+    if (!send({ ...message, requestId })) return false;
+    clearRequestTimer();
+    requestTimer = setTimeout(() => {
+      requestTimer = null;
+      if (state.pending?.requestId === requestId) lose();
+    }, REQUEST_TIMEOUT_MS);
+    return true;
   };
 
   return {

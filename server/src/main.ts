@@ -29,7 +29,7 @@ async function main() {
       port: config.port,
       db,
       staticDir,
-      buildVersion: readBuildVersion(staticDir),
+      buildVersion: () => readBuildVersion(staticDir),
       allowedOrigins: config.allowedOrigins,
       production: config.production,
       tablePassword: config.tablePassword,

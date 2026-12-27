@@ -82,6 +82,25 @@ describe('live screen markup', () => {
     expect(createSocket).toHaveBeenCalledTimes(1);
   });
 
+  test('after giving up on an unreachable server, says so and offers Rejoin', () => {
+    vi.useFakeTimers();
+    try {
+      const { connection, socket, sockets } = connected(playing());
+      socket.closed();
+      for (let i = 0; i < 2000 && connection.getState().status === 'reconnecting'; i++) {
+        vi.advanceTimersByTime(250);
+        const latest = sockets.at(-1)!;
+        if (latest.close.mock.calls.length === 0) latest.fail();
+      }
+      const html = renderToStaticMarkup(<Live connection={connection} />);
+      expect(html).toContain('Could not reach the table.');
+      expect(html).toContain('>Rejoin</button>');
+      expect(html).toContain('Read-only view');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test('after a deploy, asks for a reload and offers no way to reconnect with the old page', () => {
     const { connection, socket } = connected(playing());
     socket.message({ kind: 'error', code: 'version-mismatch', message: 'A new version is available.' });

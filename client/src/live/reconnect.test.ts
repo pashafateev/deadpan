@@ -1,14 +1,15 @@
 import { CLOSE_CODES } from '@deadpan/shared';
 import { describe, expect, test } from 'vitest';
 import {
-  backoffDelay, classifyLoss, IN_USE_GIVE_UP_MS, reconnectStep, STABLE_CONNECTION_MS,
+  backoffDelay, classifyLoss, GIVE_UP_HIDDEN_MS, GIVE_UP_MS, IN_USE_GIVE_UP_MS, reconnectStep,
+  STABLE_CONNECTION_MS, STALLED_ATTEMPT_MS,
   type ReconnectEvent, type ReconnectState,
 } from './reconnect';
 
 const run = (state: ReconnectState, ...events: ReconnectEvent[]) =>
   events.reduce((current, event) => reconnectStep(current.state, event), { state, effect: { kind: 'none' } } as ReturnType<typeof reconnectStep>);
-const lost = (outcome: Extract<ReconnectEvent, { type: 'lost' }>['outcome'], uptimeMs = 0): ReconnectEvent =>
-  ({ type: 'lost', outcome, uptimeMs });
+const lost = (outcome: Extract<ReconnectEvent, { type: 'lost' }>['outcome'], uptimeMs = 0, hidden = false): ReconnectEvent =>
+  ({ type: 'lost', outcome, uptimeMs, hidden });
 const CONNECTED: ReconnectState = { phase: 'connected', attempt: 0 };
 
 describe('backoff schedule', () => {
@@ -146,9 +147,63 @@ describe('reconnect state machine', () => {
   });
 
   test('an ordinary failure between player-in-use replies starts the in-use allowance again', () => {
-    const state: ReconnectState = { phase: 'attempting', attempt: 9, inUseWaitedMs: IN_USE_GIVE_UP_MS - 1 };
+    const state: ReconnectState = { phase: 'attempting', attempt: 9, inUseWaitedMs: IN_USE_GIVE_UP_MS - 1, waitedMs: 0 };
     const reset = run(state, lost('retry'), { type: 'timer' }, lost('in-use'));
     expect(reset.state).toMatchObject({ phase: 'waiting', inUseWaitedMs: 10_000 });
+  });
+
+  /** Fails every attempt and returns how long the machine waited in total before stopping. */
+  const failUntilStopped = (hidden: boolean) => {
+    let step = reconnectStep(CONNECTED, lost('retry', 60_000, hidden));
+    let waited = 0;
+    for (let attempts = 0; step.state.phase === 'waiting'; attempts++) {
+      if (step.effect.kind !== 'schedule') throw new Error('expected a scheduled retry');
+      waited += step.effect.delayMs;
+      expect(attempts).toBeLessThan(100);
+      step = run(step.state, { type: 'timer' }, lost('retry', 0, hidden));
+    }
+    return { state: step.state, waited };
+  };
+
+  test('gives up after five minutes of continuous failure, so a forgotten tab stops knocking', () => {
+    const { state, waited } = failUntilStopped(false);
+    expect(state).toEqual({ phase: 'stopped', reason: 'unreachable' });
+    expect(GIVE_UP_MS).toBe(5 * 60_000);
+    expect(waited).toBeGreaterThanOrEqual(GIVE_UP_MS);
+    expect(waited).toBeLessThan(GIVE_UP_MS + 10_000);
+  });
+
+  test('gives up sooner, after two minutes, while the page is hidden', () => {
+    const { state, waited } = failUntilStopped(true);
+    expect(state).toEqual({ phase: 'stopped', reason: 'unreachable' });
+    expect(GIVE_UP_HIDDEN_MS).toBe(2 * 60_000);
+    expect(waited).toBeGreaterThanOrEqual(GIVE_UP_HIDDEN_MS);
+    expect(waited).toBeLessThan(GIVE_UP_HIDDEN_MS + 10_000);
+  });
+
+  test('a success in between starts the give-up allowance again', () => {
+    const almost: ReconnectState = { phase: 'attempting', attempt: 20, inUseWaitedMs: 0, waitedMs: GIVE_UP_MS - 1 };
+    expect(reconnectStep(almost, lost('retry')).state.phase).toBe('waiting');
+    const rejoined = run(almost, { type: 'joined' }, lost('retry', 60_000));
+    expect(rejoined.state).toEqual({ phase: 'waiting', attempt: 0, inUseWaitedMs: 0, waitedMs: 500 });
+  });
+
+  test('after giving up, only a wake-up or the user tries again', () => {
+    const gaveUp: ReconnectState = { phase: 'stopped', reason: 'unreachable' };
+    expect(reconnectStep(gaveUp, { type: 'timer' })).toEqual({ state: gaveUp, effect: { kind: 'none' } });
+    const woken = reconnectStep(gaveUp, { type: 'wake', stale: false });
+    expect(woken).toEqual({ state: { phase: 'attempting', attempt: 0, inUseWaitedMs: 0, waitedMs: 0 }, effect: { kind: 'open' } });
+    expect(reconnectStep(gaveUp, { type: 'connect' })).toEqual({ state: { phase: 'manual' }, effect: { kind: 'open' } });
+  });
+
+  test('a wake-up restarts an attempt that has stalled, but leaves a fresh one alone', () => {
+    const attempting = run(CONNECTED, lost('retry', 60_000), { type: 'timer' }).state;
+    expect(reconnectStep(attempting, { type: 'wake', stale: false, attemptAgeMs: STALLED_ATTEMPT_MS - 1 }))
+      .toEqual({ state: attempting, effect: { kind: 'none' } });
+    expect(reconnectStep(attempting, { type: 'wake', stale: false, attemptAgeMs: STALLED_ATTEMPT_MS }))
+      .toEqual({ state: attempting, effect: { kind: 'open' } });
+    // A hand-started connection is the user's to restart.
+    expect(reconnectStep({ phase: 'manual' }, { type: 'wake', stale: true, attemptAgeMs: 60_000 }).effect).toEqual({ kind: 'none' });
   });
 
   test('the user disconnecting cancels everything from any state', () => {

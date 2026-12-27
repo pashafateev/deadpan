@@ -30,7 +30,9 @@ export type RequestErrorCode = (typeof REQUEST_ERROR_CODES)[number];
  * Handshake and unsolicited table/presence messages have no replyTo. */
 export type ServerMessage =
   | { kind: 'snapshot'; snapshot: TableSnapshot; replyTo?: number }
-  | { kind: 'error'; code: RequestErrorCode; message: string; replyTo?: number };
+  | { kind: 'error'; code: RequestErrorCode; message: string; replyTo?: number }
+  /** Sent on every server ping (#11) so the page can tell a live socket from a silently dead one. */
+  | { kind: 'heartbeat' };
 
 /**
  * WebSocket close codes that tell the client to stop reconnecting (#11).
@@ -40,3 +42,9 @@ export type ServerMessage =
  * - `versionMismatch`: the client's build differs from the server's; ask for a reload.
  */
 export const CLOSE_CODES = { unauthorized: 4401, nightOver: 4410, versionMismatch: 4426 } as const;
+
+/** The one rule for a build version, shared by the client build, the hello parser and the server's reader. */
+export const BUILD_VERSION_PATTERN = /^[A-Za-z0-9._+-]{1,64}$/;
+export function isValidBuildVersion(value: unknown): value is string {
+  return typeof value === 'string' && BUILD_VERSION_PATTERN.test(value);
+}

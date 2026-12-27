@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { resolveBuildVersion } from './src/buildVersion';
 
 // The game server's port; `PORT=3002 pnpm dev` moves both the server and this proxy.
 const serverPort = process.env.PORT ?? '3001';
@@ -12,16 +13,20 @@ if (Number(serverPort) === vitePort) {
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 /**
- * Stamps a production build with a version: BUILD_VERSION if set, otherwise the
- * build time. The client sends it in hello, and the server reads the same value
+ * Stamps a production build with a version (see `resolveBuildVersion`). The client sends it in hello, and the server reads the same value
  * from `dist/version.json`, so a page left open across a deploy is told to
  * reload. The dev server has no version and the server skips the check.
  */
-function buildVersionPlugin(version: string): Plugin {
+function buildVersionPlugin(): Plugin {
+  let version = '';
   return {
     name: 'deadpan-build-version',
     apply: 'build',
-    config: () => ({ define: { 'import.meta.env.VITE_BUILD_VERSION': JSON.stringify(version) } }),
+    config: () => {
+      // Resolved here, not at load, so only a production build can fail on a bad BUILD_VERSION.
+      version = resolveBuildVersion(process.env.BUILD_VERSION, Date.now());
+      return { define: { 'import.meta.env.VITE_BUILD_VERSION': JSON.stringify(version) } };
+    },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'version.json', source: `${JSON.stringify({ buildVersion: version })}\n` });
     },
@@ -29,7 +34,7 @@ function buildVersionPlugin(version: string): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), buildVersionPlugin(process.env.BUILD_VERSION?.trim() || `b${Date.now().toString(36)}`)],
+  plugins: [react(), buildVersionPlugin()],
   server: {
     port: vitePort,
     // Listen on the local network too, so the playground can be opened from a phone.
