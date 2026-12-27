@@ -163,6 +163,19 @@ a shared password.
   allowed by default; the origin must be listed. `VITE_SERVER_URL` may be given
   as http(s) or ws(s), and from an HTTPS page `ws://` is upgraded to `wss://`
   except for loopback.
+- **Docker image (#12):** one multi-stage image on `node:26-slim`. The build
+  stage installs with pnpm (through corepack, which Node 26 images no longer
+  bundle) and builds client and server; the runtime stage holds only
+  `server/dist/index.js`, the server's two production dependencies (from
+  `pnpm deploy --prod`) and `client/dist`, laid out under `/app` as in the repo
+  because the server finds the client at `../../client/dist`. The image sets
+  `NODE_ENV=production`, `PORT=8080` and `DATA_DIR=/data`; the three secrets
+  (`TABLE_PASSWORD`, `SESSION_SECRET`, `ALLOWED_ORIGINS`) come from the host.
+  The server runs as the unprivileged `node` user: a small entrypoint, started
+  as root, gives `DATA_DIR` to `node` and drops privileges, because mounted
+  volumes (Docker bind mounts, Fly volumes in #13) arrive owned by root.
+  `scripts/docker-smoke.sh` is the check, run by `.github/workflows/docker.yml`
+  on every pull request.
 
 ## Architecture direction
 

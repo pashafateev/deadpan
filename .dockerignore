@@ -1,0 +1,17 @@
+# Keep the build context to what `pnpm build` needs.
+.git
+.github
+.claude
+.agents
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+.data
+.env
+.env.*
+.DS_Store
+docs
+openspec
+*.md
