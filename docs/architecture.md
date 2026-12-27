@@ -114,7 +114,8 @@ This is memory compaction, not persistent recovery.
 - Only the acting viewer gets `legalActions`. Street-total raises and stack-capped
   calls come from the engine. `preActionsEnabled` is false on the live table and
   `preAction` is null; the playground retains its advance-action controls.
-- Both players must be connected and funded to deal manually. Completed hands
+- A manual deal needs two funded players who are connected and not sitting
+  out; an absent player sits out as `away` (seat modes, #8). Completed hands
   remain visible until another deal, which preserves stacks and moves the button.
   A bust stops further dealing; restart the development server to reset.
 - All-in runouts and settlement happen through the engine without artificial

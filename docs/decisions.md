@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated 2026-12-26.
+Last updated 2026-12-27.
 
 ## What deadpan is
 
@@ -112,8 +112,31 @@ a shared password.
   PIN, resuming as them must require a token carrying that `playerId` (#16).
 - **Dealing with dynamic seats (#6):** a deal needs at least two players with
   chips and every one of them connected, because the engine deals in every
-  funded seat and nothing times out a missing player yet. Seat modes (#8) will
-  deal disconnected players out as `away` instead.
+  funded seat and nothing times out a missing player yet. Replaced by seat
+  modes (#8), below.
+- **Seat modes (#8):** whether a seated player takes part in hands is a seat
+  mode, separate from their status within a hand: `playing`, `away` (no cards,
+  no blinds) or `auto-fold` (dealt in, posts blinds, folds as soon as it is
+  their turn, even when a check is free). Each mode other than `playing` has a
+  reason: `self`, `timeout` or `admin`. A player can sit out and come back, and
+  can clear only modes set by `self` or `timeout`. Sitting out during a hand
+  takes effect at the next deal. Coming back deals the player in from the next
+  hand with no missed blind to post; revisit if people dodge blinds.
+- **Dealing with absent players (#8):** a player who is not connected when a
+  hand is dealt becomes `away` with reason `timeout` and is not dealt in. A
+  deal needs at least two players with chips who are not `away`; otherwise it
+  is refused and nothing changes.
+- **Coming back needs a tap (#8, provisional):** reconnecting does not clear
+  `away`; the player taps "I'm back", whether they sat out themselves, were
+  absent at a deal, or (later) missed a turn. It is one rule for every way of
+  becoming away, and the architect may change it: with automatic reconnect
+  (#11) a short network drop at the moment of a deal leaves a player sitting
+  out until they notice. The rule is one function, `modeAfterReconnect` in
+  `server/src/seatModes.ts`.
+- **Seat modes use the library's sit-out flag (#8):** the rules library decides
+  what sitting out means for cards, blinds and the button. We only tell it
+  which seats are out before each deal, and fold on behalf of `auto-fold`
+  seats. Its button rule with empty or away seats is an open problem (#43).
 - **Table settings (#7):** the rules a night is played under are one
   `TableSettings` object: small blind, big blind, starting stack, max seats,
   turn time, and time bank. The launch defaults are 5/10 blinds, 1,000 chips,
