@@ -42,8 +42,8 @@ in the same PR as the change.
 - **Not built:** seat modes (#8), live table save/restore (#9),
   end of night (#10), timers/pre-actions, event playback, deployment
   (#12/#13), and sleep/wake.
-- **Checks in this worktree:** `pnpm test` passes 500 tests in 27 files
-  (239 client, 261 server);
+- **Checks in this worktree:** `pnpm test` passes 524 tests in 28 files
+  (239 client, 285 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs

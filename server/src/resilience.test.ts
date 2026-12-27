@@ -5,6 +5,7 @@ import { signSessionToken } from './auth';
 import { TableRoom } from './room';
 import { startServer } from './server';
 import { seededRandom } from './engine/test-fixtures';
+import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -25,7 +26,7 @@ function manualHeartbeat() {
 
 async function start(options: Partial<Parameters<typeof startServer>[0]> = {}) {
   const server = await startServer({
-    port: 0, room: new TableRoom({ maxSeats: 2, randomProvider: seededRandom() }), ...options,
+    port: 0, room: new TableRoom({ settings: { ...DEFAULT_TABLE_SETTINGS, maxSeats: 2 }, randomProvider: seededRandom() }), ...options,
   });
   cleanups.push(server.close);
   return server;
