@@ -18,7 +18,7 @@ function contractTable(stacks: number[], seats = stacks.map((_, seat) => seat)) 
   const engine = new PokerEngine({ ...config, randomProvider: seededRandom() });
   const players = stacks.map((stack, index) => ({ seat: seats[index]!, id: `p${seats[index]}`, name: `Player ${seats[index]}`, stack }));
   players.forEach((player) => engine.sit(player.seat, player.id, player.name, player.stack));
-  const adapter = new EngineAdapter(players, { maxSeats: config.maxPlayers, randomProvider: seededRandom() });
+  const adapter = new EngineAdapter(players, { smallBlind: config.smallBlind, bigBlind: config.bigBlind, maxSeats: config.maxPlayers, randomProvider: seededRandom() });
   expect(engine.validate({ type: A.DEAL }).valid).toBe(true);
   const dealPreview = engine.optimisticAct({ type: A.DEAL });
   engine.deal();

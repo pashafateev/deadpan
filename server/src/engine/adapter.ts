@@ -1,7 +1,7 @@
 import { ActionType, PlayerStatus as EngineStatus, PokerEngine, Street as EngineStreet } from '@pokertools/engine';
 import type { Action } from '@pokertools/engine';
 import { RANKS, SUITS } from '@deadpan/shared';
-import type { Card, LegalActions, PlayerAction, PlayerView, Street, TableSnapshot, Winner } from '@deadpan/shared';
+import type { Card, LegalActions, PlayerAction, PlayerView, Street, TableSettings, TableSnapshot, Winner } from '@deadpan/shared';
 
 export interface EnginePlayer {
   id: string;
@@ -10,9 +10,8 @@ export interface EnginePlayer {
   stack: number;
 }
 
-export interface EngineOptions {
-  blinds?: { small: number; big: number };
-  maxSeats?: number;
+/** The table settings the rules library needs, so a caller can pass a whole `TableSettings`. */
+export interface EngineOptions extends Pick<TableSettings, 'smallBlind' | 'bigBlind' | 'maxSeats'> {
   /** Test injection only; the running server always uses secure default randomness. */
   randomProvider?: () => number;
 }
@@ -43,12 +42,11 @@ export class EngineAdapter {
   private smallBlindSeat: number | null = null;
   private lastBettingStreet: Street | null = null;
 
-  constructor(players: readonly EnginePlayer[] = [], options: EngineOptions = {}) {
-    const blinds = options.blinds ?? { small: 5, big: 10 };
+  constructor(players: readonly EnginePlayer[], options: EngineOptions) {
     this.engine = new PokerEngine({
-      smallBlind: blinds.small,
-      bigBlind: blinds.big,
-      maxPlayers: options.maxSeats ?? Math.max(2, ...players.map((player) => player.seat + 1)),
+      smallBlind: options.smallBlind,
+      bigBlind: options.bigBlind,
+      maxPlayers: options.maxSeats,
       randomProvider: options.randomProvider,
       validateIntegrity: true,
       rakePercent: 0,

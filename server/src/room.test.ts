@@ -5,6 +5,9 @@ import { getPlayerById } from './players';
 import { TableRoom, type Connection } from './room';
 import { EngineAdapter } from './engine/adapter';
 import { ACES_BOARD, riggedRandom, seededRandom } from './engine/test-fixtures';
+import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
+
+const seats = (maxSeats: number) => ({ ...DEFAULT_TABLE_SETTINGS, maxSeats });
 
 type Intent = Extract<ClientMessage, { kind: 'hello' }>
   | Omit<Extract<ClientMessage, { kind: 'deal' }>, 'requestId'>
@@ -21,7 +24,7 @@ function client() {
   return { connection, messages, close, snapshot, last: () => messages.at(-1) };
 }
 function fixture(options: ConstructorParameters<typeof TableRoom>[0] = {}) {
-  const room = new TableRoom({ maxSeats: 2, randomProvider: seededRandom(), ...options });
+  const room = new TableRoom({ settings: seats(2), randomProvider: seededRandom(), ...options });
   const a = client();
   const b = client();
   let requestId = 0;
@@ -50,7 +53,7 @@ describe('TableRoom', () => {
   test('matching an existing name (case/NFKC) continues as the same playerId, updates avatar, and never seats twice', () => {
     const db = openDb(':memory:');
     try {
-      const room = new TableRoom({ db, maxSeats: 4 });
+      const room = new TableRoom({ db, settings: seats(4) });
       const a = client();
       room.receive(a.connection, { kind: 'hello', name: 'Mike', avatar: '🦊' });
       const mikeId = a.snapshot().seats[0]!.player!.id;
@@ -100,8 +103,65 @@ describe('TableRoom', () => {
     expect(resumed.snapshot().seats[0]?.player).toMatchObject({ id: alexId, name: 'Alex', avatar: '🦉' });
   });
 
+  test('the room takes blinds, starting stacks, and seat count from the settings it is given', () => {
+    const settings = { ...DEFAULT_TABLE_SETTINGS, smallBlind: 25, bigBlind: 50, startingStack: 5000, maxSeats: 3 };
+    const { room, a, b, deal, act } = fixture({ settings });
+    expect(a.snapshot()).toMatchObject({ maxSeats: 3, blinds: { small: 25, big: 50 } });
+    expect(a.snapshot().seats).toHaveLength(3);
+    expect(a.snapshot().seats.map((seat) => seat.player?.stack ?? null)).toEqual([5000, 5000, null]);
+
+    const c = client(); const d = client();
+    room.receive(c.connection, { kind: 'hello', name: 'Casey', avatar: '🐻' });
+    expect(c.snapshot().seats[2]?.player?.stack).toBe(5000);
+    room.receive(d.connection, { kind: 'hello', name: 'Drew', avatar: '🐸' });
+    expect(d.last()).toMatchObject({ kind: 'error', code: 'table-full' });
+
+    // Three-handed: seat 0 has the button, seat 1 posts 25, seat 2 posts 50.
+    deal();
+    expect(a.snapshot()).toMatchObject({
+      buttonSeat: 0, smallBlindSeat: 1, bigBlindSeat: 2, blinds: { small: 25, big: 50 }, currentBet: 50,
+      legalActions: { callAmount: 50, minRaiseTo: 100, maxRaiseTo: 5000 },
+    });
+    expect(a.snapshot().seats.map((seat) => seat.player?.bet)).toEqual([0, 25, 50]);
+    expect(a.snapshot().seats.map((seat) => seat.player?.stack)).toEqual([5000, 4975, 4950]);
+    act(a, { kind: 'fold' }); act(b, { kind: 'fold' });
+    expect(a.snapshot()).toMatchObject({ handStatus: 'complete', winners: [{ seat: 2, amount: 50 }] });
+    expect(a.snapshot().seats.map((seat) => seat.player?.stack)).toEqual([5000, 4975, 5025]);
+
+    // The next hand moves the button and still posts the configured blinds.
+    deal();
+    expect(a.snapshot()).toMatchObject({ buttonSeat: 1, smallBlindSeat: 2, bigBlindSeat: 0 });
+    expect(a.snapshot().seats.map((seat) => seat.player?.bet)).toEqual([50, 0, 25]);
+    expect(a.snapshot().seats.map((seat) => seat.player?.stack)).toEqual([4950, 4975, 5000]);
+  });
+
+  test('the room refuses settings that fail validation', () => {
+    expect(() => new TableRoom({ settings: { ...DEFAULT_TABLE_SETTINGS, bigBlind: 5 } })).toThrow(/bigBlind must be above smallBlind/);
+  });
+
+  test('the room copies its settings, so a caller changing its object later cannot alter the table', () => {
+    const settings = { ...DEFAULT_TABLE_SETTINGS, maxSeats: 2, startingStack: 5000 };
+    const room = new TableRoom({ settings });
+    const a = client(); const b = client(); const c = client();
+    room.receive(a.connection, { kind: 'hello', name: 'Alex', avatar: '🦊' });
+    settings.maxSeats = 9;
+    settings.startingStack = 20;
+    room.receive(b.connection, { kind: 'hello', name: 'Sam', avatar: '🐼' });
+    expect(b.snapshot().seats.map((seat) => seat.player?.stack)).toEqual([5000, 5000]);
+    room.receive(c.connection, { kind: 'hello', name: 'Casey', avatar: '🐻' });
+    expect(c.last()).toMatchObject({ kind: 'error', code: 'table-full' });
+  });
+
+  test('without settings the room uses the defaults', () => {
+    const room = new TableRoom();
+    const a = client();
+    room.receive(a.connection, { kind: 'hello', name: 'Alex', avatar: '🦊' });
+    expect(a.snapshot()).toMatchObject({ maxSeats: 9, blinds: { small: 5, big: 10 } });
+    expect(a.snapshot().seats[0]?.player?.stack).toBe(1000);
+  });
+
   test('a manual deal needs at least two connected funded players; another join does not reset anything', () => {
-    const room = new TableRoom({ maxSeats: 2 });
+    const room = new TableRoom({ settings: seats(2) });
     const a = client(); const b = client();
     room.receive(a.connection, { kind: 'hello', name: 'Alex', avatar: '🦊' });
     room.receive(a.connection, { kind: 'deal', expectedSeq: 0, requestId: 1 });
@@ -114,7 +174,7 @@ describe('TableRoom', () => {
   });
 
   test('a disconnected seated player with chips blocks the deal until they return', () => {
-    const room = new TableRoom({ maxSeats: 3 });
+    const room = new TableRoom({ settings: seats(3) });
     const a = client(); const b = client(); const c = client();
     room.receive(a.connection, { kind: 'hello', name: 'Alex', avatar: '🦊' });
     room.receive(b.connection, { kind: 'hello', name: 'Sam', avatar: '🐼' });

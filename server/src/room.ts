@@ -1,8 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { ClientMessage, HelloMessage, RequestErrorCode, ServerMessage, TableSnapshot } from '@deadpan/shared';
+import { validateTableSettings } from '@deadpan/shared';
+import type { ClientMessage, HelloMessage, RequestErrorCode, ServerMessage, TableSettings, TableSnapshot } from '@deadpan/shared';
 import { openDb } from './db';
 import { EngineAdapter, RejectedRequest } from './engine/adapter';
 import { findPlayer, getPlayerById, savePlayer } from './players';
+import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
 
 export interface Connection {
   send(message: ServerMessage): void;
@@ -12,7 +14,8 @@ export interface Connection {
 
 interface RoomOptions {
   db?: DatabaseSync;
-  maxSeats?: number;
+  /** The rules this table plays under; #10 passes the open night's settings here. Defaults when omitted. */
+  settings?: TableSettings;
   /** Optional per-seat starting stacks for deterministic tests. */
   stacks?: readonly number[];
   randomProvider?: () => number;
@@ -20,7 +23,7 @@ interface RoomOptions {
 
 export class TableRoom {
   private readonly db: DatabaseSync;
-  private readonly maxSeats: number;
+  private readonly settings: Readonly<TableSettings>;
   private readonly stacks?: readonly number[];
   private readonly engine: EngineAdapter;
   private readonly seats = new Map<string, number>();
@@ -31,9 +34,12 @@ export class TableRoom {
 
   constructor(options: RoomOptions = {}) {
     this.db = options.db ?? openDb(':memory:');
-    this.maxSeats = options.maxSeats ?? 9;
+    // A frozen copy: the engine fixes its seats here, so later changes to the caller's object must not reach the room.
+    this.settings = Object.freeze({ ...(options.settings ?? DEFAULT_TABLE_SETTINGS) });
+    const problems = validateTableSettings(this.settings);
+    if (problems.length > 0) throw new Error(`Invalid table settings: ${problems.join(' ')}`);
     this.stacks = options.stacks;
-    this.engine = new EngineAdapter([], { maxSeats: this.maxSeats, randomProvider: options.randomProvider });
+    this.engine = new EngineAdapter([], { ...this.settings, randomProvider: options.randomProvider });
   }
 
   receive(connection: Connection, message: ClientMessage): void {
@@ -98,12 +104,12 @@ export class TableRoom {
     }
     let openSeat: number | undefined;
     if (!existing || !this.seats.has(existing.id)) {
-      openSeat = [...Array(this.maxSeats).keys()].find((index) => !this.seatOwners.has(index));
+      openSeat = [...Array(this.settings.maxSeats).keys()].find((index) => !this.seatOwners.has(index));
       if (openSeat === undefined) return this.error(connection, 'table-full', 'The table is full.');
     }
     const player = savePlayer(this.db, message, existing);
     if (openSeat !== undefined) {
-      this.engine.sit({ id: player.id, name: player.name, seat: openSeat, stack: this.stacks?.[openSeat] ?? 1000 });
+      this.engine.sit({ id: player.id, name: player.name, seat: openSeat, stack: this.stacks?.[openSeat] ?? this.settings.startingStack });
       this.seats.set(player.id, openSeat);
       this.seatOwners.set(openSeat, player.id);
     }
