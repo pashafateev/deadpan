@@ -43,10 +43,11 @@ pnpm dev
    and the button moves. If someone busts, restart `pnpm dev` to reset the
    development fixture, then deliberately reconnect both tabs.
 
-Both players must be connected and have chips before a deal. If a tab disconnects,
-its controls are disabled; reconnect manually to recover its current in-memory
+Both players must be connected and have chips before a deal. If a tab loses its
+connection, its controls are disabled while it reconnects by itself (0.5s
+doubling to 10s between tries) and resumes its seat with the server's latest
 view. The other tab sees the disconnected seat without changing chips or turns.
-There are no turn deadlines, automatic reconnects, pre-actions,
+There are no turn deadlines, pre-actions,
 or new step-by-step animations. Restarting the server still resets the live game
 (save/restore is #9).
 
@@ -85,6 +86,11 @@ Never commit real values. To move the local server, `PORT=3002 pnpm dev` moves
 both the server and Vite's proxy; `PORT=3002 pnpm dev:server` runs the server
 alone. `VITE_SERVER_URL` (for example `ws://127.0.0.1:3002/ws`) still overrides
 the client's default of `/ws` on the page's own origin.
+
+`pnpm build` stamps the client with a build version: `BUILD_VERSION` if set,
+otherwise the build time. The server reads it from `client/dist/version.json`
+and tells a page left open from an older build to reload. `ALLOWED_ORIGINS` may
+also list a Capacitor app origin such as `capacitor://localhost`.
 
 ### Production mode
 

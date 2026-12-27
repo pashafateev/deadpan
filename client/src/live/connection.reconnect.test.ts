@@ -240,6 +240,18 @@ describe('closes that stop reconnecting', () => {
     expect(connection.getState()).toMatchObject({ status: 'disconnected', stopped: 'reload' });
   });
 
+  test('a reload request replaces a pending password prompt, which the old page could not use anyway', () => {
+    const { connection, sockets } = setup(undefined, { buildVersion: 'old-build' });
+    connection.connect({ name: 'Alex', avatar: '🦊' });
+    sockets[0]!.open();
+    sockets[0]!.message({ kind: 'error', code: 'unauthorized', message: 'Enter the table password.' });
+    expect(connection.getState().authRequired).toBe(true);
+    connection.connect({ name: 'Alex', avatar: '🦊' });
+    sockets[1]!.open();
+    sockets[1]!.message({ kind: 'error', code: 'version-mismatch', message: 'Reload.' });
+    expect(connection.getState()).toMatchObject({ stopped: 'reload', authRequired: false, error: null });
+  });
+
   test('an unknown player or a full table after a restart stops with the error and forgets a vanished player', () => {
     const storage = memoryStorage();
     const gone = established(playing(), { storage });

@@ -273,7 +273,8 @@ export function createConnection(options: {
       clearStorage(storage, SESSION_STORAGE_KEY);
       update({ ...patch, error: cause.error ?? UNAUTHORIZED, authRequired: true });
     } else if (outcome === 'night-over' || outcome === 'reload') {
-      update({ ...patch, error: null, stopped: outcome });
+      // An out-of-date page cannot use a password prompt; the reloaded one asks again if needed.
+      update({ ...patch, error: null, stopped: outcome, ...(outcome === 'reload' ? { authRequired: false } : {}) });
     } else if (cause.error?.code === 'unknown-player') {
       clearStorage(storage, PLAYER_ID_STORAGE_KEY);
       update({ ...patch, error: cause.error, playerId: null });
