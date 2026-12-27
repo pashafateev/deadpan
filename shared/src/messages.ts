@@ -22,7 +22,7 @@ export type ClientMessage =
 export const REQUEST_ERROR_CODES = [
   'unauthorized', 'invalid-message', 'not-identified', 'player-in-use', 'table-full',
   'unknown-player', 'stale-state', 'not-your-turn', 'illegal-action', 'cannot-deal',
-  'internal-error',
+  'internal-error', 'version-mismatch',
 ] as const;
 export type RequestErrorCode = (typeof REQUEST_ERROR_CODES)[number];
 
@@ -31,3 +31,12 @@ export type RequestErrorCode = (typeof REQUEST_ERROR_CODES)[number];
 export type ServerMessage =
   | { kind: 'snapshot'; snapshot: TableSnapshot; replyTo?: number }
   | { kind: 'error'; code: RequestErrorCode; message: string; replyTo?: number };
+
+/**
+ * WebSocket close codes that tell the client to stop reconnecting (#11).
+ * Any other close is treated as a dropped connection and retried.
+ * - `unauthorized`: the session token is missing or no longer valid; show the password prompt.
+ * - `nightOver`: the night has ended (#10 sends it); show a Rejoin button.
+ * - `versionMismatch`: the client's build differs from the server's; ask for a reload.
+ */
+export const CLOSE_CODES = { unauthorized: 4401, nightOver: 4410, versionMismatch: 4426 } as const;

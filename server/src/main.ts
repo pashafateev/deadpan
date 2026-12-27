@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readBuildVersion } from './buildVersion';
 import { ConfigError, parseConfig } from './config';
 import { openDb } from './db';
 import { startServer, WEBSOCKET_PATH } from './server';
@@ -20,13 +21,15 @@ async function main() {
   await mkdir(config.dataDir, { recursive: true });
   const db = openDb(join(config.dataDir, 'deadpan.db'));
 
+  const staticDir = `${repoRoot}client/dist`;
   let server;
   try {
     server = await startServer({
       host: config.host,
       port: config.port,
       db,
-      staticDir: `${repoRoot}client/dist`,
+      staticDir,
+      buildVersion: readBuildVersion(staticDir),
       allowedOrigins: config.allowedOrigins,
       production: config.production,
       tablePassword: config.tablePassword,

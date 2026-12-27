@@ -4,6 +4,10 @@ import {
 } from '@deadpan/shared';
 import { tableControls } from '../table/display';
 import { readServerMessage } from './messages';
+import {
+  classifyLoss, reconnectStep, STALE_AFTER_HIDDEN_MS,
+  type ReconnectEvent, type ReconnectState,
+} from './reconnect';
 
 /** The browser WebSocket subset needed by the controller, injectable in tests. */
 export interface LiveSocket {
@@ -28,28 +32,67 @@ export interface ConnectionError {
 }
 
 export interface ConnectionState {
-  status: 'disconnected' | 'connecting' | 'joining' | 'connected';
+  /** `reconnecting` covers the whole automatic retry loop: waiting, opening and resuming. */
+  status: 'disconnected' | 'connecting' | 'joining' | 'connected' | 'reconnecting';
   playerId: string | null;
   avatar: string;
   snapshot: TableSnapshot | null;
   pending: { kind: 'deal' | 'act'; expectedSeq: number; requestId: number } | null;
   error: ConnectionError | null;
   authRequired: boolean;
+  /** Why reconnecting stopped for good: the night ended (offer Rejoin) or this page is out of date (offer Reload). */
+  stopped: 'night-over' | 'reload' | null;
+}
+
+export type LifecycleEvent = 'hidden' | 'visible' | 'online';
+/** The page's visibility and network events, injectable in tests. */
+export interface PageLifecycle {
+  subscribe(listener: (event: LifecycleEvent) => void): () => void;
+}
+
+function browserLifecycle(): PageLifecycle | null {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return null;
+  return {
+    subscribe: (listener) => {
+      const visibility = () => listener(document.visibilityState === 'hidden' ? 'hidden' : 'visible');
+      const online = () => listener('online');
+      document.addEventListener('visibilitychange', visibility);
+      window.addEventListener('online', online);
+      return () => {
+        document.removeEventListener('visibilitychange', visibility);
+        window.removeEventListener('online', online);
+      };
+    },
+  };
 }
 
 export type TokenStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
 /**
  * The configured address (VITE_SERVER_URL) wins. Otherwise use /ws on the page's
  * own origin: the server serves the built client on the same port, and in
- * development Vite proxies /ws to it.
+ * development Vite proxies /ws to it. An http(s) address is read as ws(s), and
+ * from an HTTPS page plain ws:// becomes wss://, which browsers would otherwise
+ * block (loopback is exempt, for a local server behind a secure page).
  */
 export function getServerUrl(
   configured?: string,
   page: { protocol: string; host: string } | undefined = globalThis.location,
 ): string {
   const trimmed = configured?.trim();
-  if (trimmed) return trimmed;
+  if (trimmed) {
+    const address = trimmed.replace(/^http(s?):/i, 'ws$1:');
+    if (page?.protocol === 'https:' && /^ws:/i.test(address)) {
+      try {
+        if (!LOOPBACK_HOSTS.has(new URL(address).hostname)) return address.replace(/^ws:/i, 'wss:');
+      } catch {
+        // Leave an unparsable address for the WebSocket constructor to refuse.
+      }
+    }
+    return address;
+  }
   if (page && (page.protocol === 'http:' || page.protocol === 'https:')) {
     return `${page.protocol === 'https:' ? 'wss' : 'ws'}://${page.host}/ws`;
   }
@@ -101,7 +144,11 @@ function clearStorage(storage: TokenStorage | null, key: string): void {
 
 const CONNECTION_ERROR: ConnectionError = {
   code: 'connection-error',
-  message: 'Connection unavailable. Check that the local game server is running, then reconnect manually.',
+  message: 'Could not reach the game server. Check your connection and try again.',
+};
+const UNAUTHORIZED: ConnectionError = {
+  code: 'unauthorized',
+  message: 'Session expired or invalid. Enter the table password.',
 };
 const INVALID_RESPONSE: ConnectionError = {
   code: 'invalid-response',
@@ -121,11 +168,16 @@ export function createConnection(options: {
   createSocket?: (url: string) => LiveSocket;
   storage?: TokenStorage | null;
   fetchImpl?: typeof fetch;
+  /** This build's version, sent in hello so a newer server can ask for a reload. */
+  buildVersion?: string;
+  lifecycle?: PageLifecycle | null;
 } = {}) {
   const url = getServerUrl(options.url);
   const createSocket = options.createSocket ?? ((address: string) => new WebSocket(address));
   const storage = options.storage === undefined ? defaultStorage() : options.storage;
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const buildVersion = options.buildVersion?.trim() || undefined;
+  const lifecycle = options.lifecycle === undefined ? browserLifecycle() : options.lifecycle;
   const storedPlayerId = readStorage(storage, PLAYER_ID_STORAGE_KEY);
   const storedAvatar = readStorage(storage, AVATAR_STORAGE_KEY);
   let state: ConnectionState = {
@@ -136,8 +188,16 @@ export function createConnection(options: {
     pending: null,
     error: null,
     authRequired: false,
+    stopped: null,
   };
   let socket: LiveSocket | null = null;
+  /** Where the current socket is in its handshake; `state.status` is what the player sees. */
+  let phase: 'closed' | 'connecting' | 'joining' | 'open' = 'closed';
+  let machine: ReconnectState = { phase: 'idle' };
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let stopListening: (() => void) | null = null;
+  let connectedAt = 0;
+  let hiddenAt: number | null = null;
   let sessionToken: string | null = null;
   let disposed = false;
   let requestCounter = 0;
@@ -150,6 +210,7 @@ export function createConnection(options: {
   const releaseSocket = () => {
     const previous = socket;
     socket = null;
+    phase = 'closed';
     if (!previous) return;
     previous.onopen = previous.onmessage = previous.onerror = previous.onclose = null;
     try {
@@ -159,22 +220,78 @@ export function createConnection(options: {
     }
   };
 
-  const stop = (error: ConnectionError | null, extra: Partial<ConnectionState> = {}) => {
+  const clearTimer = () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  };
+
+  /** Advance the reconnect state machine and return what it asks for. */
+  const step = (event: ReconnectEvent) => {
+    const result = reconnectStep(machine, event);
+    machine = result.state;
+    clearTimer();
+    return result.effect;
+  };
+
+  const ignoreLifecycle = () => {
+    stopListening?.();
+    stopListening = null;
+    hiddenAt = null;
+  };
+
+  /** The user (or disposal) ends the session: no socket, no timer, no listeners. */
+  const halt = () => {
+    step({ type: 'disconnect' });
+    ignoreLifecycle();
     releaseSocket();
     // Retain the last private snapshot for a read-only disconnected display.
-    update({ status: 'disconnected', pending: null, error, ...extra });
+    update({ status: 'disconnected', pending: null, error: null });
+  };
+
+  /**
+   * The current socket is gone or was refused. Depending on why, and on whether
+   * a connection had been established, this retries with backoff or stops.
+   */
+  const lose = (cause: { closeCode?: number; error?: ConnectionError } = {}) => {
+    const uptimeMs = phase === 'open' ? Date.now() - connectedAt : 0;
+    releaseSocket();
+    const outcome = classifyLoss({ closeCode: cause.closeCode, errorCode: cause.error?.code });
+    const effect = step({ type: 'lost', outcome, uptimeMs });
+    if (effect.kind === 'schedule') {
+      timer = setTimeout(() => {
+        timer = null;
+        if (step({ type: 'timer' }).kind === 'open') resume();
+      }, effect.delayMs);
+      // Retain the last private snapshot for a read-only display while retrying.
+      update({ status: 'reconnecting', pending: null, error: null });
+      return;
+    }
+    ignoreLifecycle();
+    const patch: Partial<ConnectionState> = { status: 'disconnected', pending: null };
+    if (outcome === 'unauthorized') {
+      sessionToken = null;
+      clearStorage(storage, SESSION_STORAGE_KEY);
+      update({ ...patch, error: cause.error ?? UNAUTHORIZED, authRequired: true });
+    } else if (outcome === 'night-over' || outcome === 'reload') {
+      update({ ...patch, error: null, stopped: outcome });
+    } else if (cause.error?.code === 'unknown-player') {
+      clearStorage(storage, PLAYER_ID_STORAGE_KEY);
+      update({ ...patch, error: cause.error, playerId: null });
+    } else {
+      update({ ...patch, error: cause.error ?? CONNECTION_ERROR });
+    }
   };
 
   const send = (message: ClientMessage): boolean => {
     if (!socket || socket.readyState !== OPEN) {
-      stop(CONNECTION_ERROR);
+      lose();
       return false;
     }
     try {
       socket.send(JSON.stringify(message));
       return true;
     } catch {
-      stop(CONNECTION_ERROR);
+      lose();
       return false;
     }
   };
@@ -190,21 +307,15 @@ export function createConnection(options: {
     return targetKey !== undefined && targetKey === currentKey;
   };
 
-  const connect = (target: ConnectTarget) => {
-    if (disposed) return;
+  /** Opens one socket and runs the hello handshake; `visible` shows its progress in `status`. */
+  const open = (target: ConnectTarget, visible: boolean) => {
     releaseSocket();
-    update({
-      status: 'connecting',
-      avatar: target.avatar,
-      pending: null,
-      error: null,
-      snapshot: samePlayerAsSnapshot(target) ? state.snapshot : null,
-    });
+    phase = 'connecting';
     let current: LiveSocket;
     try {
       current = createSocket(url);
     } catch {
-      stop(CONNECTION_ERROR);
+      lose();
       return;
     }
     socket = current;
@@ -212,32 +323,35 @@ export function createConnection(options: {
     // Identity checks protect against events already queued before detaching
     // handlers from a replaced, disconnected, or disposed socket.
     current.onopen = () => {
-      if (socket !== current || state.status !== 'connecting') return;
+      if (socket !== current || phase !== 'connecting') return;
       if (!sessionToken) {
         const stored = readStorage(storage, SESSION_STORAGE_KEY);
         if (stored) sessionToken = stored;
       }
-      update({ status: 'joining' });
-      send({ kind: 'hello', ...(sessionToken ? { token: sessionToken } : {}), ...target });
+      phase = 'joining';
+      if (visible) update({ status: 'joining' });
+      // One message carries everything, so a phone waking up pays one round trip.
+      // lastSeq is the revision still on screen; the reply is the latest snapshot.
+      send({
+        kind: 'hello',
+        ...(sessionToken ? { token: sessionToken } : {}),
+        ...target,
+        ...(state.snapshot ? { lastSeq: state.snapshot.seq } : {}),
+        ...(buildVersion ? { buildVersion } : {}),
+      });
     };
     current.onmessage = (event) => {
-      if (socket !== current || (state.status !== 'joining' && state.status !== 'connected')) return;
+      if (socket !== current || (phase !== 'joining' && phase !== 'open')) return;
       const message = readServerMessage(event.data);
       if (!message) {
-        stop(INVALID_RESPONSE);
+        lose({ error: INVALID_RESPONSE });
         return;
       }
       if (message.kind === 'error') {
         const error = { code: message.code, message: message.message };
-        if (message.code === 'unauthorized') {
-          sessionToken = null;
-          clearStorage(storage, SESSION_STORAGE_KEY);
-          stop(error, { authRequired: true });
-        } else if (message.code === 'unknown-player') {
-          clearStorage(storage, PLAYER_ID_STORAGE_KEY);
-          stop(error, { playerId: null });
-        } else if (state.status === 'joining') {
-          stop(error);
+        if (phase === 'joining' || message.code === 'unauthorized' || message.code === 'version-mismatch'
+          || message.code === 'unknown-player') {
+          lose({ error });
         } else if (state.pending) {
           if (message.replyTo === state.pending.requestId) update({ error, pending: null });
         } else if (message.replyTo === undefined) update({ error });
@@ -247,19 +361,26 @@ export function createConnection(options: {
       const view = message.snapshot;
       const me = view.mySeat !== null ? view.seats[view.mySeat]?.player ?? null : null;
       if (!me) {
-        stop(INVALID_RESPONSE);
+        lose({ error: INVALID_RESPONSE });
         return;
       }
-      if (('playerId' in target && me.id !== target.playerId) || (state.status === 'connected' && me.id !== state.playerId)) {
-        stop(INVALID_RESPONSE);
+      if (('playerId' in target && me.id !== target.playerId) || (phase === 'open' && me.id !== state.playerId)) {
+        lose({ error: INVALID_RESPONSE });
         return;
       }
-      const initial = state.status === 'joining';
+      const initial = phase === 'joining';
       const acknowledged = state.pending !== null && message.replyTo === state.pending.requestId;
-      // A deliberate new connection may see seq reset after a server restart.
+      // The reply to hello replaces whatever is on screen, even with a lower
+      // revision: a restarted server starts counting again. Missed revisions are
+      // skipped, not replayed.
       if (!initial && state.snapshot && view.seq < state.snapshot.seq) {
         if (acknowledged) update({ pending: null });
         return;
+      }
+      if (initial) {
+        phase = 'open';
+        connectedAt = Date.now();
+        step({ type: 'joined' });
       }
       writeStorage(storage, PLAYER_ID_STORAGE_KEY, me.id);
       writeStorage(storage, AVATAR_STORAGE_KEY, me.avatar);
@@ -270,15 +391,60 @@ export function createConnection(options: {
         snapshot: view,
         error: null,
         authRequired: false,
+        stopped: null,
         pending: acknowledged ? null : state.pending,
       });
     };
     current.onerror = () => {
-      if (socket === current) stop(CONNECTION_ERROR);
+      if (socket === current) lose();
     };
-    current.onclose = () => {
-      if (socket === current) stop(CONNECTION_ERROR);
+    current.onclose = (event) => {
+      if (socket === current) lose({ closeCode: event?.code });
     };
+  };
+
+  /** An automatic attempt: resume the remembered player without changing what is on screen. */
+  const resume = () => {
+    if (!state.playerId) {
+      // Unreachable after a join; refuse rather than retry with nobody to resume.
+      lose({ error: { code: 'unknown-player', message: 'Enter a name to sit down.' } });
+      return;
+    }
+    open({ playerId: state.playerId, avatar: state.avatar }, false);
+  };
+
+  const onLifecycle = (event: LifecycleEvent) => {
+    if (disposed) return;
+    if (event === 'hidden') {
+      hiddenAt = Date.now();
+      return;
+    }
+    // A socket can die without a close event while the page is frozen or the
+    // network changes, so after a long absence it is replaced, not trusted.
+    const stale = event === 'online' || (hiddenAt !== null && Date.now() - hiddenAt >= STALE_AFTER_HIDDEN_MS);
+    hiddenAt = null;
+    if (step({ type: 'wake', stale }).kind !== 'open') return;
+    if (state.status !== 'reconnecting') {
+      releaseSocket();
+      update({ status: 'reconnecting', pending: null, error: null });
+    }
+    resume();
+  };
+
+  const connect = (target: ConnectTarget) => {
+    if (disposed) return;
+    step({ type: 'connect' });
+    releaseSocket();
+    update({
+      status: 'connecting',
+      avatar: target.avatar,
+      pending: null,
+      error: null,
+      stopped: null,
+      snapshot: samePlayerAsSnapshot(target) ? state.snapshot : null,
+    });
+    stopListening ??= lifecycle?.subscribe(onLifecycle) ?? null;
+    open(target, true);
   };
 
   const authenticate = async (password: string): Promise<{ ok: true } | { ok: false; message: string }> => {
@@ -341,13 +507,13 @@ export function createConnection(options: {
     },
     connect,
     authenticate,
-    disconnect: () => { if (!disposed) stop(null); },
+    disconnect: () => { if (!disposed) halt(); },
     deal: (expectedSeq: number) => submit({ kind: 'deal', expectedSeq }),
     act: (action: PlayerAction, expectedSeq: number) => submit({ kind: 'act', expectedSeq, action }),
     dispose: () => {
       if (disposed) return;
+      halt();
       disposed = true;
-      stop(null);
       listeners.clear();
     },
   };

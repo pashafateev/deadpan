@@ -4,7 +4,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 import {
   AVATAR_STORAGE_KEY, createConnection, PLAYER_ID_STORAGE_KEY, SESSION_STORAGE_KEY,
 } from './connection';
-import { FakeSocket, snapshot } from './connection.test-support';
+import { CLOSE_CODES } from '@deadpan/shared';
+import { connected, FakeSocket, playing, snapshot } from './connection.test-support';
 import { Live } from './Live';
 
 afterEach(() => {
@@ -57,4 +58,26 @@ test('the password form reports a wrong password, then stores the token and send
   expect(localStorage.getItem(PLAYER_ID_STORAGE_KEY)).toBe('player-alex');
   expect(localStorage.getItem(AVATAR_STORAGE_KEY)).toBe('🦊');
   expect(screen.queryByLabelText('Table password')).toBeNull();
+});
+
+test('Rejoin after night over resumes the same player, and Reload after a deploy reloads the page', () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  const ended = connected(playing({ seq: 3 }));
+  const first = render(<Live connection={ended.connection} />);
+  act(() => ended.socket.closed(CLOSE_CODES.nightOver));
+  fireEvent.click(screen.getByRole('button', { name: 'Rejoin' }));
+  expect(ended.sockets).toHaveLength(2);
+  act(() => ended.sockets[1]!.open());
+  expect(ended.sockets[1]!.messages()).toEqual([{ kind: 'hello', playerId: 'player-alex', avatar: '🦊', lastSeq: 3 }]);
+  act(() => ended.sockets[1]!.message({ kind: 'snapshot', snapshot: snapshot() }));
+  expect(screen.queryByRole('button', { name: 'Rejoin' })).toBeNull();
+  first.unmount();
+
+  const stale = connected(playing());
+  const reload = vi.fn();
+  render(<Live connection={stale.connection} reload={reload} />);
+  act(() => stale.socket.closed(CLOSE_CODES.versionMismatch));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+  expect(reload).toHaveBeenCalledTimes(1);
+  expect(stale.sockets).toHaveLength(1);
 });

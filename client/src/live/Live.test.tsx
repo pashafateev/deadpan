@@ -1,4 +1,4 @@
-import { PLAYER_AVATARS } from '@deadpan/shared';
+import { CLOSE_CODES, PLAYER_AVATARS } from '@deadpan/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test, vi } from 'vitest';
 import { createConnection } from './connection';
@@ -47,13 +47,50 @@ describe('live screen markup', () => {
     expect(html).not.toContain('>Reconnect</button>');
   });
 
-  test('offers Reconnect after an accepted view disconnects', () => {
-    const { connection, socket } = connected();
-    socket.closed();
+  test('offers Reconnect after the player disconnects from an accepted view', () => {
+    const { connection } = connected();
+    connection.disconnect();
     const html = renderToStaticMarkup(<Live connection={connection} />);
     expect(html).toContain('Read-only view');
     expect(html).toContain('>Reconnect</button>');
     expect(html).not.toContain('>Sit down</button>');
+  });
+
+  test('shows a lost connection as reconnecting, read-only, with a way to cancel', () => {
+    const { connection, socket } = connected(playing());
+    socket.closed(1006);
+    const html = renderToStaticMarkup(<Live connection={connection} />);
+    expect(html).toContain('Connection lost. Reconnecting…');
+    expect(html).toContain('data-status="reconnecting"');
+    expect(html).toContain('Read-only view');
+    expect(html).toMatch(/<fieldset[^>]*disabled=""/);
+    expect(html).toContain('>Disconnect</button>');
+    expect(html).not.toContain('>Reconnect</button>');
+    expect(html).not.toContain('role="alert"');
+    connection.dispose();
+  });
+
+  test('after the night is over, offers Rejoin instead of reconnecting', () => {
+    const { connection, socket, createSocket } = connected(playing());
+    socket.closed(CLOSE_CODES.nightOver);
+    const html = renderToStaticMarkup(<Live connection={connection} />);
+    expect(html).toContain('The night is over.');
+    expect(html).toContain('>Rejoin</button>');
+    expect(html).not.toContain('>Reconnect</button>');
+    expect(html).toContain('Disconnected');
+    expect(html).toContain('Read-only view');
+    expect(createSocket).toHaveBeenCalledTimes(1);
+  });
+
+  test('after a deploy, asks for a reload and offers no way to reconnect with the old page', () => {
+    const { connection, socket } = connected(playing());
+    socket.message({ kind: 'error', code: 'version-mismatch', message: 'A new version is available.' });
+    const html = renderToStaticMarkup(<Live connection={connection} />);
+    expect(html).toContain('A new version of deadpan is available.');
+    expect(html).toContain('>Reload</button>');
+    expect(html).not.toContain('>Reconnect</button>');
+    expect(html).not.toContain('>Rejoin</button>');
+    expect(html).toMatch(/<fieldset[^>]*disabled=""/);
   });
 
   test('renders an untimed active snapshot with controls and an acting highlight, not a countdown', () => {
@@ -70,13 +107,13 @@ describe('live screen markup', () => {
   });
 
   test('uses a real disabled fieldset while pending and disconnected, preserving the displayed snapshot', () => {
-    const { connection, socket } = connected(playing());
+    const { connection } = connected(playing());
     connection.act({ kind: 'call' }, 1);
     const pending = renderToStaticMarkup(<Live connection={connection} />);
     expect(pending).toMatch(/<fieldset[^>]*disabled=""/);
     expect(pending).toContain('Waiting for server');
     expect(pending).toContain('>Fold</button>');
-    socket.closed();
+    connection.disconnect();
     const disconnected = renderToStaticMarkup(<Live connection={connection} />);
     expect(disconnected).toMatch(/<fieldset[^>]*disabled=""/);
     expect(disconnected).toContain('Disconnected');

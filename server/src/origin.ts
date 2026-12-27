@@ -13,11 +13,19 @@ export function isLocalDevelopmentOrigin(origin: string | undefined): boolean {
   }
 }
 
-/** A browser origin as it appears in an Origin header: scheme, host, optional port. */
+/**
+ * An origin as it appears in an Origin header: scheme, host, optional port.
+ * Besides http(s), accepts `capacitor://host`, which is what Capacitor's iOS
+ * shell sends (`capacitor://localhost`); its Android shell uses http(s).
+ */
 export function isWebOrigin(value: string): boolean {
   try {
     const url = new URL(value);
-    return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === value;
+    if (url.protocol === 'http:' || url.protocol === 'https:') return url.origin === value;
+    // A custom scheme has no origin of its own in the URL standard ("null"),
+    // so compare against the scheme and host directly.
+    return url.protocol === 'capacitor:' && url.host !== ''
+      && value === `capacitor://${url.host}` && value === value.toLowerCase();
   } catch {
     return false;
   }

@@ -120,6 +120,11 @@ describe('server config from environment variables', () => {
     expect(() => parseConfig({ ALLOWED_ORIGINS }, defaults)).toThrow(/ALLOWED_ORIGINS/);
   });
 
+  test('accepts a Capacitor app origin in ALLOWED_ORIGINS', () => {
+    expect(parseConfig({ ALLOWED_ORIGINS: 'https://deadpan.example,capacitor://localhost' }, defaults).allowedOrigins)
+      .toEqual(['https://deadpan.example', 'capacitor://localhost']);
+  });
+
   test('reports every problem at once so startup fails with a full list', () => {
     try {
       parseConfig({ PORT: 'x', TABLE_PASSWORD: 'river', SESSION_SECRET: 'short' }, defaults);

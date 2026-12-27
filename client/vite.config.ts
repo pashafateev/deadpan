@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 // The game server's port; `PORT=3002 pnpm dev` moves both the server and this proxy.
 const serverPort = process.env.PORT ?? '3001';
@@ -11,8 +11,25 @@ if (Number(serverPort) === vitePort) {
 }
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
+/**
+ * Stamps a production build with a version: BUILD_VERSION if set, otherwise the
+ * build time. The client sends it in hello, and the server reads the same value
+ * from `dist/version.json`, so a page left open across a deploy is told to
+ * reload. The dev server has no version and the server skips the check.
+ */
+function buildVersionPlugin(version: string): Plugin {
+  return {
+    name: 'deadpan-build-version',
+    apply: 'build',
+    config: () => ({ define: { 'import.meta.env.VITE_BUILD_VERSION': JSON.stringify(version) } }),
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: `${JSON.stringify({ buildVersion: version })}\n` });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), buildVersionPlugin(process.env.BUILD_VERSION?.trim() || `b${Date.now().toString(36)}`)],
   server: {
     port: vitePort,
     // Listen on the local network too, so the playground can be opened from a phone.
