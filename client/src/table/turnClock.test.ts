@@ -1,6 +1,6 @@
 import type { TurnClock } from '@deadpan/shared';
 import { describe, expect, test } from 'vitest';
-import { clockReceivedAt, readClock, secondsLeft } from './turnClock';
+import { clockReceivedAt, elapsedSince, readClock, secondsLeft, sleepGapMs } from './turnClock';
 
 const clock = (patch: Partial<TurnClock> = {}): TurnClock => ({
   turnTimeMs: 30_000, timeBankFullMs: 60_000, turnRemainingMs: 30_000, timeBankRemainingMs: 60_000, ...patch,
@@ -52,16 +52,49 @@ describe('secondsLeft', () => {
 });
 
 describe('clockReceivedAt', () => {
+  const at = (monotonic: number) => ({ monotonic, sleptMs: 0 });
+
   test('remembers when a clock was first seen, so a redraw or remount does not restart it', () => {
     const first = clock();
-    expect(clockReceivedAt(first, 1_000)).toBe(1_000);
-    expect(clockReceivedAt(first, 9_000)).toBe(1_000);
+    expect(clockReceivedAt(first, at(1_000))).toEqual(at(1_000));
+    expect(clockReceivedAt(first, at(9_000))).toEqual(at(1_000));
   });
 
   test('a new snapshot carries a new clock with its own arrival time, even when the values are equal', () => {
     const first = clock();
     const second = clock();
-    clockReceivedAt(first, 1_000);
-    expect(clockReceivedAt(second, 4_000)).toBe(4_000);
+    clockReceivedAt(first, at(1_000));
+    expect(clockReceivedAt(second, at(4_000))).toEqual(at(4_000));
+  });
+});
+
+describe('elapsedSince', () => {
+  test('is the time passed on the monotonic clock', () => {
+    expect(elapsedSince({ monotonic: 5_000, sleptMs: 0 }, { monotonic: 12_000, sleptMs: 0 })).toBe(7_000);
+  });
+
+  test('adds time the device slept since the clock arrived, and only that', () => {
+    expect(elapsedSince({ monotonic: 5_000, sleptMs: 20_000 }, { monotonic: 12_000, sleptMs: 50_000 })).toBe(37_000);
+  });
+
+  test('is never negative', () => {
+    expect(elapsedSince({ monotonic: 5_000, sleptMs: 9_000 }, { monotonic: 4_000, sleptMs: 0 })).toBe(0);
+  });
+});
+
+describe('sleepGapMs', () => {
+  const hidden = { monotonic: 10_000, wall: 1_000_000 };
+
+  test('a page hidden while the device stayed awake slept for no time', () => {
+    expect(sleepGapMs(hidden, { monotonic: 40_000, wall: 1_030_000 })).toBe(0);
+    expect(sleepGapMs(hidden, { monotonic: 40_000, wall: 1_030_400 })).toBe(0);
+  });
+
+  test('a phone that slept shows as time of day that the monotonic clock did not count', () => {
+    expect(sleepGapMs(hidden, { monotonic: 10_500, wall: 1_040_500 })).toBe(40_000);
+  });
+
+  test('the time of day stepping back while hidden is not sleep', () => {
+    expect(sleepGapMs(hidden, { monotonic: 40_000, wall: 500_000 })).toBe(0);
   });
 });

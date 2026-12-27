@@ -4,6 +4,7 @@ import { openDb } from './db';
 import { riggedRandom, seededRandom, THREE_HANDS, ACES_BOARD } from './engine/test-fixtures';
 import { TableRoom, type Connection } from './room';
 import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
+import { MAX_TIMER_DELAY_MS } from './turnClock';
 import { fakeTurnTimer } from './turnClock.test-support';
 
 const TURN = DEFAULT_TABLE_SETTINGS.turnTimeMs;
@@ -418,6 +419,26 @@ describe('TableRoom turn clock: saving, restoring and shutting down', () => {
     t.act(first, { kind: 'call' });
     expect(t.time.live()).toHaveLength(0);
     t.room.close();
+  });
+
+  test('a turn longer than a timer can hold is waited out in pieces, never in a burst of re-arms', () => {
+    const asked: number[] = [];
+    const time = fakeTurnTimer();
+    const t = table(3, {
+      turnTimer: { now: time.timer.now, schedule: (fire, delayMs) => { asked.push(delayMs); return time.timer.schedule(fire, delayMs); } },
+    });
+    // Settings this large are refused by validation; reach past it as a corrupted saved table would.
+    (t.room as unknown as { settings: object }).settings = { ...DEFAULT_TABLE_SETTINGS, maxSeats: 3, turnTimeMs: 3_000_000_000, timeBankMs: 0 };
+    t.deal();
+    const first = t.actor();
+    expect(asked).toEqual([MAX_TIMER_DELAY_MS]);
+    time.advance(MAX_TIMER_DELAY_MS);
+    expect(asked).toEqual([MAX_TIMER_DELAY_MS, 3_000_000_000 - MAX_TIMER_DELAY_MS]);
+    expect(t.player(first).seatMode).toBe('playing');
+    expect(time.live()).toHaveLength(1);
+    time.advance(3_000_000_000 - MAX_TIMER_DELAY_MS);
+    expect(t.player(first).seatMode).toBe('away');
+    expect(asked).toHaveLength(3);
   });
 
   test('a failure while acting for a timed-out player is logged, not thrown into the scheduler', () => {

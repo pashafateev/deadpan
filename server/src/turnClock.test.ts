@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
-  chargedTimeBanks, timeBankAfterTurn, timeBankAtDeal, timeBankOf, timeBankOnTurn, turnBudgetMs, turnClockView,
+  chargedTimeBanks, MAX_TIMER_DELAY_MS, systemTurnTimer, timeBankAfterTurn, timeBankAtDeal, timeBankOf, timeBankOnTurn,
+  timerDelayMs, turnBudgetMs, turnClockView,
 } from './turnClock';
 
 const TIMES = { turnTimeMs: 30_000, timeBankMs: 60_000 };
@@ -62,5 +63,31 @@ describe('charging a finished turn', () => {
   test('a turn that used no bank adds no entry', () => {
     const banks = {};
     expect(chargedTimeBanks(banks, 'a', 10_000, TIMES)).toBe(banks);
+  });
+});
+
+describe('timer delays', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  test.each([
+    [0, 0], [1, 1], [90_000, 90_000], [1.4, 2], [MAX_TIMER_DELAY_MS, MAX_TIMER_DELAY_MS],
+    [MAX_TIMER_DELAY_MS + 1, MAX_TIMER_DELAY_MS], [3_000_000_000, MAX_TIMER_DELAY_MS],
+    [Number.POSITIVE_INFINITY, MAX_TIMER_DELAY_MS], [-5, 0], [Number.NaN, 0],
+  ])('a delay of %s is scheduled as %s', (asked, scheduled) => {
+    expect(timerDelayMs(asked)).toBe(scheduled);
+  });
+
+  test('the longest delay is one Node will not cut to a millisecond', () => {
+    expect(MAX_TIMER_DELAY_MS).toBe(2 ** 31 - 1);
+  });
+
+  test('the system timer does not fire an oversized delay after a millisecond', () => {
+    vi.useFakeTimers();
+    const fire = vi.fn();
+    const cancel = systemTurnTimer.schedule(fire, 3_000_000_000);
+    vi.advanceTimersByTime(60_000);
+    expect(fire).not.toHaveBeenCalled();
+    cancel();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

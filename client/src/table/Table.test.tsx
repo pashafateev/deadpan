@@ -72,3 +72,12 @@ test('a hand with nobody to act shows no ring and no time bank', () => {
   expect(html).not.toContain('role="timer"');
   expect(html).not.toContain('data-phase');
 });
+
+test('a table with no time bank shows the ring but no time bank readout', () => {
+  const snapshot = makeSnapshot('my-turn', 6, 1);
+  snapshot.turn!.clock = { turnTimeMs: 20_000, timeBankFullMs: 0, turnRemainingMs: 20_000, timeBankRemainingMs: 0 };
+  const html = renderToStaticMarkup(<Table snapshot={snapshot} onAct={ignore} onPreAction={ignore} onSit={ignore} />);
+  expect(html).toContain('data-phase="turn"');
+  expect(html).not.toContain('role="timer"');
+  expect(html).not.toContain('Bank');
+});

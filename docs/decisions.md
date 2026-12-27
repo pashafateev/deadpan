@@ -199,6 +199,9 @@ a shared password.
     `server/src/seatModes.ts`). A player timed out with a free check stays in
     the hand and gets the turn time, but no time bank, each time the action
     returns to them.
+- **Timer limits (#42):** table settings allow a turn time of at most 10
+  minutes and a time bank of at most one hour (`MAX_TURN_TIME_MS`,
+  `MAX_TIME_BANK_MS` in `shared/src/settings.ts`).
 - **Clock on the wire (#42):** a snapshot carries the time left when it was
   sent, not a deadline as a time of day, so clients need no clock in step
   with the server. The cost is that a client counts from when the snapshot

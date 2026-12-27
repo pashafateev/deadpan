@@ -30,15 +30,68 @@ export function secondsLeft(ms: number): number {
   return Math.ceil(ms / 1000);
 }
 
-const received = new WeakMap<TurnClock, number>();
+/** A moment on this device: its monotonic clock, and the total time it has spent asleep so far. */
+export interface ClockStamp {
+  monotonic: number;
+  sleptMs: number;
+}
+
+/** One reading of both of the device's clocks, taken when the page is hidden and again when it is shown. */
+export interface DeviceClocks {
+  monotonic: number;
+  wall: number;
+}
+
+/** A hidden page whose two clocks disagree by less than this did not sleep. */
+const SLEEP_GAP_MIN_MS = 1_000;
 
 /**
- * When this clock arrived, by this device's own clock. A clock holds time
- * left, not a time of day, so the two devices' clocks never need to agree.
+ * How long the device slept while the page was hidden. The monotonic clock
+ * stops during sleep on phones and the time of day does not, so the sleep is
+ * the difference between the two. Only a hidden page is measured this way: a
+ * change to the device's time of day while the table is on screen is ignored.
+ */
+export function sleepGapMs(hidden: DeviceClocks, shown: DeviceClocks): number {
+  const gap = (shown.wall - hidden.wall) - (shown.monotonic - hidden.monotonic);
+  return gap >= SLEEP_GAP_MIN_MS ? gap : 0;
+}
+
+/** Time passed between two stamps: by the monotonic clock, plus any sleep in between. */
+export function elapsedSince(arrived: ClockStamp, now: ClockStamp): number {
+  return Math.max(0, now.monotonic - arrived.monotonic) + Math.max(0, now.sleptMs - arrived.sleptMs);
+}
+
+let sleptMs = 0;
+let hiddenAt: DeviceClocks | null = null;
+const deviceClocks = (): DeviceClocks => ({ monotonic: performance.now(), wall: Date.now() });
+
+/** Keeps the sleep total up to date. Exported for tests; the page calls it through `visibilitychange`. */
+export function pageVisibilityChanged(visible: boolean, clocks = deviceClocks()): void {
+  if (!visible) {
+    hiddenAt ??= clocks;
+  } else if (hiddenAt) {
+    sleptMs += sleepGapMs(hiddenAt, clocks);
+    hiddenAt = null;
+  }
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => pageVisibilityChanged(document.visibilityState === 'visible'));
+}
+
+export function clockStamp(): ClockStamp {
+  return { monotonic: performance.now(), sleptMs };
+}
+
+const received = new WeakMap<TurnClock, ClockStamp>();
+
+/**
+ * When this clock arrived, on this device. A clock holds time left, not a
+ * time of day, so the device's clock never needs to agree with the server's.
  * Kept per clock object: each snapshot brings a new one, and redrawing or
  * remounting a seat must not start the same one again from full.
  */
-export function clockReceivedAt(clock: TurnClock, now = Date.now()): number {
+export function clockReceivedAt(clock: TurnClock, now = clockStamp()): ClockStamp {
   let at = received.get(clock);
   if (at === undefined) {
     at = now;
@@ -51,10 +104,9 @@ const REDRAW_MS = 100;
 
 /**
  * The clock's reading now, redrawn ten times a second. It is recomputed from
- * the arrival time on every redraw, so a phone that slept or a throttled tab
- * shows the right time as soon as it draws again. `Date.now()` is used only
- * for the difference between two readings on this device: unlike
- * `performance.now()`, it keeps counting while a phone sleeps.
+ * the arrival stamp on every redraw, so a throttled tab or a phone that slept
+ * shows the right time as soon as it draws again. Elapsed time comes from the
+ * monotonic clock, so changing the device's time mid-turn does nothing.
  */
 export function useClockReading(clock: TurnClock): ClockReading {
   const [, redraw] = useState(0);
@@ -62,5 +114,5 @@ export function useClockReading(clock: TurnClock): ClockReading {
     const interval = setInterval(() => redraw((count) => count + 1), REDRAW_MS);
     return () => clearInterval(interval);
   }, [clock]);
-  return readClock(clock, Date.now() - clockReceivedAt(clock));
+  return readClock(clock, elapsedSince(clockReceivedAt(clock), clockStamp()));
 }

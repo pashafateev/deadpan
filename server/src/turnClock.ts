@@ -26,11 +26,24 @@ export interface TurnTimer {
   schedule(fire: () => void, delayMs: number): () => void;
 }
 
+/** Node fires a `setTimeout` longer than this after one millisecond instead. */
+export const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
+
+/**
+ * A delay any timer can hold: whole, not negative, and no longer than
+ * `MAX_TIMER_DELAY_MS`. A deadline further off than that is reached in
+ * pieces: the room re-arms for the remainder when a timer fires early.
+ */
+export function timerDelayMs(delayMs: number): number {
+  if (Number.isNaN(delayMs)) return 0;
+  return Math.min(MAX_TIMER_DELAY_MS, Math.max(0, Math.ceil(delayMs)));
+}
+
 export const systemTurnTimer: TurnTimer = {
   // Monotonic: a wall-clock correction must not lengthen or cut short a turn.
   now: () => performance.now(),
   schedule: (fire, delayMs) => {
-    const timeout = setTimeout(fire, delayMs);
+    const timeout = setTimeout(fire, timerDelayMs(delayMs));
     timeout.unref();
     return () => clearTimeout(timeout);
   },

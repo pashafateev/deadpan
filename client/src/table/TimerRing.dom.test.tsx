@@ -50,12 +50,43 @@ test('remounting the ring for the same clock carries on, and a new clock starts 
   expect(ring(again.container).offset).toBeCloseTo(5 / 6);
 });
 
+const setVisibility = (state: 'hidden' | 'visible') => {
+  Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+};
+
 test('a phone that slept shows the right time at its first redraw afterwards', () => {
   const { container } = render(<TimerRing clock={clock()} />);
-  // The clock jumps on with no timer callbacks in between, then one redraw runs.
+  pass(5_000);
+  // Locked: the page is hidden, the time of day moves on 40 seconds, the monotonic clock and timers do not.
+  setVisibility('hidden');
   vi.setSystemTime(Date.now() + 40_000);
+  setVisibility('visible');
   pass(100);
+  // 45.1 seconds into a 30 second turn: 15.1 seconds of a 60 second bank used.
   expect(ring(container).phase).toBe('bank');
+  expect(ring(container).offset).toBeCloseTo(15.1 / 60);
+});
+
+test('changing the device clock while the table is on screen does not move the ring', () => {
+  const { container } = render(<TimerRing clock={clock()} />);
+  pass(15_000);
+  vi.setSystemTime(Date.now() + 3_600_000);
+  pass(100);
+  expect(ring(container).phase).toBe('turn');
+  expect(ring(container).offset).toBeCloseTo(15.1 / 30);
+  vi.setSystemTime(Date.now() - 7_200_000);
+  pass(900);
+  expect(ring(container).offset).toBeCloseTo(16 / 30);
+});
+
+test('a page hidden while the device stays awake keeps counting the same time', () => {
+  const { container } = render(<TimerRing clock={clock()} />);
+  setVisibility('hidden');
+  pass(12_000);
+  setVisibility('visible');
+  pass(0);
+  expect(ring(container).offset).toBeCloseTo(12 / 30);
 });
 
 test('unmounting stops the redraw timer', () => {

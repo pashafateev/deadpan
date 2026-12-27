@@ -53,8 +53,8 @@ in the same PR as the change.
 - **Not built:** live table save/restore (#9),
   end of night (#10), pre-actions, pauses between streets, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 740 tests in 36 files
-  (323 client, 417 server);
+- **Checks in this worktree:** `pnpm test` passes 763 tests in 36 files
+  (332 client, 431 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -270,7 +270,10 @@ database/authentication/worker architecture.
   nothing even if its cancel was missed, and one that fires early re-arms for
   the remainder. `room.close()` cancels it; `startServer().close()` calls
   that. Seat-mode requests, presence and rejected requests leave the clock
-  alone.
+  alone. `validateTableSettings` caps the turn time at 10 minutes and the
+  time bank at an hour, and `timerDelayMs` keeps any scheduled delay within
+  what a Node timer can hold (a longer `setTimeout` fires after 1 ms), so an
+  oversized deadline is waited out in pieces.
 - **For #9 (save and restore):** `room.turnClockState` is plain JSON:
   `{ timeBanks: Record<playerId, ms>, running: { playerId, seat } | null }`.
   `timeBanks` holds only players who have used some of theirs, charged up to
@@ -283,8 +286,13 @@ database/authentication/worker architecture.
   (phase `turn`, `bank` or `out`, and the share left) and `clockReceivedAt`,
   which remembers when each clock object arrived; `live/messages.ts` records
   that as it parses a snapshot. `TimerRing` and `TimeBank` redraw ten times a
-  second from that arrival time, so a redraw, a remount or a phone waking up
-  never restarts the ring. The ring turns red while the time bank drains.
+  second from that arrival time, so a redraw or a remount never restarts the
+  ring. Elapsed time is measured with `performance.now()`, so changing the
+  device's clock mid-turn does nothing. That clock stops while a phone
+  sleeps, so the time a hidden page slept (`sleepGapMs`, the only use of the
+  time of day) is added back when the page is shown again. The ring turns red
+  while the time bank drains; the readout is hidden at a table with no time
+  bank.
   The playground has a "My turn, time bank running" scenario.
 - **Tests** run on fake time: `server/src/turnClock.test-support.ts` is the
   fake `TurnTimer`, and every room in the server tests is given one, so no

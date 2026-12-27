@@ -170,8 +170,10 @@ describe('readServerMessage', () => {
     try {
       const message = readServerMessage(wire);
       if (message?.kind !== 'snapshot') throw new Error('Expected a snapshot');
-      vi.setSystemTime(58_000);
-      expect(clockReceivedAt(message.snapshot.turn!.clock!)).toBe(50_000);
+      const arrived = performance.now();
+      vi.advanceTimersByTime(8_000);
+      expect(clockReceivedAt(message.snapshot.turn!.clock!).monotonic).toBe(arrived);
+      expect(performance.now()).toBe(arrived + 8_000);
     } finally {
       vi.useRealTimers();
     }

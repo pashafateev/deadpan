@@ -66,7 +66,8 @@ export function Seat({ player, size, turn, badges, winner }: Props) {
           <span className={styles.stack}>
             <AnimatedChips amount={player.stack} />
           </span>
-          {turn?.clock && <TimeBank clock={turn.clock} />}
+          {/* A table with no time bank has nothing to read out. */}
+          {turn?.clock && turn.clock.timeBankFullMs > 0 && <TimeBank clock={turn.clock} />}
         </div>
         {badges.length > 0 && (
           <div className={styles.badges}>

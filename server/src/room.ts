@@ -12,7 +12,7 @@ import {
 } from './seatModes';
 import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
 import {
-  chargedTimeBanks, systemTurnTimer, timeBankAtDeal, timeBankOf, turnBudgetMs, turnClockView,
+  chargedTimeBanks, systemTurnTimer, timeBankAtDeal, timeBankOf, timerDelayMs, turnBudgetMs, turnClockView,
   type TimeBanks, type TurnClockState, type TurnTimer,
 } from './turnClock';
 
@@ -196,7 +196,8 @@ export class TableRoom {
     const armed = ++this.armed;
     this.cancelDeadline = this.timer.schedule(() => {
       if (armed === this.armed) this.deadline();
-    }, delayMs);
+    // Never more than a timer can hold, whatever the settings say: `deadline` waits out the rest.
+    }, timerDelayMs(delayMs));
   }
 
   /** The scheduled deadline arrived for the clock that is still running. */
