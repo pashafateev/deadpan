@@ -1,6 +1,6 @@
 # Handoff
 
-Implementation state after the moving button (#43) and seat modes (#8), which follow the Docker image
+Implementation state after turn timers (#42), the moving button (#43) and seat modes (#8), which follow the Docker image
 (#12), connection resilience (#11) and table settings (#7), stable player IDs
 behind lobby names (#6), the password gate and session tokens (#5), SQLite storage (#4), the
 server skeleton (#3), and `local-playable-hand` from
@@ -46,11 +46,15 @@ in the same PR as the change.
   "Sit out" / "I'm back" on the live screen; a player who is not connected when
   a hand is dealt becomes `away` by `timeout` and the others play on. See
   [Seat modes](#seat-modes-8) below.
+- **Turn timers (#42):** the server times every turn: the table's turn time,
+  then the player's time bank, then a check or fold and the seat sits out.
+  Snapshots carry the time left, and the live table draws it with `TimerRing`
+  and a time-bank readout. See [Turn timers](#turn-timers-42) below.
 - **Not built:** live table save/restore (#9),
-  end of night (#10), timers/pre-actions, event playback, hosting (#13), and
+  end of night (#10), pre-actions, pauses between streets, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 680 tests in 34 files
-  (294 client, 386 server);
+- **Checks in this worktree:** `pnpm test` passes 740 tests in 36 files
+  (323 client, 417 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -182,11 +186,11 @@ database/authentication/worker architecture.
   `sitting-out`.
 - **Not reachable yet:** nothing in the protocol sets `auto-fold` or reason
   `admin`; `room.setSeatMode(playerId, mode)` is the entry point for #19.
-- **Missed turns:** **nothing calls `room.missedTurn(playerId)`**; the turn
-  timer (#42) will, and that one call is all it needs. If it is that player's
-  turn the room checks when checking is free and otherwise folds, then a
-  `playing` seat becomes `away` by `timeout`. A seat that checked is still in
-  the hand, so the timer calls again each time the action returns to it.
+- **Missed turns:** the turn clock (#42) calls `room.missedTurn(playerId)`
+  when a turn's time is spent. If it is that player's turn the room checks
+  when checking is free and otherwise folds, then a `playing` seat becomes
+  `away` by `timeout`. A seat that checked is still in the hand and is timed
+  again each time the action returns to it.
 - **Reconnecting** alone does not clear `away`; the player taps "I'm back".
   This is provisional and lives in one function, `modeAfterReconnect`.
 - **Client:** `seatModeControl` in `client/src/table/display.ts` decides the
@@ -236,6 +240,67 @@ database/authentication/worker architecture.
   free; deferred per #8), and upgrading the library to 2.1.2, which fixes
   short all-in blind and side-pot odd-chip cases unrelated to the button.
 
+## Turn timers (#42)
+
+- **What happens:** when the turn moves to a player the room starts a clock.
+  The turn time (`settings.turnTimeMs`, 30 seconds) runs first; when it is gone
+  the player's time bank (`settings.timeBankMs`, 60 seconds) drains by itself;
+  when both are gone the room calls `missedTurn`, which checks or folds and
+  sets the seat `away` by `timeout`. The timeout advances `seq` like any
+  action. A disconnected player's clock keeps running. All-in run-outs,
+  showdowns and the time between hands have no actor and so no clock.
+- **Provisional rules**, each in one place so the architect can change it
+  (see `docs/decisions.md`): the two lengths (`DEFAULT_TABLE_SETTINGS`), the
+  time bank starting by itself (`timeBankOnTurn`), one time bank per player
+  that never refills (`timeBankAtDeal`), and one missed turn sitting a player
+  out (`modeAfterMissedTurn` in `seatModes.ts`). The two time-bank functions
+  are in `server/src/turnClock.ts`.
+- **On the wire:** the acting seat's `TurnClock` in `TableSnapshot` holds
+  time left when the snapshot was sent (`turnRemainingMs`,
+  `timeBankRemainingMs`) and the two full lengths for the ring's proportion.
+  It holds no time of day, so a client whose clock is wrong draws it
+  correctly. It is worked out afresh for every snapshot, so a presence change
+  or a reconnect mid-turn carries the current time left.
+- **Server:** `TableRoom` takes a `turnTimer` option (`now()` and
+  `schedule(fire, delayMs)`, like `heartbeatTimer` in #11); the default uses
+  `performance.now()` and an unref'd `setTimeout`. One deadline exists per
+  room. Every change to the hand (`handChanged()`) cancels it, charges the
+  time bank of whoever was acting, and starts a clock for whoever acts next.
+  Each deadline carries a number, so a callback from an earlier turn does
+  nothing even if its cancel was missed, and one that fires early re-arms for
+  the remainder. `room.close()` cancels it; `startServer().close()` calls
+  that. Seat-mode requests, presence and rejected requests leave the clock
+  alone.
+- **For #9 (save and restore):** `room.turnClockState` is plain JSON:
+  `{ timeBanks: Record<playerId, ms>, running: { playerId, seat } | null }`.
+  `timeBanks` holds only players who have used some of theirs, charged up to
+  the moment it is read. Restore with `new TableRoom({ turnClock })` (only
+  `timeBanks` is read back), restore the hand, then call
+  `room.rearmTurnClock()`: the player to act gets a fresh turn clock and
+  their time bank is not charged. Time banks change when a turn ends, which
+  always advances `seq`.
+- **Client:** `client/src/table/turnClock.ts` has the pure `readClock`
+  (phase `turn`, `bank` or `out`, and the share left) and `clockReceivedAt`,
+  which remembers when each clock object arrived; `live/messages.ts` records
+  that as it parses a snapshot. `TimerRing` and `TimeBank` redraw ten times a
+  second from that arrival time, so a redraw, a remount or a phone waking up
+  never restarts the ring. The ring turns red while the time bank drains.
+  The playground has a "My turn, time bank running" scenario.
+- **Tests** run on fake time: `server/src/turnClock.test-support.ts` is the
+  fake `TurnTimer`, and every room in the server tests is given one, so no
+  test waits on a real clock.
+- **Played** in three browser tabs (`localhost`, `127.0.0.1` and `[::1]` as
+  three players) at 375×812 and 1280×800, with the real server started on 12
+  second turns and a 15 second time bank: the three rings showed the same
+  value at the same moment; an action stopped the clock and started the next
+  player's; a player who waited was folded when the bank ran out and the hand
+  went on; a player with a free check was checked, stayed in the hand and was
+  timed again with an empty bank; "I'm back" then the next hand showed "Bank
+  0s"; a closed tab timed out the same way; reconnecting mid-turn showed a
+  partly drained ring matching the other screens.
+- **Not done:** pre-action buttons, pauses between streets, and dealing the
+  next hand automatically.
+
 ## Picking up
 
 ```bash
@@ -278,7 +343,10 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
     library decisions.
   - `tableSettings.ts`: `DEFAULT_TABLE_SETTINGS`, the only place the launch
     rules (5/10, 1,000 chips, 9 seats) are written. Turn time and time bank
-    there are placeholders that nothing reads yet.
+    there are provisional and read by the turn clock.
+  - `turnClock.ts`: the turn clock's pure rules (time bank per player, what a
+    turn costs, the clock sent to clients), the `TurnTimer` interface the room
+    takes its time from, and the saved `TurnClockState`.
   - `room.ts`: takes `settings` in its constructor (the defaults when
     omitted), keeps a frozen copy, refuses settings that fail validation, and passes them to the
     adapter, which no longer has defaults of its own. Fixed player metadata, controller bindings, manual hands, and
@@ -379,8 +447,9 @@ What has been checked, and what hasn't:
 
 Gaps against `docs/design-brief.md`:
 
-- No time-bank button. Timed playground clocks carry `timeBankMs`, but live
-  turns have no deadlines.
+- The time bank is a readout ("Bank 42s") on the acting seat, in placeholder
+  styling, not the button the brief asks for: it starts by itself (provisional,
+  see `docs/decisions.md`).
 - No emoji reactions.
 - No join screen.
 - No sound.
@@ -407,12 +476,11 @@ Dependencies stated in the issues:
 - #19 depends on #16 and #18.
 - #20 depends on #16.
 
-#3, #4, #5, #6, #7, #8, #11, #12 and #43 are done. A workable order: #9 and #10, then #13 and #14.
-Turn timers (#42) are also open.
+#3, #4, #5, #6, #7, #8, #11, #12, #42 (turn timers) and #43 are done. A workable order: #9 and #10, then #13 and #14.
 
 **The core local game shipped in PR #24; its `local-playable-hand` OpenSpec
 change is archived.** It implements the adapter, local room, and live client.
-Turn timers/pre-actions, the event player, lobby, and production orchestration
+Pre-actions, the event player, lobby, and production orchestration
 still need later work. Several launch issues assume those features; see
 `docs/architecture.md` and the change's issue-alignment table before proceeding.
 
@@ -441,7 +509,7 @@ settled, ask the user whether to update `docs/decisions.md` to match.
 
 - **Mockups:** from Claude Design, using the brief in `docs/design-brief.md`.
 - **Deferred decisions:** the open questions at the end of
-  `docs/architecture.md`, such as showdown rules, timer lengths and how long a
+  `docs/architecture.md`, such as showdown rules, the provisional timer rules (#42) and how long a
   disconnected player keeps their seat.
 
 ## Working notes

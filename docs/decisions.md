@@ -126,8 +126,8 @@ a shared password.
   because they never change the hand in progress.
 - **Missed turns (#8):** `room.missedTurn` is the single call the turn timer
   (#42) makes: the room checks if checking is free, otherwise folds, then sets
-  a `playing` seat `away` by `timeout`. One missed turn is enough for now;
-  #42 decides whether it should take several.
+  a `playing` seat `away` by `timeout`. One missed turn is enough
+  (provisional, see turn timers below).
 - **Dealing with absent players (#8):** a player who is not connected when a
   hand is dealt becomes `away` with reason `timeout` and is not dealt in. A
   deal needs at least two players with chips who are not `away`; otherwise it
@@ -181,9 +181,32 @@ a shared password.
   from `nights.settings_json`. One pure `validateTableSettings` in `shared/`
   checks them: whole numbers, big blind above small blind, a starting stack of
   at least 10 big blinds, and 2 to 9 seats. Rebuy settings arrive with #18.
-- **Placeholder timer values (#7):** `turnTimeMs` (30 seconds) and `timeBankMs`
-  (60 seconds) in the defaults are placeholders so the settings shape is
-  complete. Nothing reads them, and the real lengths are still deferred below.
+- **Turn timers (#42):** the server gives every turn a deadline, and clients
+  only draw it. When time is up the room checks if checking is free, otherwise
+  folds, and the hand goes on. A disconnected player's clock keeps running. A
+  timeout advances the table revision like any action.
+- **Turn timer rules (#42), all provisional** until the architect confirms
+  them; each is one constant or function:
+  - Turn time 30 seconds and time bank 60 seconds (`turnTimeMs`, `timeBankMs`
+    in `server/src/tableSettings.ts`).
+  - The time bank starts by itself when the turn time runs out, with no tap,
+    so the time bank is shown as a readout and not the brief's button
+    (`timeBankOnTurn` in `server/src/turnClock.ts`).
+  - The time bank is one pool per player that does not refill during the
+    night. Until nights exist (#10) that means until the server restarts
+    (`timeBankAtDeal` in `server/src/turnClock.ts`).
+  - One missed turn sets the player `away` (`modeAfterMissedTurn` in
+    `server/src/seatModes.ts`). A player timed out with a free check stays in
+    the hand and gets the turn time, but no time bank, each time the action
+    returns to them.
+- **Clock on the wire (#42):** a snapshot carries the time left when it was
+  sent, not a deadline as a time of day, so clients need no clock in step
+  with the server. The cost is that a client counts from when the snapshot
+  arrived, so its ring runs behind the server by the network delay; the
+  server alone decides when time is up.
+- **Time bank is saved without clock times (#42):** the saved turn-clock
+  state is each player's remaining time bank and who was on the clock. After
+  a restore (#9) the player to act gets a fresh turn clock.
 - **Connection resilience (#11):** the server sends a WebSocket ping every 25
   seconds and drops a connection that leaves two unanswered, which also bounds
   how long a dead tab holds its player. The client reconnects with backoff
@@ -247,8 +270,8 @@ a shared password.
 
 ## Deferred
 
-- Timer lengths, timeout behavior, and pauses between streets. The turn time
-  and time bank in the default table settings are placeholders until then.
+- Confirming the provisional turn timer rules above, and pauses between
+  streets.
 - Showdown rules (proposed: everyone still in shows their cards) and whether the
   next hand starts automatically (proposed: yes).
 - How long a disconnected player keeps their seat, and hosting.

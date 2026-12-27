@@ -66,6 +66,7 @@ export function Seat({ player, size, turn, badges, winner }: Props) {
           <span className={styles.stack}>
             <AnimatedChips amount={player.stack} />
           </span>
+          {turn?.clock && <TimeBank clock={turn.clock} />}
         </div>
         {badges.length > 0 && (
           <div className={styles.badges}>
@@ -79,7 +80,6 @@ export function Seat({ player, size, turn, badges, winner }: Props) {
       </div>
 
       {statusLabel && <span className={styles.status}>{statusLabel}</span>}
-      {turn?.clock && <TimeBank clock={turn.clock} />}
 
       <AnimatePresence>
         {winner && (
