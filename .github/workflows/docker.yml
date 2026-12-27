@@ -8,7 +8,7 @@ on:
     branches: [main]
 
 concurrency:
-  group: docker-${{ github.ref }}
+  group: docker-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 permissions:
@@ -20,6 +20,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+      # A laptop often has these. The smoke test fails if .dockerignore lets
+      # one through and Vite bakes its address into the client.
+      - name: Plant local .env files that must not reach the image
+        run: |
+          for file in .env client/.env client/.env.local client/.env.production server/.env; do
+            echo 'VITE_SERVER_URL=ws://env-file-canary.invalid/ws' > "$file"
+          done
       - name: Build the image
         run: docker build -t deadpan .
       - name: Start it and check /healthz, the client and the data directory

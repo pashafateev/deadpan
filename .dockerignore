@@ -9,8 +9,8 @@
 **/*.tsbuildinfo
 **/*.log
 .data
-.env
-.env.*
+**/.env
+**/.env.*
 .DS_Store
 docs
 openspec

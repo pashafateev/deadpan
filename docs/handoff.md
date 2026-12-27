@@ -218,7 +218,8 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
   snapshot-driven table integration. There is no optimistic game mutation.
 - **`Dockerfile`, `.dockerignore`, `scripts/`:** the production image (#12).
   `docker build -t deadpan .` then `scripts/docker-smoke.sh deadpan` builds it
-  and checks it: `/healthz` 200, the client and `/live` served, a password
+  and checks it: `/healthz` 200, the client and `/live` served, no local
+  `.env` file built into the client (CI plants some before building), a password
   session issued, `deadpan.db` created in the mounted data directory, the
   server not running as root, and a clean exit on SIGTERM. The image supplies
   `NODE_ENV=production`, `PORT=8080` and `DATA_DIR=/data`; pass
