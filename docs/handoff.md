@@ -32,7 +32,13 @@ in the same PR as the change.
 - **Checks in this worktree:** `pnpm test` passes 403 tests in 22 files
   (170 client, 233 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
-  `pnpm --filter @deadpan/server build` pass. There is no CI yet (#14).
+  `pnpm --filter @deadpan/server build` pass.
+- **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
+  `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test` and
+  `pnpm build` on Node 26 for every pull request and every push to `main`.
+  A new push to a pull request cancels its older run. The Fly deploy workflow
+  and the optional Playwright smoke test from #14 are not built; the deploy
+  waits for #13 and a `FLY_API_TOKEN` repo secret.
 
 PR #24 review follow-up adds strict over-stack rejection, correlated request
 replies, same-version peer presence with visible offline status, isolated
