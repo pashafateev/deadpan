@@ -1,7 +1,8 @@
 import {
   HAND_STATUSES, PLAYER_STATUSES, RANKS, REQUEST_ERROR_CODES, SEAT_MODE_REASONS, SEAT_MODES, STREETS, SUITS,
-  type Card, type PlayerView, type ServerMessage, type TableSnapshot,
+  type Card, type PlayerView, type ServerMessage, type TableSnapshot, type TurnClock,
 } from '@deadpan/shared';
+import { clockReceivedAt } from '../table/turnClock';
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -29,8 +30,9 @@ function player(value: unknown): value is PlayerView {
 }
 
 function clock(value: unknown) {
-  return value === null || (record(value) && finite(value.startedAt) &&
-    finite(value.durationMs) && value.durationMs > 0 && finite(value.timeBankMs));
+  return value === null || (record(value) && finite(value.turnTimeMs) && value.turnTimeMs > 0 &&
+    finite(value.timeBankFullMs) && finite(value.turnRemainingMs) && value.turnRemainingMs <= value.turnTimeMs &&
+    finite(value.timeBankRemainingMs) && value.timeBankRemainingMs <= value.timeBankFullMs);
 }
 
 function legalActions(value: unknown) {
@@ -90,6 +92,18 @@ function copyPlayer(value: PlayerView): PlayerView {
   };
 }
 
+/** The clock counts down from the moment it arrived, so that moment is recorded here, before anything draws it. */
+function copyClock(value: TurnClock): TurnClock {
+  const copy = {
+    turnTimeMs: value.turnTimeMs,
+    timeBankFullMs: value.timeBankFullMs,
+    turnRemainingMs: value.turnRemainingMs,
+    timeBankRemainingMs: value.timeBankRemainingMs,
+  };
+  clockReceivedAt(copy);
+  return copy;
+}
+
 /** Validation permits extra wire fields; none may cross this allowlist into the UI. */
 function copySnapshot(value: TableSnapshot): TableSnapshot {
   return {
@@ -111,11 +125,7 @@ function copySnapshot(value: TableSnapshot): TableSnapshot {
     currentBet: value.currentBet,
     turn: value.turn === null ? null : {
       seat: value.turn.seat,
-      clock: value.turn.clock === null ? null : {
-        startedAt: value.turn.clock.startedAt,
-        durationMs: value.turn.clock.durationMs,
-        timeBankMs: value.turn.clock.timeBankMs,
-      },
+      clock: value.turn.clock === null ? null : copyClock(value.turn.clock),
     },
     legalActions: value.legalActions === null ? null : {
       canFold: value.legalActions.canFold,

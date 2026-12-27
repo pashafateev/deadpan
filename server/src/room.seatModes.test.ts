@@ -6,6 +6,7 @@ import { seededRandom } from './engine/test-fixtures';
 import { TableRoom, type Connection } from './room';
 import type { SeatModes } from './seatModes';
 import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
+import { fakeTurnTimer } from './turnClock.test-support';
 
 type Kind = 'deal' | 'sit-out' | 'sit-in';
 
@@ -22,7 +23,7 @@ const NAMES = ['Alex', 'Sam', 'Casey', 'Drew'] as const;
 /** `count` players in seats 0.. of a table with exactly that many seats, 1,000 chips each, blinds 5/10. */
 function table(count = 3, options: ConstructorParameters<typeof TableRoom>[0] = {}) {
   const room = new TableRoom({
-    settings: { ...DEFAULT_TABLE_SETTINGS, maxSeats: count }, randomProvider: seededRandom(), ...options,
+    settings: { ...DEFAULT_TABLE_SETTINGS, maxSeats: count }, randomProvider: seededRandom(), turnTimer: fakeTurnTimer().timer, ...options,
   });
   let requestId = 0;
   const join = (name: string) => {

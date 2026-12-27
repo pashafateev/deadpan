@@ -1,24 +1,41 @@
 import type { TurnClock } from '@deadpan/shared';
-import { motion } from 'motion/react';
 import styles from './TimerRing.module.css';
+import { secondsLeft, useClockReading } from './turnClock';
 
-/** A ring around the avatar that drains as the turn clock runs out. */
+/** A ring around the avatar that drains with the turn time, then again, in another colour, with the time bank. */
 export function TimerRing({ clock }: { clock: TurnClock }) {
-  const remainingMs = Math.max(0, clock.startedAt + clock.durationMs - Date.now());
+  const { phase, fraction } = useClockReading(clock);
   return (
-    <svg className={styles.ring} viewBox="0 0 100 100" aria-hidden>
+    <svg className={styles.ring} viewBox="0 0 100 100" data-phase={phase} aria-hidden>
       <circle className={styles.track} cx="50" cy="50" r="46" />
-      <motion.circle
-        // Remount when a new turn starts so the ring refills.
-        key={clock.startedAt}
+      <circle
         className={styles.progress}
         cx="50"
         cy="50"
         r="46"
-        initial={{ pathLength: remainingMs / clock.durationMs }}
-        animate={{ pathLength: 0 }}
-        transition={{ duration: remainingMs / 1000, ease: 'linear' }}
+        pathLength={1}
+        strokeDasharray={1}
+        strokeDashoffset={1 - fraction}
       />
     </svg>
+  );
+}
+
+/**
+ * The acting player's time bank. It starts by itself when the turn time runs
+ * out, so this is a readout, not a button. Placeholder styling.
+ */
+export function TimeBank({ clock }: { clock: TurnClock }) {
+  const { phase, timeBankRemainingMs } = useClockReading(clock);
+  const seconds = secondsLeft(timeBankRemainingMs);
+  return (
+    <span
+      className={styles.timeBank}
+      data-running={phase !== 'turn'}
+      role="timer"
+      aria-label={`Time bank: ${seconds} seconds left${phase === 'turn' ? '' : ', running'}`}
+    >
+      Bank {seconds}s
+    </span>
   );
 }

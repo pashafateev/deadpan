@@ -6,6 +6,7 @@ import { TableRoom, type Connection } from './room';
 import { EngineAdapter } from './engine/adapter';
 import { ACES_BOARD, riggedRandom, seededRandom } from './engine/test-fixtures';
 import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
+import { fakeTurnTimer } from './turnClock.test-support';
 
 const seats = (maxSeats: number) => ({ ...DEFAULT_TABLE_SETTINGS, maxSeats });
 
@@ -24,7 +25,7 @@ function client() {
   return { connection, messages, close, snapshot, last: () => messages.at(-1) };
 }
 function fixture(options: ConstructorParameters<typeof TableRoom>[0] = {}) {
-  const room = new TableRoom({ settings: seats(2), randomProvider: seededRandom(), ...options });
+  const room = new TableRoom({ settings: seats(2), randomProvider: seededRandom(), turnTimer: fakeTurnTimer().timer, ...options });
   const a = client();
   const b = client();
   let requestId = 0;
@@ -169,7 +170,7 @@ describe('TableRoom', () => {
     room.receive(b.connection, { kind: 'hello', name: 'Sam', avatar: '🐼' });
     expect(b.snapshot().seq).toBe(0);
     room.receive(a.connection, { kind: 'deal', expectedSeq: 0, requestId: 2 });
-    expect(a.snapshot()).toMatchObject({ seq: 1, handStatus: 'playing', turn: { seat: 0, clock: null } });
+    expect(a.snapshot()).toMatchObject({ seq: 1, handStatus: 'playing', turn: { seat: 0 } });
     expect(b.snapshot().seq).toBe(1);
   });
 
@@ -218,7 +219,7 @@ describe('TableRoom', () => {
     expect(b.last()).toMatchObject({ kind: 'error', code: 'stale-state' });
     expect(b.snapshot().seq).toBe(2);
     act(b, { kind: 'check' });
-    expect(a.snapshot()).toMatchObject({ seq: 3, street: 'flop', turn: { seat: 1, clock: null } });
+    expect(a.snapshot()).toMatchObject({ seq: 3, street: 'flop', turn: { seat: 1 } });
   });
 
   test('completed fold carries stacks into a manually dealt hand with the next button', () => {
@@ -324,7 +325,7 @@ describe('TableRoom', () => {
     expect(b.snapshot().seats[0]?.player).toMatchObject({ bet: 10, stack: 990, status: 'disconnected' });
     const fresh = client();
     room.receive(fresh.connection, { kind: 'hello', playerId: alexId, avatar: '🦊' });
-    expect(fresh.snapshot()).toMatchObject({ seq: 2, turn: { seat: 1, clock: null } });
+    expect(fresh.snapshot()).toMatchObject({ seq: 2, turn: { seat: 1 } });
   });
 
   test('one connection throwing during send cannot prevent the other controller from seeing the committed revision', () => {

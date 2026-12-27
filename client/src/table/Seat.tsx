@@ -4,7 +4,7 @@ import { AnimatedChips } from './ChipCount';
 import { seatLabel } from './display';
 import { PlayingCard } from './PlayingCard';
 import styles from './Seat.module.css';
-import { TimerRing } from './TimerRing';
+import { TimeBank, TimerRing } from './TimerRing';
 
 export type SeatSize = 'compact' | 'regular' | 'hero';
 
@@ -79,6 +79,7 @@ export function Seat({ player, size, turn, badges, winner }: Props) {
       </div>
 
       {statusLabel && <span className={styles.status}>{statusLabel}</span>}
+      {turn?.clock && <TimeBank clock={turn.clock} />}
 
       <AnimatePresence>
         {winner && (

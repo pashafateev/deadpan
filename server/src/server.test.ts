@@ -6,6 +6,7 @@ import { startServer } from './server';
 import { TableRoom } from './room';
 import { ACES_BOARD, riggedRandom, seededRandom } from './engine/test-fixtures';
 import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
+import { fakeTurnTimer } from './turnClock.test-support';
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -17,7 +18,7 @@ type Intent = ClientMessage
   | Omit<Extract<ClientMessage, { kind: 'deal' }>, 'requestId'>
   | Omit<Extract<ClientMessage, { kind: 'act' }>, 'requestId'>;
 
-async function start(room = new TableRoom({ settings: { ...DEFAULT_TABLE_SETTINGS, maxSeats: 2 }, randomProvider: seededRandom() })) {
+async function start(room = new TableRoom({ settings: { ...DEFAULT_TABLE_SETTINGS, maxSeats: 2 }, randomProvider: seededRandom(), turnTimer: fakeTurnTimer().timer })) {
   const server = await startServer({ port: 0, room });
   cleanups.push(server.close);
   return server;
@@ -150,6 +151,7 @@ describe('local WebSocket transport', () => {
     const server = await start(new TableRoom({
       settings: { ...DEFAULT_TABLE_SETTINGS, maxSeats: 2 },
       stacks: [100, 100], randomProvider: riggedRandom([['As', 'Ah'], ['Kc', 'Kd']], ACES_BOARD),
+      turnTimer: fakeTurnTimer().timer,
     }));
     const { a, b } = await players(server.port);
     a.send({ kind: 'deal', expectedSeq: 0 }); await Promise.all([snapshot(a), snapshot(b)]);
@@ -162,6 +164,40 @@ describe('local WebSocket transport', () => {
     expect(av.seats.map((seat) => seat.player?.stack)).toEqual([200, 0]);
     b.send({ kind: 'deal', expectedSeq: bv.seq });
     expect(await b.next()).toMatchObject({ kind: 'error', code: 'cannot-deal' });
+  });
+
+  test('a turn that runs out is acted on by the server and published to every socket, on fake time', async () => {
+    const time = fakeTurnTimer();
+    const server = await start(new TableRoom({
+      settings: { ...DEFAULT_TABLE_SETTINGS, maxSeats: 2 }, randomProvider: seededRandom(), turnTimer: time.timer,
+    }));
+    const { a, b } = await players(server.port);
+    a.send({ kind: 'deal', expectedSeq: 0 });
+    const [dealt] = await Promise.all([snapshot(a), snapshot(b)]);
+    expect(dealt.turn!.clock).toEqual({
+      turnTimeMs: 30_000, timeBankFullMs: 60_000, turnRemainingMs: 30_000, timeBankRemainingMs: 60_000,
+    });
+    const slow = dealt.turn!.seat;
+    time.advance(90_000);
+    const [av, bv] = await Promise.all([snapshot(a), snapshot(b)]);
+    expect(av.seq).toBe(dealt.seq + 1);
+    expect(bv.seq).toBe(dealt.seq + 1);
+    expect(av.handStatus).toBe('complete');
+    expect(av.seats[slow]!.player).toMatchObject({ seatMode: 'away', seatModeReason: 'timeout' });
+    expect(time.live()).toHaveLength(0);
+  });
+
+  test('closing the server stops the turn clock', async () => {
+    const time = fakeTurnTimer();
+    const server = await start(new TableRoom({
+      settings: { ...DEFAULT_TABLE_SETTINGS, maxSeats: 2 }, randomProvider: seededRandom(), turnTimer: time.timer,
+    }));
+    const { a, b } = await players(server.port);
+    a.send({ kind: 'deal', expectedSeq: 0 });
+    await Promise.all([snapshot(a), snapshot(b)]);
+    expect(time.live()).toHaveLength(1);
+    await server.close();
+    expect(time.live()).toHaveLength(0);
   });
 
   test('allows loopback browser origins and native clients, but rejects foreign and opaque origins', async () => {

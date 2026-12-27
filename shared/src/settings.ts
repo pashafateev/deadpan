@@ -10,9 +10,9 @@ export interface TableSettings {
   startingStack: number;
   /** Seats at the table, 2 to 9. */
   maxSeats: number;
-  /** Time to act on one turn. Not enforced yet: there are no turn timers. */
+  /** Time to act on one turn before the time bank starts. */
   turnTimeMs: number;
-  /** Extra time a player can draw on across the night. Not enforced yet. */
+  /** Extra time each player can draw on across the night; it does not refill. */
   timeBankMs: number;
 }
 

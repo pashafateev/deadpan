@@ -6,7 +6,7 @@ import { Table } from './Table';
 const ignore = () => {};
 
 test('a disconnected actor is visibly Offline, not hidden behind To act', () => {
-  const snapshot = makeSnapshot('waiting', 2, 1, Date.now());
+  const snapshot = makeSnapshot('waiting', 2, 1);
   snapshot.turn!.clock = null;
   snapshot.seats[snapshot.turn!.seat]!.player!.status = 'disconnected';
   const html = renderToStaticMarkup(
@@ -20,7 +20,7 @@ test('a disconnected actor is visibly Offline, not hidden behind To act', () => 
 test.each([2, 6, 9])('renders the timed playground and terminal controls with %i players', (count) => {
   const render = (scenario: Scenario) => renderToStaticMarkup(
     <Table
-      snapshot={makeSnapshot(scenario, count, 1, Date.now())}
+      snapshot={makeSnapshot(scenario, count, 1)}
       onAct={ignore}
       onPreAction={ignore}
       onSit={ignore}
@@ -43,4 +43,32 @@ test.each([2, 6, 9])('renders the timed playground and terminal controls with %i
     expect(html).not.toContain('>Fold</button>');
     expect(html).not.toContain('Act in advance');
   }
+});
+
+test('the acting seat shows its time bank, and only that seat', () => {
+  const html = renderToStaticMarkup(
+    <Table snapshot={makeSnapshot('my-turn', 6, 1)} onAct={ignore} onPreAction={ignore} onSit={ignore} />,
+  );
+  expect(html.match(/role="timer"/g)).toHaveLength(1);
+  expect(html).toContain('data-phase="turn"');
+  expect(html).toContain('data-running="false"');
+  expect(html).toContain('Bank 30s');
+});
+
+test('once the turn time is gone the ring and the label show the time bank running', () => {
+  const html = renderToStaticMarkup(
+    <Table snapshot={makeSnapshot('time-bank', 6, 1)} onAct={ignore} onPreAction={ignore} onSit={ignore} />,
+  );
+  expect(html).toContain('data-phase="bank"');
+  expect(html).toContain('data-running="true"');
+  expect(html).toContain('Bank 15s');
+  expect(html).toContain('>Fold</button>');
+});
+
+test('a hand with nobody to act shows no ring and no time bank', () => {
+  const html = renderToStaticMarkup(
+    <Table snapshot={makeSnapshot('showdown', 6, 1)} onAct={ignore} onPreAction={ignore} onSit={ignore} />,
+  );
+  expect(html).not.toContain('role="timer"');
+  expect(html).not.toContain('data-phase');
 });
