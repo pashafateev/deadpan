@@ -28,8 +28,8 @@ jobs:
             echo 'VITE_SERVER_URL=ws://env-file-canary.invalid/ws' > "$file"
           done
       - name: Build the image
-        run: docker build -t deadpan .
+        run: docker build --build-arg BUILD_VERSION=${{ github.sha }} -t deadpan .
       - name: Start it and check /healthz, the client and the data directory
-        run: scripts/docker-smoke.sh deadpan
+        run: scripts/docker-smoke.sh deadpan ${{ github.sha }}
       - name: Report the image size
         run: docker image inspect deadpan --format 'Image size {{.Size}} bytes' >> "$GITHUB_STEP_SUMMARY"

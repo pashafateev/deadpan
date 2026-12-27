@@ -15,6 +15,9 @@ COPY server/package.json server/
 COPY shared/package.json shared/
 RUN pnpm install --frozen-lockfile
 COPY . .
+# Stamps the client (#11) so pages left open across a deploy are told to
+# reload: `--build-arg BUILD_VERSION=<git sha>`. Unset, the build time is used.
+ARG BUILD_VERSION
 RUN pnpm build
 # The server's production dependencies only (the rules engine and ws); the
 # server's own code is already bundled into server/dist/index.js.

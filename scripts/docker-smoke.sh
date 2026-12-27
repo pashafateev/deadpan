@@ -5,9 +5,13 @@
 #
 #   docker build -t deadpan .
 #   scripts/docker-smoke.sh deadpan
+#
+# A second argument is the BUILD_VERSION the image was built with, if any; the
+# client must then carry exactly that version.
 set -euo pipefail
 
 image="${1:-deadpan}"
+expected_version="${2:-}"
 name="deadpan-smoke-$$"
 data_dir="$(mktemp -d)"
 ENV_CANARY=env-file-canary.invalid
@@ -74,10 +78,50 @@ status="$(curl -s -o /dev/null -w '%{http_code}' "$base/live" || true)"
 [ "$status" = 200 ] || fail "/live answered $status, expected 200"
 echo "ok: /live 200"
 
-status="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'origin: http://localhost:8080' \
-  -d '{"password":"smoke-test"}' "$base/api/session" || true)"
-[ "$status" = 200 ] || fail "POST /api/session answered $status, expected 200"
+session="$(curl -fsS -X POST -H 'origin: http://localhost:8080' \
+  -d '{"password":"smoke-test"}' "$base/api/session")" || fail "POST /api/session did not answer 200"
+token="$(printf '%s' "$session" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')"
+[ -n "$token" ] || fail "POST /api/session returned no token"
 echo "ok: password gate issues a session"
+
+# The build stamps a version into the client and into version.json, and the
+# server refuses a hello carrying any other version (#11). All three must agree
+# inside the image, or every player is told to reload forever.
+version="$(curl -fsS "$base/version.json" | sed -n 's/.*"buildVersion":"\([^"]*\)".*/\1/p' || true)"
+[ -n "$version" ] || fail "/version.json is missing or has no buildVersion"
+[ -z "$expected_version" ] || [ "$version" = "$expected_version" ] \
+  || fail "version.json says $version, expected BUILD_VERSION $expected_version"
+case "$bundle" in
+  *"$version"*) ;;
+  *) fail "the client bundle does not carry build version $version" ;;
+esac
+echo "ok: version.json and the client bundle agree on $version"
+
+# Sends a hello over a real WebSocket from inside the container, using the
+# server's own ws dependency, and prints how the server answered.
+hello() {
+  docker exec -i -w /app/server -e TOKEN="$token" -e VERSION="$1" "$name" node --input-type=module - <<'JS'
+import WebSocket from 'ws';
+const socket = new WebSocket('ws://127.0.0.1:8080/ws', { origin: 'http://localhost:8080' });
+const timer = setTimeout(() => { console.log('timeout'); process.exit(0); }, 5000);
+socket.on('open', () => socket.send(JSON.stringify({
+  kind: 'hello', token: process.env.TOKEN, name: 'Smoke', avatar: '🦊', buildVersion: process.env.VERSION,
+})));
+socket.on('message', (raw) => {
+  const message = JSON.parse(raw.toString());
+  if (message.kind === 'heartbeat') return;
+  console.log(message.kind === 'error' ? `error ${message.code}` : message.kind);
+  clearTimeout(timer);
+  socket.terminate();
+});
+socket.on('error', (error) => { console.log(`failed ${error.message}`); process.exit(0); });
+JS
+}
+reply="$(hello "$version")" || fail "could not send a hello from inside the container"
+[ "$reply" = snapshot ] || fail "a hello with the served build version got '$reply', expected a snapshot"
+reply="$(hello "not-$version")" || fail "could not send a hello from inside the container"
+[ "$reply" = "error version-mismatch" ] || fail "a hello with another build version got '$reply', expected a version mismatch"
+echo "ok: hello accepted with the served version, refused with another"
 
 # Looked up through a second container: on Linux the host user can no longer
 # read the directory once the entrypoint has handed it to `node`.

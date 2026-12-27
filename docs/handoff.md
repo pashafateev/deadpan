@@ -1,8 +1,8 @@
 # Handoff
 
-Implementation state after the Docker image (#12) and table settings (#7),
-which follow stable player IDs behind lobby names (#6), the password gate and
-session tokens (#5), SQLite storage (#4), the
+Implementation state after the Docker image (#12), connection resilience (#11)
+and table settings (#7), which follow stable player IDs behind lobby names
+(#6), the password gate and session tokens (#5), SQLite storage (#4), the
 server skeleton (#3), and `local-playable-hand` from
 [PR #24](https://github.com/pashafateev/deadpan/pull/24). This is still a
 local-development milestone rather than the production launch. Update this file
@@ -220,11 +220,14 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
   `docker build -t deadpan .` then `scripts/docker-smoke.sh deadpan` builds it
   and checks it: `/healthz` 200, the client and `/live` served, no local
   `.env` file built into the client (CI plants some before building), a password
-  session issued, `deadpan.db` created in the mounted data directory, the
+  session issued, `version.json` matching the bundle, a WebSocket `hello` with
+  that build version answered by a snapshot and one with another version
+  refused, `deadpan.db` created in the mounted data directory, the
   server not running as root, and a clean exit on SIGTERM. The image supplies
   `NODE_ENV=production`, `PORT=8080` and `DATA_DIR=/data`; pass
   `TABLE_PASSWORD`, `SESSION_SECRET` and `ALLOWED_ORIGINS` and mount a volume
-  at `/data`. `scripts/docker-entrypoint.sh` hands `/data` to the `node` user
+  at `/data`. `--build-arg BUILD_VERSION=<git sha>` stamps the client build
+  (#11); without it the build time is used. `scripts/docker-entrypoint.sh` hands `/data` to the `node` user
   and drops root. About 392 MB unpacked (88 MB compressed), of which roughly
   10 MB is deadpan and the rest is `node:26-slim`.
   `.github/workflows/docker.yml` runs the build and smoke test on pull requests
