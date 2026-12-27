@@ -160,8 +160,7 @@ const INVALID_RESPONSE: ConnectionError = {
 const OPEN = 1;
 type RequestIntent =
   | Omit<Extract<ClientMessage, { kind: 'deal' }>, 'requestId'>
-  | Omit<Extract<ClientMessage, { kind: 'act' }>, 'requestId'>
-  | Omit<Extract<ClientMessage, { kind: 'sit-out' | 'sit-in' }>, 'requestId'>;
+  | Omit<Extract<ClientMessage, { kind: 'act' }>, 'requestId'>;
 
 /**
  * Owns transport state, not poker state. Only incoming snapshots change the
@@ -533,14 +532,31 @@ export function createConnection(options: {
     if (disposed || state.status !== 'connected' || !view || state.pending || message.expectedSeq !== view.seq) {
       return false;
     }
-    // Whether a seat mode change is allowed is the server's decision; it needs only a seat.
-    if (message.kind === 'sit-out' || message.kind === 'sit-in' ? view.mySeat === null
-      : message.kind === 'deal' ? view.handStatus === 'playing' : tableControls(view) !== 'actions') {
+    if (message.kind === 'deal' ? view.handStatus === 'playing' : tableControls(view) !== 'actions') {
       return false;
     }
+    return dispatch(message.kind, message.expectedSeq, (requestId) => ({ ...message, requestId }));
+  };
+
+  /**
+   * Seat mode requests carry no revision: they never change the hand in
+   * progress, so another player's action cannot make them stale. Whether the
+   * change is allowed is the server's decision; the client needs only a seat.
+   */
+  const submitSeatMode = (kind: 'sit-out' | 'sit-in'): boolean => {
+    const view = state.snapshot;
+    if (disposed || state.status !== 'connected' || !view || state.pending || view.mySeat === null) return false;
+    return dispatch(kind, view.seq, (requestId) => ({ kind, requestId }));
+  };
+
+  /** One request at a time: mark it pending, send it, and give up on the connection if no reply comes. */
+  const dispatch = (
+    kind: NonNullable<ConnectionState['pending']>['kind'], seq: number, build: (requestId: number) => ClientMessage,
+  ): boolean => {
     const requestId = ++requestCounter;
-    update({ pending: { kind: message.kind, expectedSeq: message.expectedSeq, requestId }, error: null });
-    if (!send({ ...message, requestId })) return false;
+    // For a seat mode request `expectedSeq` is only the revision on screen when it was sent.
+    update({ pending: { kind, expectedSeq: seq, requestId }, error: null });
+    if (!send(build(requestId))) return false;
     clearRequestTimer();
     requestTimer = setTimeout(() => {
       requestTimer = null;
@@ -562,8 +578,8 @@ export function createConnection(options: {
     disconnect: () => { if (!disposed) halt(); },
     deal: (expectedSeq: number) => submit({ kind: 'deal', expectedSeq }),
     act: (action: PlayerAction, expectedSeq: number) => submit({ kind: 'act', expectedSeq, action }),
-    sitOut: (expectedSeq: number) => submit({ kind: 'sit-out', expectedSeq }),
-    sitIn: (expectedSeq: number) => submit({ kind: 'sit-in', expectedSeq }),
+    sitOut: () => submitSeatMode('sit-out'),
+    sitIn: () => submitSeatMode('sit-in'),
     dispose: () => {
       if (disposed) return;
       halt();

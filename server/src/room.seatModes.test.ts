@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { SEAT_MODE_REASONS } from '@deadpan/shared';
-import type { ClientMessage, PlayerAction, SeatMode, SeatModeReason, ServerMessage } from '@deadpan/shared';
+import type { PlayerAction, SeatMode, SeatModeReason, ServerMessage } from '@deadpan/shared';
 import { openDb } from './db';
 import { seededRandom } from './engine/test-fixtures';
 import { TableRoom, type Connection } from './room';
@@ -34,8 +34,8 @@ function table(count = 3, options: ConstructorParameters<typeof TableRoom>[0] = 
   const ids = players.map((who, seat) => who.snapshot().seats[seat]!.player!.id);
   /** The view of whoever is still connected, so tests can keep reading after a player leaves. */
   const view = () => players.find((who) => who.connected)!.snapshot();
-  const send = (who: Client, kind: Kind) =>
-    room.receive(who.connection, { kind, expectedSeq: view().seq, requestId: ++requestId } as ClientMessage);
+  const send = (who: Client, kind: Kind) => room.receive(who.connection, kind === 'deal'
+    ? { kind, expectedSeq: view().seq, requestId: ++requestId } : { kind, requestId: ++requestId });
   const act = (seat: number, action: PlayerAction) =>
     room.receive(players[seat]!.connection, { kind: 'act', action, expectedSeq: view().seq, requestId: ++requestId });
   const seat = (index: number, viewer: Client = players.find((who) => who.connected)!) =>
@@ -76,25 +76,49 @@ describe('TableRoom seat modes', () => {
     expect(t.room.seatModes).toEqual({});
   });
 
-  test('sitting out is an acknowledged table change every viewer sees as sitting-out', () => {
+  test('sitting out is acknowledged and shown to every viewer, without advancing the table revision', () => {
     const t = table();
     t.send(t.players[1]!, 'sit-out');
     expect(t.players[1]!.last()).toMatchObject({ kind: 'snapshot', replyTo: 1 });
     expect(t.players[0]!.last()).not.toHaveProperty('replyTo');
     for (const who of t.players) {
-      expect(who.snapshot().seq).toBe(1);
+      expect(who.snapshot().seq).toBe(0);
       expect(t.seat(1, who)).toMatchObject({ seatMode: 'away', seatModeReason: 'self', status: 'sitting-out', stack: 1000 });
       expect(t.seat(0, who)).toMatchObject({ seatMode: 'playing', seatModeReason: null, status: 'active' });
     }
     expect(t.room.seatModes).toEqual({ [t.ids[1]!]: { mode: 'away', reason: 'self' } });
   });
 
-  test('a seat mode request carrying an old revision is refused as stale', () => {
+  test('a seat mode change does not make another player\'s in-flight action stale', () => {
     const t = table();
-    t.send(t.players[0]!, 'sit-out');
-    t.room.receive(t.players[1]!.connection, { kind: 'sit-out', expectedSeq: 0, requestId: 9 });
-    expect(t.players[1]!.last()).toMatchObject({ kind: 'error', code: 'stale-state', replyTo: 9 });
-    expect(t.seat(1).seatMode).toBe('playing');
+    t.send(t.players[0]!, 'deal');
+    const actor = t.view().turn!.seat;
+    const seenByActor = t.players[actor]!.snapshot().seq;
+    const other = (actor + 1) % 3;
+    // The other player sits out and comes back while the actor's request is on its way.
+    t.send(t.players[other]!, 'sit-out');
+    t.send(t.players[other]!, 'sit-in');
+    t.send(t.players[other]!, 'sit-out');
+    expect(t.view().seq).toBe(seenByActor);
+    t.room.receive(t.players[actor]!.connection, { kind: 'act', action: { kind: 'call' }, expectedSeq: seenByActor, requestId: 77 });
+    expect(t.players[actor]!.last()).toMatchObject({ kind: 'snapshot', replyTo: 77 });
+    expect(t.view().seq).toBe(seenByActor + 1);
+    expect(t.seat(other)).toMatchObject({ seatMode: 'away', seatModeReason: 'self' });
+  });
+
+  test('a seat that was dealt in keeps its real status once the hand is complete, even if it is now away', () => {
+    const t = table();
+    t.send(t.players[0]!, 'deal');
+    const actor = t.view().turn!.seat;
+    t.send(t.players[actor]!, 'sit-out');
+    // The others fold to the player who is sitting out from the next hand: they win this one.
+    t.act(actor, { kind: 'call' });
+    while (t.view().handStatus === 'playing') t.act(t.view().turn!.seat, { kind: 'fold' });
+    expect(t.view().winners.map((winner) => winner.seat)).toEqual([actor]);
+    expect(t.seat(actor)).toMatchObject({ seatMode: 'away', status: 'active' });
+    const folder = (actor + 1) % 3;
+    t.send(t.players[folder]!, 'sit-out');
+    expect(t.seat(folder)).toMatchObject({ seatMode: 'away', status: 'folded' });
   });
 
   test('an away seat gets no cards and never posts a blind while the others play on', () => {
@@ -172,9 +196,11 @@ describe('TableRoom seat modes', () => {
     t.act(actor, { kind: 'call' });
     expect(t.view().turn!.seat).not.toBe(actor);
     t.foldOut();
-    expect(t.seat(actor).status).toBe('sitting-out');
+    expect(t.seat(actor)).toMatchObject({ seatMode: 'away', status: expect.stringMatching(/^(active|folded)$/) });
     t.send(t.players[(actor + 1) % 3]!, 'deal');
-    expect(t.seat(actor, t.players[actor]!).cards).toEqual({ kind: 'none' });
+    expect(t.seat(actor, t.players[actor]!)).toMatchObject({ cards: { kind: 'none' }, status: 'sitting-out' });
+    t.foldOut();
+    expect(t.seat(actor).status).toBe('sitting-out');
   });
 
   test('a player who is disconnected when a hand is dealt becomes away by timeout and the others play', () => {
@@ -257,7 +283,7 @@ describe('TableRoom seat modes', () => {
     const t = table();
     t.room.setSeatMode(t.ids[2]!, 'auto-fold');
     expect(t.seat(2)).toMatchObject({ seatMode: 'auto-fold', seatModeReason: 'admin', status: 'active' });
-    expect(t.view().seq).toBe(1);
+    expect(t.view().seq).toBe(0);
 
     // Hand 1: button 0, small blind 1, big blind 2 (the auto-fold seat).
     t.send(t.players[0]!, 'deal');
@@ -302,7 +328,10 @@ describe('TableRoom seat modes', () => {
     const t = table();
     t.send(t.players[0]!, 'deal');
     const actor = t.view().turn!.seat;
+    const seq = t.view().seq;
     t.room.setSeatMode(t.ids[actor]!, 'auto-fold');
+    // The fold changes the hand, so this one does advance the revision.
+    expect(t.view().seq).toBe(seq + 1);
     expect(t.seat(actor).status).toBe('folded');
     expect(t.view().turn!.seat).not.toBe(actor);
   });
@@ -345,15 +374,74 @@ describe('TableRoom seat modes', () => {
     const t = table();
     t.room.missedTurn(t.ids[0]!);
     expect(t.seat(0)).toMatchObject({ seatMode: 'away', seatModeReason: 'timeout', status: 'sitting-out' });
-    expect(t.view().seq).toBe(1);
+    expect(t.view().seq).toBe(0);
     // A second missed turn, or one on a seat an admin set, changes nothing and publishes nothing.
     t.room.missedTurn(t.ids[0]!);
     t.room.setSeatMode(t.ids[1]!, 'auto-fold');
     t.room.missedTurn(t.ids[1]!);
-    expect(t.view().seq).toBe(2);
+    expect(t.view().seq).toBe(0);
     expect(t.seat(1)).toMatchObject({ seatMode: 'auto-fold', seatModeReason: 'admin' });
     t.send(t.players[0]!, 'sit-in');
     expect(t.seat(0)).toMatchObject({ seatMode: 'playing', seatModeReason: null });
+  });
+
+  test('a missed turn on the seat to act folds when there is a bet to call, then sits the seat out', () => {
+    const t = table();
+    t.send(t.players[0]!, 'deal');
+    const actor = t.view().turn!.seat;
+    const seq = t.view().seq;
+    t.room.missedTurn(t.ids[actor]!);
+    expect(t.view().seq).toBe(seq + 1);
+    expect(t.seat(actor)).toMatchObject({ status: 'folded', seatMode: 'away', seatModeReason: 'timeout', stack: 1000 });
+    expect(t.view().handStatus).toBe('playing');
+    expect(t.view().turn!.seat).not.toBe(actor);
+    expect(t.chips()).toBe(3000);
+  });
+
+  test('a missed turn checks when checking is free, and does so again on a later street', () => {
+    const t = table();
+    t.send(t.players[0]!, 'deal');
+    // Button 0 calls, small blind 1 completes; the big blind (seat 2) may check.
+    t.act(0, { kind: 'call' });
+    t.act(1, { kind: 'call' });
+    expect(t.players[2]!.snapshot().legalActions).toMatchObject({ canCheck: true });
+    t.room.missedTurn(t.ids[2]!);
+    expect(t.view().street).toBe('flop');
+    expect(t.seat(2)).toMatchObject({ status: 'active', seatMode: 'away', seatModeReason: 'timeout', stack: 990 });
+    // Still in the hand: the next time the action reaches the seat, the timer calls again.
+    t.act(1, { kind: 'check' });
+    expect(t.view().turn!.seat).toBe(2);
+    t.room.missedTurn(t.ids[2]!);
+    expect(t.view().turn!.seat).toBe(0);
+    expect(t.seat(2)).toMatchObject({ status: 'active', seatMode: 'away', seatModeReason: 'timeout' });
+    t.act(0, { kind: 'raise', to: 20 });
+    t.act(1, { kind: 'fold' });
+    t.room.missedTurn(t.ids[2]!);
+    expect(t.view().handStatus).toBe('complete');
+    expect(t.seat(2).status).toBe('folded');
+    expect(t.stacks().reduce((sum, stack) => sum + stack, 0)).toBe(3000);
+  });
+
+  test('a missed turn reported for a seat that is not to act leaves the hand alone', () => {
+    const t = table();
+    t.send(t.players[0]!, 'deal');
+    const actor = t.view().turn!.seat;
+    const idle = (actor + 1) % 3;
+    const before = t.view();
+    t.room.missedTurn(t.ids[idle]!);
+    expect(t.view()).toMatchObject({ seq: before.seq, turn: before.turn });
+    expect(t.seat(idle)).toMatchObject({ seatMode: 'away', seatModeReason: 'timeout', bet: before.seats[idle]!.player!.bet });
+  });
+
+  test('a missed turn moves the action past an auto-fold seat that is next', () => {
+    const t = table();
+    t.send(t.players[0]!, 'deal');
+    const actor = t.view().turn!.seat;
+    const next = (actor + 1) % 3;
+    t.room.setSeatMode(t.ids[next]!, 'auto-fold');
+    t.room.missedTurn(t.ids[actor]!);
+    expect(t.view().handStatus).toBe('complete');
+    expect(t.stacks().reduce((sum, stack) => sum + stack, 0)).toBe(3000);
   });
 
   test('admin and timer calls refuse a player who is not seated', () => {

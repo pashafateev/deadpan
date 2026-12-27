@@ -11,12 +11,25 @@ export function seatStatusLabel(status: PlayerStatus, acting: boolean): string |
   return STATUS_LABEL[status] ?? (acting ? 'To act' : null);
 }
 
-/**
- * Seat mode shown on a seat: away seats already read "Sitting out" through
- * their status, so only auto-fold needs its own label.
- */
+/** Seat mode shown on a seat when its hand status says nothing: only auto-fold needs a label of its own. */
 export function seatModeLabel(player: Pick<PlayerView, 'seatMode'>): string | null {
   return player.seatMode === 'auto-fold' ? 'Auto-fold' : null;
+}
+
+/**
+ * The one label under a seat. A seat's mode applies from the next deal, so
+ * when it disagrees with what the seat is doing in this hand, say what happens
+ * next: a returned (or newly seated) player waiting for a deal reads "In next
+ * hand", and a player finishing a hand before sitting out reads "Out next hand".
+ */
+export function seatLabel(
+  player: Pick<PlayerView, 'status' | 'seatMode' | 'stack'>, acting: boolean,
+): string | null {
+  if (player.seatMode === 'playing' && player.status === 'sitting-out' && player.stack > 0) return 'In next hand';
+  const status = seatStatusLabel(player.status, acting);
+  if (status) return status;
+  if (player.seatMode === 'away') return 'Out next hand';
+  return seatModeLabel(player);
 }
 
 export interface SeatModeControl {
@@ -27,27 +40,35 @@ export interface SeatModeControl {
   disabled: boolean;
   /** What tapping it means right now, or why it cannot be tapped. */
   hint: string;
+  /** Shown above the table while the seat is not playing; null while it is. */
+  notice: string | null;
 }
 
-/** The viewer's own "Sit out" / "I'm back" button; null when they have no seat. */
+const BACK = 'Tap "I\'m back" to be dealt in from the next hand.';
+const ADMIN_ONLY = 'An admin set this; only an admin can change it.';
+
+/** The viewer's own "Sit out" / "I'm back" button; null when they have no seat or no chips to play with. */
 export function seatModeControl(snapshot: TableSnapshot): SeatModeControl | null {
   const me = snapshot.mySeat === null ? null : snapshot.seats[snapshot.mySeat]?.player;
   if (!me) return null;
-  const playing = snapshot.handStatus === 'playing';
   if (me.seatMode === 'playing') {
+    // A busted seat is out already; there is nothing to sit out of.
+    if (me.stack === 0 && me.status === 'sitting-out') return null;
+    const inHand = snapshot.handStatus === 'playing' && me.cards.kind !== 'none';
     return {
-      request: 'sit-out', label: 'Sit out', disabled: false,
-      hint: playing && me.cards.kind !== 'none' ? 'You finish this hand, then sit out.' : 'You sit out from the next hand.',
+      request: 'sit-out', label: 'Sit out', disabled: false, notice: null,
+      hint: inHand ? 'You finish this hand, then sit out.' : 'You sit out from the next hand.',
     };
   }
+  const what = me.seatMode === 'away' ? 'You are sitting out' : 'Your seat folds every hand';
   if (me.seatModeReason === 'admin') {
-    return { request: 'sit-in', label: "I'm back", disabled: true, hint: 'An admin set this; only an admin can change it.' };
+    return { request: 'sit-in', label: "I'm back", disabled: true, hint: ADMIN_ONLY, notice: `${what}. ${ADMIN_ONLY}` };
   }
+  const why = me.seatModeReason === 'timeout' ? ' You were sat out for being away.' : '';
   return {
-    request: 'sit-in', label: "I'm back", disabled: false,
-    hint: me.seatModeReason === 'timeout'
-      ? 'You were sat out for being away. You are dealt in from the next hand.'
-      : 'You are dealt in from the next hand.',
+    request: 'sit-in', label: "I'm back", disabled: false, hint: BACK,
+    // Nothing brings the player back by itself, so the notice must not read as if the next deal will.
+    notice: `${what} until you tap "I'm back".${why}`,
   };
 }
 

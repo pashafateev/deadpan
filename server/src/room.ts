@@ -60,15 +60,18 @@ export class TableRoom {
     }
     const playerId = this.identities.get(connection);
     if (!playerId) return this.error(connection, 'not-identified', 'Join the table first.', message.requestId);
+    if (message.kind === 'sit-out' || message.kind === 'sit-in') {
+      // Like presence, a seat mode never changes the hand in progress: no revision to match, none advanced.
+      const change = (message.kind === 'sit-out' ? sitOut : sitIn)(seatModeOf(this.modes, playerId));
+      if (!change.ok) return this.error(connection, 'illegal-action', change.message, message.requestId);
+      this.modes = withMode(this.modes, playerId, change.state);
+      return this.publish({ connection, requestId: message.requestId });
+    }
     if (message.expectedSeq !== this.seq) {
       return this.error(connection, 'stale-state', 'The table changed. Use the latest view and try again.', message.requestId);
     }
     try {
-      if (message.kind === 'sit-out' || message.kind === 'sit-in') {
-        const change = (message.kind === 'sit-out' ? sitOut : sitIn)(seatModeOf(this.modes, playerId));
-        if (!change.ok) return this.error(connection, 'illegal-action', change.message, message.requestId);
-        this.modes = withMode(this.modes, playerId, change.state);
-      } else if (message.kind === 'deal') {
+      if (message.kind === 'deal') {
         const view = this.engine.view(null);
         // A playing seat nobody is connected to is sat out here, so one absent player cannot freeze the hand.
         let modes = this.modes;
@@ -113,27 +116,40 @@ export class TableRoom {
     this.changeMode(playerId, adminSetMode(mode));
   }
 
-  /** The player let a turn run out. Nothing calls this yet: turn timers are not built. */
+  /**
+   * The player let a turn run out. Nothing calls this yet: the turn timer (#42)
+   * will, and this is all it needs to call. If it is that player's turn, the
+   * room acts for them (a check when checking is free, otherwise a fold) so the
+   * hand moves on; then a `playing` seat becomes `away` by `timeout`. A seat
+   * that checked is still in the hand, so the timer calls this again each time
+   * the action comes back to it.
+   */
   missedTurn(playerId: string): void {
-    this.changeMode(playerId, modeAfterMissedTurn(seatModeOf(this.modes, playerId)));
+    const seat = this.seats.get(playerId);
+    if (seat === undefined) throw new Error('That player is not seated.');
+    const view = this.engine.view(seat);
+    const onTurn = view.handStatus === 'playing' && view.turn?.seat === seat && view.legalActions !== null;
+    if (onTurn) this.engine.act(seat, { kind: view.legalActions!.canCheck ? 'check' : 'fold' });
+    this.changeMode(playerId, modeAfterMissedTurn(seatModeOf(this.modes, playerId)), onTurn);
   }
 
-  private changeMode(playerId: string, next: SeatModeState): void {
+  /** The revision advances only if the hand itself changed; a mode alone is published at the same revision. */
+  private changeMode(playerId: string, next: SeatModeState, handChanged = false): void {
     if (!this.seats.has(playerId)) throw new Error('That player is not seated.');
     const current = seatModeOf(this.modes, playerId);
-    if (current.mode === next.mode && current.reason === next.reason) return;
+    const modeChanged = current.mode !== next.mode || current.reason !== next.reason;
+    if (!modeChanged && !handChanged) return;
     this.modes = withMode(this.modes, playerId, next);
-    this.foldAutoFoldSeats();
-    this.seq++;
+    if (this.foldAutoFoldSeats() || handChanged) this.seq++;
     this.publish();
   }
 
-  /** An `auto-fold` seat folds the moment the action reaches it, even when a check is free. */
-  private foldAutoFoldSeats(): void {
-    for (;;) {
+  /** An `auto-fold` seat folds the moment the action reaches it, even when a check is free. Returns whether any did. */
+  private foldAutoFoldSeats(): boolean {
+    for (let folded = false; ; folded = true) {
       const { handStatus, turn } = this.engine.view(null);
-      if (handStatus !== 'playing' || !turn) return;
-      if (seatModeOf(this.modes, this.seatOwners.get(turn.seat)!).mode !== 'auto-fold') return;
+      if (handStatus !== 'playing' || !turn) return folded;
+      if (seatModeOf(this.modes, this.seatOwners.get(turn.seat)!).mode !== 'auto-fold') return folded;
       this.engine.act(turn.seat, { kind: 'fold' });
     }
   }
@@ -189,8 +205,9 @@ export class TableRoom {
         const ownerId = this.seatOwners.get(seat.index);
         const metadata = ownerId ? getPlayerById(this.db, ownerId) : null;
         const mode = ownerId ? seatModeOf(this.modes, ownerId) : PLAYING;
-        // An away seat still finishes a hand it was dealt into; otherwise it shows as sitting out, connected or not.
-        const sittingOut = mode.mode === 'away' && (game.handStatus !== 'playing' || seat.player?.status === 'sitting-out');
+        // An away seat keeps its real status for a hand it was dealt into, until the next deal;
+        // otherwise it shows as sitting out, connected or not.
+        const sittingOut = mode.mode === 'away' && (game.handStatus === 'waiting' || seat.player?.status === 'sitting-out');
         return {
           index: seat.index,
           player: seat.player && metadata ? {

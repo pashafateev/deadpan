@@ -121,7 +121,13 @@ a shared password.
   reason: `self`, `timeout` or `admin`. A player can sit out and come back, and
   can clear only modes set by `self` or `timeout`. Sitting out during a hand
   takes effect at the next deal. Coming back deals the player in from the next
-  hand with no missed blind to post; revisit if people dodge blinds.
+  hand with no missed blind to post; revisit if people dodge blinds. Seat mode
+  requests carry no table revision and do not advance it, like presence,
+  because they never change the hand in progress.
+- **Missed turns (#8):** `room.missedTurn` is the single call the turn timer
+  (#42) makes: the room checks if checking is free, otherwise folds, then sets
+  a `playing` seat `away` by `timeout`. One missed turn is enough for now;
+  #42 decides whether it should take several.
 - **Dealing with absent players (#8):** a player who is not connected when a
   hand is dealt becomes `away` with reason `timeout` and is not dealt in. A
   deal needs at least two players with chips who are not `away`; otherwise it

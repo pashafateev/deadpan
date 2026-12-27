@@ -86,10 +86,12 @@ export function parseClientMessage(raw: string): ClientMessage {
     const replyTo = requestId(value.requestId) ? value.requestId : undefined;
     if (value.kind === 'hello') {
       return hello(value);
-    } else if ((value.kind === 'deal' || value.kind === 'sit-out' || value.kind === 'sit-in')
-      && fields(value, ['kind', 'expectedSeq', 'requestId'])
+    } else if (value.kind === 'deal' && fields(value, ['kind', 'expectedSeq', 'requestId'])
       && revision(value.expectedSeq) && replyTo !== undefined) {
-      return { kind: value.kind, expectedSeq: value.expectedSeq, requestId: replyTo };
+      return { kind: 'deal', expectedSeq: value.expectedSeq, requestId: replyTo };
+    } else if ((value.kind === 'sit-out' || value.kind === 'sit-in')
+      && fields(value, ['kind', 'requestId']) && replyTo !== undefined) {
+      return { kind: value.kind, requestId: replyTo };
     } else if (value.kind === 'act' && fields(value, ['kind', 'expectedSeq', 'requestId', 'action'])
       && revision(value.expectedSeq) && replyTo !== undefined) {
       return { kind: 'act', expectedSeq: value.expectedSeq, requestId: replyTo, action: action(value.action, replyTo) };

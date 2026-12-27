@@ -1,7 +1,7 @@
 import type { Card, PlayerView, TableTurn, Winner } from '@deadpan/shared';
 import { AnimatePresence, motion } from 'motion/react';
 import { AnimatedChips } from './ChipCount';
-import { seatModeLabel, seatStatusLabel } from './display';
+import { seatLabel } from './display';
 import { PlayingCard } from './PlayingCard';
 import styles from './Seat.module.css';
 import { TimerRing } from './TimerRing';
@@ -21,7 +21,7 @@ const sameCard = (a: Card, b: Card) => a.rank === b.rank && a.suit === b.suit;
 
 export function Seat({ player, size, turn, badges, winner }: Props) {
   const { cards } = player;
-  const statusLabel = seatStatusLabel(player.status, Boolean(turn)) ?? seatModeLabel(player);
+  const statusLabel = seatLabel(player, Boolean(turn));
   return (
     <div
       className={styles.seat}

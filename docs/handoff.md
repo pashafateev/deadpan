@@ -49,8 +49,8 @@ in the same PR as the change.
 - **Not built:** live table save/restore (#9),
   end of night (#10), timers/pre-actions, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 626 tests in 31 files
-  (271 client, 355 server);
+- **Checks in this worktree:** `pnpm test` passes 652 tests in 32 files
+  (292 client, 360 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -169,18 +169,35 @@ database/authentication/worker architecture.
   deal that would leave fewer than two players is refused with `cannot-deal`
   and changes nothing, including seat modes.
 - **Requests:** `sit-out` and `sit-in` (`shared/src/messages.ts`, validated in
-  `server/src/protocol.ts`) carry `requestId` and `expectedSeq` like `deal`. A
-  refused one answers `illegal-action`. Each accepted change advances `seq`.
+  `server/src/protocol.ts`) carry only a `requestId`. They have no
+  `expectedSeq` and do not advance `seq`: like presence, a seat mode never
+  changes the hand in progress, so it cannot be stale and cannot invalidate
+  another player's in-flight action. A refused one answers `illegal-action`.
+  `seq` advances only when the hand itself changed (a fold made for an
+  `auto-fold` seat, or the check-or-fold of a missed turn). #9 must therefore
+  save on seat-mode changes too, not only when `seq` moves.
+- **Status against mode:** the mode applies from the next deal. A seat dealt
+  into a hand keeps its real per-hand status until the next deal even if it is
+  now `away` (a winner is not shown as sitting out); a seat not dealt in is
+  `sitting-out`.
 - **Not reachable yet:** nothing in the protocol sets `auto-fold` or reason
   `admin`; `room.setSeatMode(playerId, mode)` is the entry point for #19.
-  **Nothing calls `room.missedTurn(playerId)`**: it is the transition the turn
-  timer (#42) will call, tested through the room.
+- **Missed turns:** **nothing calls `room.missedTurn(playerId)`**; the turn
+  timer (#42) will, and that one call is all it needs. If it is that player's
+  turn the room checks when checking is free and otherwise folds, then a
+  `playing` seat becomes `away` by `timeout`. A seat that checked is still in
+  the hand, so the timer calls again each time the action returns to it.
 - **Reconnecting** alone does not clear `away`; the player taps "I'm back".
   This is provisional and lives in one function, `modeAfterReconnect`.
 - **Client:** `seatModeControl` in `client/src/table/display.ts` decides the
-  button; `connection.sitOut` / `connection.sitIn` send the requests. The seat
-  shows "Sitting out" (existing status) or "Auto-fold". Styling is a
-  placeholder.
+  button and the notice (which says the player stays out until they tap);
+  a busted seat gets no button. `connection.sitOut()` / `connection.sitIn()`
+  send the requests. The button changes meaning in place, so `Live.tsx`
+  ignores taps for one second after each flip (`SEAT_MODE_TAP_GUARD_MS`) to
+  stop a double tap undoing itself. `seatLabel` picks the seat's label:
+  "Sitting out", "In next hand" (back, or newly seated, and waiting for a
+  deal), "Out next hand" (finishing a hand before sitting out) or
+  "Auto-fold". Styling is a placeholder.
 - **Known problem, not fixed here (#43):** the rules library moves the button
   one seat at a time onto empty and away seats and takes no blind from them.
   With a full table and one player away this is the ordinary dead-button rule.

@@ -12,6 +12,8 @@ interface Props {
 }
 
 const ignore = () => {};
+/** How long the seat mode button ignores taps after it changes meaning, so a double tap cannot undo itself. */
+export const SEAT_MODE_TAP_GUARD_MS = 1000;
 const reloadPage = () => window.location.reload();
 
 /** A local lobby and transport toolbar around the same snapshot-driven table as the playground. */
@@ -40,6 +42,24 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
     : pending ? 'Waiting for server…'
     : `Connected as ${acceptedPlayer?.name}`;
   const modeControl = snapshot ? seatModeControl(snapshot) : null;
+  // "Sit out" turns into "I'm back" in place when the server answers. A second tap
+  // meant for the old label would send the opposite request, so taps are ignored
+  // (and the button is disabled) for a moment after each flip.
+  const modeRequest = modeControl?.request ?? null;
+  const lastModeRequest = useRef(modeRequest);
+  const modeFlippedAt = useRef(Number.NEGATIVE_INFINITY);
+  const [modeSettling, setModeSettling] = useState(false);
+  if (lastModeRequest.current !== modeRequest) {
+    if (lastModeRequest.current !== null && modeRequest !== null) modeFlippedAt.current = Date.now();
+    lastModeRequest.current = modeRequest;
+  }
+  useEffect(() => {
+    const wait = modeFlippedAt.current + SEAT_MODE_TAP_GUARD_MS - Date.now();
+    if (wait <= 0) return;
+    setModeSettling(true);
+    const timer = setTimeout(() => setModeSettling(false), wait);
+    return () => clearTimeout(timer);
+  }, [modeRequest]);
   const dealLabel = snapshot?.handStatus === 'complete' ? 'Deal next hand'
     : snapshot?.handStatus === 'playing' ? 'Hand in progress' : 'Deal first hand';
 
@@ -134,22 +154,19 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
           {snapshot && modeControl && (
             <button
               className={styles.button}
-              disabled={!canRequest || modeControl.disabled}
+              disabled={!canRequest || modeControl.disabled || modeSettling}
               title={modeControl.hint}
               onClick={() => {
-                if (modeControl.request === 'sit-out') connection.sitOut(snapshot.seq);
-                else connection.sitIn(snapshot.seq);
+                if (Date.now() - modeFlippedAt.current < SEAT_MODE_TAP_GUARD_MS) return;
+                if (modeControl.request === 'sit-out') connection.sitOut();
+                else connection.sitIn();
               }}
             >
               {modeControl.label}
             </button>
           )}
         </div>
-        {modeControl && acceptedPlayer?.seatMode !== 'playing' && (
-          <p className={styles.notice} role="note">
-            {acceptedPlayer?.seatMode === 'away' ? 'You are sitting out. ' : 'Your seat folds every hand. '}{modeControl.hint}
-          </p>
-        )}
+        {modeControl?.notice && <p className={styles.notice} role="note">{modeControl.notice}</p>}
         <div className={styles.feedback}>
           <span role="status" className={styles.status} data-status={state.status}>{status}</span>
           <span className={styles.server}>Server: <code>{connection.url}</code></span>
