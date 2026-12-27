@@ -53,8 +53,8 @@ in the same PR as the change.
 - **Not built:** live table save/restore (#9),
   end of night (#10), pre-actions, pauses between streets, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 791 tests in 38 files
-  (332 client, 459 server);
+- **Checks in this worktree:** `pnpm test` passes 798 tests in 38 files
+  (339 client, 459 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -290,7 +290,9 @@ database/authentication/worker architecture.
   ring. Elapsed time is measured with `performance.now()`, so changing the
   device's clock mid-turn does nothing. That clock stops while a phone
   sleeps, so the time a hidden page slept (`sleepGapMs`, the only use of the
-  time of day) is added back when the page is shown again. The ring turns red
+  time of day) is added back when the page is shown again, or when a snapshot
+  arrives while it is still hidden, so each snapshot is charged only for sleep
+  after it arrived. The ring turns red
   while the time bank drains; the readout is hidden at a table with no time
   bank.
   The playground has a "My turn, time bank running" scenario.

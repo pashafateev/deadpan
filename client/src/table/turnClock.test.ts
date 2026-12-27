@@ -1,6 +1,8 @@
 import type { TurnClock } from '@deadpan/shared';
 import { describe, expect, test } from 'vitest';
-import { clockReceivedAt, elapsedSince, readClock, secondsLeft, sleepGapMs } from './turnClock';
+import {
+  clockReceivedAt, clockStamp, elapsedSince, pageVisibilityChanged, readClock, secondsLeft, sleepGapMs,
+} from './turnClock';
 
 const clock = (patch: Partial<TurnClock> = {}): TurnClock => ({
   turnTimeMs: 30_000, timeBankFullMs: 60_000, turnRemainingMs: 30_000, timeBankRemainingMs: 60_000, ...patch,
@@ -96,5 +98,66 @@ describe('sleepGapMs', () => {
 
   test('the time of day stepping back while hidden is not sleep', () => {
     expect(sleepGapMs(hidden, { monotonic: 40_000, wall: 500_000 })).toBe(0);
+  });
+});
+
+describe('sleep while the page is hidden', () => {
+  const TURN: TurnClock = { turnTimeMs: 30_000, timeBankFullMs: 60_000, turnRemainingMs: 30_000, timeBankRemainingMs: 60_000 };
+  /** Both device clocks, `awake` ms of running time and `asleep` ms of sleep after the start of the test. */
+  const at = (awake: number, asleep = 0) => ({ monotonic: 5_000 + awake, wall: 1_000_000 + awake + asleep });
+  const reading = (arrived: ReturnType<typeof clockStamp>, now: ReturnType<typeof at>) =>
+    readClock(TURN, elapsedSince(arrived, clockStamp(now)));
+
+  test('a snapshot that arrives after the sleep, while the page is still hidden, is not charged for that sleep', () => {
+    pageVisibilityChanged(false, at(0));
+    const arrived = clockStamp(at(200, 40_000));
+    pageVisibilityChanged(true, at(2_200, 40_000));
+    expect(reading(arrived, at(2_200, 40_000))).toMatchObject({ phase: 'turn', turnRemainingMs: 28_000, timeBankRemainingMs: 60_000 });
+  });
+
+  test('read while still hidden, that snapshot shows only the time since it arrived', () => {
+    pageVisibilityChanged(false, at(0));
+    const arrived = clockStamp(at(200, 40_000));
+    expect(reading(arrived, at(1_200, 40_000))).toMatchObject({ phase: 'turn', turnRemainingMs: 29_000 });
+    pageVisibilityChanged(true, at(2_200, 40_000));
+    expect(reading(arrived, at(2_200, 40_000))).toMatchObject({ phase: 'turn', turnRemainingMs: 28_000 });
+  });
+
+  test('a snapshot that arrives while hidden is charged for a later sleep in the same hidden spell', () => {
+    pageVisibilityChanged(false, at(0));
+    const arrived = clockStamp(at(200, 40_000));
+    pageVisibilityChanged(true, at(1_200, 50_000));
+    expect(reading(arrived, at(1_200, 50_000))).toMatchObject({ phase: 'turn', turnRemainingMs: 19_000 });
+  });
+
+  test('a snapshot that arrived before the sleep is charged for all of it', () => {
+    const arrived = clockStamp(at(0));
+    pageVisibilityChanged(false, at(1_000));
+    pageVisibilityChanged(true, at(1_500, 40_000));
+    expect(reading(arrived, at(1_500, 40_000))).toMatchObject({ phase: 'bank', turnRemainingMs: 0, timeBankRemainingMs: 48_500 });
+  });
+
+  test('two sleeps within one turn are both charged', () => {
+    const arrived = clockStamp(at(0));
+    pageVisibilityChanged(false, at(1_000));
+    pageVisibilityChanged(true, at(1_500, 8_000));
+    expect(reading(arrived, at(2_000, 8_000))).toMatchObject({ phase: 'turn', turnRemainingMs: 20_000 });
+    pageVisibilityChanged(false, at(3_000, 8_000));
+    pageVisibilityChanged(true, at(3_500, 20_000));
+    expect(reading(arrived, at(4_000, 20_000))).toMatchObject({ phase: 'turn', turnRemainingMs: 6_000 });
+  });
+
+  test('a visible page that never sleeps counts running time only, whatever the time of day does', () => {
+    const arrived = clockStamp(at(0));
+    expect(reading(arrived, at(4_000, 600_000))).toMatchObject({ phase: 'turn', turnRemainingMs: 26_000 });
+    expect(reading(arrived, at(9_000, -600_000))).toMatchObject({ phase: 'turn', turnRemainingMs: 21_000 });
+  });
+
+  test('a hidden page that stays awake counts running time only', () => {
+    const arrived = clockStamp(at(0));
+    pageVisibilityChanged(false, at(1_000));
+    expect(reading(arrived, at(6_000))).toMatchObject({ phase: 'turn', turnRemainingMs: 24_000 });
+    pageVisibilityChanged(true, at(12_000));
+    expect(reading(arrived, at(12_000))).toMatchObject({ phase: 'turn', turnRemainingMs: 18_000 });
   });
 });

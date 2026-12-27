@@ -65,12 +65,25 @@ let sleptMs = 0;
 let hiddenAt: DeviceClocks | null = null;
 const deviceClocks = (): DeviceClocks => ({ monotonic: performance.now(), wall: Date.now() });
 
+/**
+ * Adds to the total any sleep since the page was hidden, and measures from
+ * here on. A hidden page can wake and be sent a snapshot before it is shown:
+ * that snapshot must be charged only for sleep that comes after it.
+ */
+function countSleepSoFar(clocks: DeviceClocks): void {
+  if (!hiddenAt) return;
+  const slept = sleepGapMs(hiddenAt, clocks);
+  if (slept === 0) return;
+  sleptMs += slept;
+  hiddenAt = clocks;
+}
+
 /** Keeps the sleep total up to date. Exported for tests; the page calls it through `visibilitychange`. */
 export function pageVisibilityChanged(visible: boolean, clocks = deviceClocks()): void {
   if (!visible) {
     hiddenAt ??= clocks;
-  } else if (hiddenAt) {
-    sleptMs += sleepGapMs(hiddenAt, clocks);
+  } else {
+    countSleepSoFar(clocks);
     hiddenAt = null;
   }
 }
@@ -79,8 +92,10 @@ if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => pageVisibilityChanged(document.visibilityState === 'visible'));
 }
 
-export function clockStamp(): ClockStamp {
-  return { monotonic: performance.now(), sleptMs };
+/** This moment, with the sleep total brought up to date first when the page is hidden. */
+export function clockStamp(clocks = deviceClocks()): ClockStamp {
+  countSleepSoFar(clocks);
+  return { monotonic: clocks.monotonic, sleptMs };
 }
 
 const received = new WeakMap<TurnClock, ClockStamp>();
