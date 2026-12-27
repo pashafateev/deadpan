@@ -1,7 +1,8 @@
 # Handoff
 
-Implementation state after table settings (#7), which follows stable player
-IDs behind lobby names (#6), the password gate and session tokens (#5), SQLite storage (#4), the
+Implementation state after the Docker image (#12), connection resilience (#11)
+and table settings (#7), which follow stable player IDs behind lobby names
+(#6), the password gate and session tokens (#5), SQLite storage (#4), the
 server skeleton (#3), and `local-playable-hand` from
 [PR #24](https://github.com/pashafateev/deadpan/pull/24). This is still a
 local-development milestone rather than the production launch. Update this file
@@ -40,8 +41,8 @@ in the same PR as the change.
   (`4410`, to be sent by #10) shows Rejoin. See
   [Connection resilience](#connection-resilience-11) below.
 - **Not built:** seat modes (#8), live table save/restore (#9),
-  end of night (#10), timers/pre-actions, event playback, deployment
-  (#12/#13), and sleep/wake.
+  end of night (#10), timers/pre-actions, event playback, hosting (#13), and
+  sleep/wake. The Docker image (#12) is built but not deployed anywhere.
 - **Checks in this worktree:** `pnpm test` passes 524 tests in 28 files
   (239 client, 285 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
@@ -215,6 +216,22 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
 - **`client/src/live/`:** connection controller, the pure reconnect state
   machine (`reconnect.ts`), runtime response validation, transport toolbar, and
   snapshot-driven table integration. There is no optimistic game mutation.
+- **`Dockerfile`, `.dockerignore`, `scripts/`:** the production image (#12).
+  `docker build -t deadpan .` then `scripts/docker-smoke.sh deadpan` builds it
+  and checks it: `/healthz` 200, the client and `/live` served, no local
+  `.env` file built into the client (CI plants some before building), a password
+  session issued, `version.json` matching the bundle, a WebSocket `hello` with
+  that build version answered by a snapshot and one with another version
+  refused, `deadpan.db` created in the mounted data directory, the
+  server not running as root, and a clean exit on SIGTERM. The image supplies
+  `NODE_ENV=production`, `PORT=8080` and `DATA_DIR=/data`; pass
+  `TABLE_PASSWORD`, `SESSION_SECRET` and `ALLOWED_ORIGINS` and mount a volume
+  at `/data`. `--build-arg BUILD_VERSION=<git sha>` stamps the client build
+  (#11); without it the build time is used. `scripts/docker-entrypoint.sh` hands `/data` to the `node` user
+  and drops root. About 392 MB unpacked (88 MB compressed), of which roughly
+  10 MB is deadpan and the rest is `node:26-slim`.
+  `.github/workflows/docker.yml` runs the build and smoke test on pull requests
+  and on `main`.
 - **`client/src/main.tsx`** selects `/live` or the playground by pathname.
 - **`client/vite.config.ts`** proxies `/ws` to the game server (`PORT`,
   default 3001) for loopback callers only.
@@ -247,6 +264,10 @@ What has been checked, and what hasn't:
   resumed the same hand when it thawed. A background
   tab's exit animations pause until it is shown again, so its old cards can
   linger in the DOM until then.
+- **Docker image:** the smoke script passes locally, and one hand to showdown
+  plus one fold were played against the running container in two browser tabs
+  (password gate, sit down, deal, raise, call, checks), one at 375×812 and one
+  at 1280×800.
 - **Playground:** checked without a game server across all scenarios and 2, 6,
   and 9 players at both viewport sizes.
 - **Not checked yet:** a 320px-wide phone (iPhone SE), landscape phones, Safari
@@ -282,7 +303,7 @@ Dependencies stated in the issues:
 - #19 depends on #16 and #18.
 - #20 depends on #16.
 
-#3, #4, #5, #6, #7, and #11 are done. A workable order: #8 to #10, then #12 to #14.
+#3, #4, #5, #6, #7, #11, and #12 are done. A workable order: #8 to #10, then #13 and #14.
 
 **The core local game shipped in PR #24; its `local-playable-hand` OpenSpec
 change is archived.** It implements the adapter, local room, and live client.

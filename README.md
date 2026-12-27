@@ -120,6 +120,20 @@ Other commands:
   `pnpm dev:server` runs only the game server.
 - `pnpm --filter @deadpan/server build` typechecks and bundles just the server.
 
+### Docker image
+
+```bash
+docker build -t deadpan .
+scripts/docker-smoke.sh deadpan
+```
+
+The image runs the server in production mode on port 8080 with its data in
+`/data`, so a run needs the three remaining variables and a volume:
+
+```bash
+docker run --rm -p 8080:8080 -v deadpan-data:/data -e TABLE_PASSWORD=... -e SESSION_SECRET=... -e ALLOWED_ORIGINS=http://localhost:8080 deadpan
+```
+
 ## Layout
 
 - `shared/` holds types used by both sides. `table.ts` defines the table snapshot

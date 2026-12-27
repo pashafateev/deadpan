@@ -1,0 +1,35 @@
+# Builds the production image and smoke-tests it, so a change that breaks the
+# Dockerfile, the build, or the server's startup fails here instead of at deploy.
+name: Docker image
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: docker-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      # A laptop often has these. The smoke test fails if .dockerignore lets
+      # one through and Vite bakes its address into the client.
+      - name: Plant local .env files that must not reach the image
+        run: |
+          for file in .env client/.env client/.env.local client/.env.production server/.env; do
+            echo 'VITE_SERVER_URL=ws://env-file-canary.invalid/ws' > "$file"
+          done
+      - name: Build the image
+        run: docker build --build-arg BUILD_VERSION=${{ github.sha }} -t deadpan .
+      - name: Start it and check /healthz, the client and the data directory
+        run: scripts/docker-smoke.sh deadpan ${{ github.sha }}
+      - name: Report the image size
+        run: docker image inspect deadpan --format 'Image size {{.Size}} bytes' >> "$GITHUB_STEP_SUMMARY"
