@@ -167,12 +167,38 @@ describe('@pokertools/engine 2.1.0 rules and recovery contract', () => {
   test.each([
     { stacks: [1000, 1000], seats: [2, 7], bets: [[2, 5], [7, 10]], smallBlindSeat: 2, bigBlindSeat: 7, call: 5 },
     { stacks: [1000, 1000, 1000], seats: [0, 1, 5], bets: [[1, 5], [5, 10]], smallBlindSeat: 1, bigBlindSeat: 5, call: 10 },
-    { stacks: [1000, 1000, 1000], seats: [0, 2, 5], bets: [[2, 10]], smallBlindSeat: null, bigBlindSeat: 2, call: 10 },
-  ])('pins sparse-seat posted blinds (including a dead small blind): $seats', ({ stacks, seats, bets, smallBlindSeat, bigBlindSeat, call }) => {
+  ])('pins sparse-seat posted blinds: $seats', ({ stacks, seats, bets, smallBlindSeat, bigBlindSeat, call }) => {
     const table = contractTable(stacks, seats);
     expect([...table.dealPreview.currentBets]).toEqual(bets);
     expect(table.adapter.view(null)).toMatchObject({ smallBlindSeat, bigBlindSeat });
     expectWager(table, 10, call);
+  });
+
+  // The two library behaviours the adapter's deal works around (#43). If either pin
+  // fails after an upgrade, revisit `seatBeforeButton` and the bench in adapter.ts.
+  test('pins the dead button: one seat index per hand, and a small blind on an empty seat is not posted', () => {
+    const table = contractTable([1000, 1000, 1000], [0, 2, 5]);
+    expect(table.engine.state).toMatchObject({ buttonSeat: 0, bigBlindSeat: 2 });
+    expect([...table.engine.state.currentBets]).toEqual([[2, 10]]);
+    finishRaw(table.engine);
+    table.engine.deal();
+    expect(table.engine.state).toMatchObject({ buttonSeat: 1, bigBlindSeat: 5 });
+    expect([...table.engine.state.currentBets]).toEqual([[2, 5], [5, 10]]);
+    // The adapter puts the same first hand's blinds on the two players after the button.
+    expect(table.adapter.view(null)).toMatchObject({ buttonSeat: 0, smallBlindSeat: 2, bigBlindSeat: 5 });
+  });
+
+  test('pins that a sitting-out player with chips switches off the heads-up rule', () => {
+    const table = contractTable([1000, 1000, 1000]);
+    finishRaw(table.engine);
+    const snapshot = table.engine.snapshot;
+    const engine = PokerEngine.restore({
+      ...snapshot, buttonSeat: 2, players: snapshot.players.map((player) => player && { ...player, isSittingOut: player.seat === 2 }),
+    });
+    engine.deal();
+    // Two players are dealt in, yet the button posts the big blind instead of the small.
+    expect(engine.state).toMatchObject({ buttonSeat: 0, bigBlindSeat: 0 });
+    expect([...engine.state.currentBets]).toEqual([[1, 5], [0, 10]]);
   });
 
   test.each([

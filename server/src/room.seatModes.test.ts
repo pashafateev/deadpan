@@ -141,25 +141,24 @@ describe('TableRoom seat modes', () => {
       expect(t.seat(1).stack).toBe(1000);
       expect(t.chips()).toBe(3000);
     }
-    // The rules library moves the button one seat at a time, onto the away seat too (a dead button),
-    // and takes no blind from a blind position that is away (a dead small blind).
+    // The away seat is skipped: the other two play heads-up, the button posting the small blind (#43).
     expect(seen).toEqual([
-      { buttonSeat: 0, smallBlindSeat: null, bigBlindSeat: 2 },
-      { buttonSeat: 1, smallBlindSeat: 2, bigBlindSeat: 0 },
-      { buttonSeat: 2, smallBlindSeat: 0, bigBlindSeat: 2 },
-      { buttonSeat: 0, smallBlindSeat: null, bigBlindSeat: 2 },
-      { buttonSeat: 1, smallBlindSeat: 2, bigBlindSeat: 0 },
-      { buttonSeat: 2, smallBlindSeat: 0, bigBlindSeat: 2 },
+      { buttonSeat: 0, smallBlindSeat: 0, bigBlindSeat: 2 },
+      { buttonSeat: 2, smallBlindSeat: 2, bigBlindSeat: 0 },
+      { buttonSeat: 0, smallBlindSeat: 0, bigBlindSeat: 2 },
+      { buttonSeat: 2, smallBlindSeat: 2, bigBlindSeat: 0 },
+      { buttonSeat: 0, smallBlindSeat: 0, bigBlindSeat: 2 },
+      { buttonSeat: 2, smallBlindSeat: 2, bigBlindSeat: 0 },
     ]);
   });
 
-  test('a full hand to showdown around an away blind position keeps every chip', () => {
+  test('a full hand to showdown around an away seat keeps every chip', () => {
     const t = table();
     t.send(t.players[1]!, 'sit-out');
     t.send(t.players[0]!, 'deal');
-    // Seat 1 would have been the small blind; only the big blind is posted.
-    expect(positions(t)).toEqual({ buttonSeat: 0, smallBlindSeat: null, bigBlindSeat: 2 });
-    expect(t.view().seats.map((entry) => entry.player!.bet)).toEqual([0, 0, 10]);
+    // Seat 1 is skipped: seats 0 and 2 play heads-up, so the button posts the small blind.
+    expect(positions(t)).toEqual({ buttonSeat: 0, smallBlindSeat: 0, bigBlindSeat: 2 });
+    expect(t.view().seats.map((entry) => entry.player!.bet)).toEqual([5, 0, 10]);
     t.act(0, { kind: 'call' });
     while (t.view().handStatus === 'playing') t.act(t.view().turn!.seat, { kind: 'check' });
     expect(t.view().street).toBe('showdown');

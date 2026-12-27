@@ -92,6 +92,14 @@ previous hand while preserving stacks, cards, button, and the injected RNG.
 Multi-hand tests pin reachable history and compare uninterrupted continuation.
 This is memory compaction, not persistent recovery.
 
+The same step chooses the button (#43). The adapter hands the library only the
+players dealt into the hand, keeping `away` players aside until the next deal,
+and sets the library's button marker so that its own one-seat move puts the
+button and both blinds on dealt-in players. Which seat holds the button comes
+from `nextButtonSeat` in `server/src/engine/button.ts`, the one poker rule
+this project owns; the library decides blinds, action order, legality and
+payouts from there. `decisions.md` has the rule and the reasons.
+
 ## Current local table protocol
 
 - Two fixed players (`dev-a` and `dev-b`) begin with 1,000 chips and 5/10 blinds.
