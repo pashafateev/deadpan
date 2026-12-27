@@ -88,7 +88,8 @@ alone. `VITE_SERVER_URL` (for example `ws://127.0.0.1:3002/ws`) still overrides
 the client's default of `/ws` on the page's own origin.
 
 `pnpm build` stamps the client with a build version: `BUILD_VERSION` if set,
-otherwise the build time. The server reads it from `client/dist/version.json`
+otherwise the build time (1 to 64 characters of `A-Z a-z 0-9 . _ + -`, such as
+a git SHA). The server reads it from `client/dist/version.json`
 and tells a page left open from an older build to reload. `ALLOWED_ORIGINS` may
 also list a Capacitor app origin such as `capacitor://localhost`.
 

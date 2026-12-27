@@ -42,8 +42,8 @@ in the same PR as the change.
 - **Not built:** seat modes (#8), live table save/restore (#9),
   end of night (#10), timers/pre-actions, event playback, deployment
   (#12/#13), and sleep/wake.
-- **Checks in this worktree:** `pnpm test` passes 476 tests in 26 files
-  (219 client, 257 server);
+- **Checks in this worktree:** `pnpm test` passes 500 tests in 27 files
+  (239 client, 261 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -98,15 +98,31 @@ database/authentication/worker architecture.
   browser's `online` event, replaces its socket when it returns instead of
   trusting it, because a frozen phone's socket can be dead without a close
   event.
+- **Silent drops while the page is visible:** browsers hide WebSocket pings
+  from JavaScript, so with each ping the server also sends
+  `{ kind: 'heartbeat' }`. The client replaces a socket it has heard nothing
+  from for 60 seconds, or that leaves a deal/act request unanswered for 10.
+- **Attempts that hang:** a connect or hello that takes over 8 seconds is
+  abandoned and retried, and returning to the page restarts an attempt that has
+  been going for 2 seconds or more.
+- **Giving up:** after 5 minutes of failed attempts (2 while the page is
+  hidden) the client stops and shows Rejoin, so a forgotten tab does not keep a
+  sleeping host awake. Returning to the page tries once more by itself. These
+  numbers are placeholders in `reconnect.ts`.
 - **`player-in-use` while reconnecting** is retried for up to 90 seconds, which
   covers the 75 seconds the server can take to notice the dead socket. After
   that the seat is held by another live tab and the client stops with the error.
 - **Build version:** the Vite build stamps `BUILD_VERSION` (default: the build
   time) into the client and into `client/dist/version.json`; the server reads
-  that file at startup (`server/src/buildVersion.ts`). A `hello` with a
-  different version gets `version-mismatch` and a 4426 close, before the
-  password check. The dev server sends no version and an unbuilt server has
-  none, so both skip the check.
+  that file at each `hello` (`server/src/buildVersion.ts`), so it follows a
+  client rebuilt under a running server. A `hello` with a different version
+  gets `version-mismatch` and a 4426 close, before the password check. The dev
+  server sends no version and an unbuilt server has none, so both skip the
+  check. One rule, `isValidBuildVersion` in `shared/src/messages.ts` (1 to 64
+  of `A-Z a-z 0-9 . _ + -`), is used by the build, the `hello` parser and the
+  reader; a `BUILD_VERSION` that breaks it fails `pnpm build`.
+- **Heartbeat tests** pass their own `heartbeatTimer` to `startServer` and fire
+  ticks by hand, so they do not depend on real time.
 - **`lastSeq`** is sent on every resume. The server answers every `hello` with
   the full latest snapshot, which is how missed animations are skipped; the
   event player will use `lastSeq` when it exists.
@@ -225,7 +241,10 @@ What has been checked, and what hasn't:
   same seat and private cards; the game server was killed and restarted mid-hand
   and both tabs came back by themselves to a coherent (reset) table; a rotated
   `SESSION_SECRET` produced the password prompt with no retry loop; a rebuild
-  with a different `BUILD_VERSION` produced the reload prompt. A background
+  with a different `BUILD_VERSION`, without restarting the server, produced the
+  reload prompt and Reload connected on the new build; a frozen server process
+  (sockets open, nothing answering) was noticed after 60 seconds and both tabs
+  resumed the same hand when it thawed. A background
   tab's exit animations pause until it is shown again, so its old cards can
   linger in the DOM until then.
 - **Playground:** checked without a game server across all scenarios and 2, 6,

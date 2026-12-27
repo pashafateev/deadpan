@@ -135,7 +135,8 @@ This is memory compaction, not persistent recovery.
   Origin is refused. This is not authentication, since any script can send any
   Origin. A permanent server-error listener handles errors after startup.
 - The server pings every connection every 25 seconds and drops one that
-  misses two pings. A dropped client reconnects by itself with backoff and
+  misses two pings. Each ping comes with a `heartbeat` message, and a client
+  that hears nothing for 60 seconds replaces its socket. A dropped client reconnects by itself with backoff and
   resumes with one `hello { token, playerId, avatar, lastSeq, buildVersion }`;
   the reply is the latest private snapshot, which replaces whatever was on
   screen, even at a lower revision after a restart. Close codes 4401
