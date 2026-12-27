@@ -1,7 +1,8 @@
 import { ActionType, PlayerStatus as EngineStatus, PokerEngine, Street as EngineStreet } from '@pokertools/engine';
-import type { Action } from '@pokertools/engine';
+import type { Action, Player, Snapshot } from '@pokertools/engine';
 import { RANKS, SUITS } from '@deadpan/shared';
 import type { Card, LegalActions, PlayerAction, PlayerView, Street, TableSettings, TableSnapshot, Winner } from '@deadpan/shared';
+import { nextButtonSeat } from './button';
 
 export interface EnginePlayer {
   id: string;
@@ -20,6 +21,17 @@ type PokerPlayer = Omit<PlayerView, 'id' | 'name' | 'avatar' | 'seatMode' | 'sea
 export type EngineView = Omit<TableSnapshot, 'seq' | 'seats' | 'preAction' | 'preActionsEnabled'> & {
   seats: { index: number; player: PokerPlayer | null }[];
 };
+
+/**
+ * Everything needed to rebuild the adapter. The contents belong to the adapter
+ * and the rules library; #9 decides how this is written to disk.
+ */
+export interface EngineSave {
+  engine: Snapshot;
+  benched: Player[];
+  smallBlindSeat: number | null;
+  lastBettingStreet: Street | null;
+}
 
 export class RejectedRequest extends Error {
   constructor(public readonly code: 'not-your-turn' | 'illegal-action' | 'cannot-deal', message: string) {
@@ -54,40 +66,114 @@ export class EngineAdapter {
     for (const player of players) this.sit(player);
   }
 
+  /**
+   * Players seated with chips but left out of the hand in progress (away
+   * seats). They are kept here, outside the library, for the length of the
+   * hand: the library counts every seated player with chips when it decides
+   * whether a hand is heads-up, so an away third player would otherwise switch
+   * off its heads-up blinds and action order.
+   */
+  private benched = new Map<number, Player>();
+
   sit(player: EnginePlayer): void {
+    if (this.benched.has(player.seat)) throw new Error(`Seat ${player.seat} is taken`);
     this.engine.sit(player.seat, player.id, player.name, player.stack);
   }
 
+  /** A copy of the adapter's whole state, safe to keep while play continues. */
+  save(): EngineSave {
+    return {
+      engine: { ...this.engine.snapshot, previousStates: [] },
+      benched: [...this.benched.values()],
+      smallBlindSeat: this.smallBlindSeat,
+      lastBettingStreet: this.lastBettingStreet,
+    };
+  }
+
+  static restore(save: EngineSave): EngineAdapter {
+    const { smallBlind, bigBlind, maxPlayers } = save.engine;
+    const adapter = new EngineAdapter([], { smallBlind, bigBlind, maxSeats: maxPlayers });
+    adapter.engine = PokerEngine.restore(save.engine);
+    adapter.benched = new Map(save.benched.map((player) => [player.seat, player]));
+    adapter.smallBlindSeat = save.smallBlindSeat;
+    adapter.lastBettingStreet = save.lastBettingStreet;
+    return adapter;
+  }
+
   /**
-   * `sittingOut` lists the seats to leave out of this hand. The library keeps a
-   * sit-out flag per player and decides what it means for cards, blinds and the
-   * button; it offers no request that sets the flag between hands, so the flags
-   * are written into its own snapshot before the deal.
+   * `sittingOut` lists the seats to leave out of this hand. The hand is dealt
+   * to every other seated player with chips; the library is handed only those
+   * players, and the rest wait on the bench until the next deal.
    */
   deal(sittingOut: readonly number[] = []): void {
     const snapshot = this.engine.snapshot;
+    const seated = snapshot.players.map((player, seat) => player ?? this.benched.get(seat) ?? null);
+    const benched = new Map<number, Player>();
+    for (const player of seated) {
+      if (player && player.stack > 0 && sittingOut.includes(player.seat)) benched.set(player.seat, player);
+    }
+    const players = seated.map((player) => (player && !benched.has(player.seat) ? { ...player, isSittingOut: false } : null));
+    const dealtIn = players.flatMap((player) => (player && player.stack > 0 ? [player.seat] : []));
     // The live undo graph recursively retains prior hands despite its root cap.
     // Start each hand with only its current state through supported APIs. Keep
     // this snapshot in memory: JSON would discard the injected randomProvider.
     const next = PokerEngine.restore({
       ...snapshot,
       previousStates: [],
-      players: snapshot.players.map((player) => player && { ...player, isSittingOut: sittingOut.includes(player.seat) }),
+      players,
+      buttonSeat: this.seatBeforeButton(dealtIn, snapshot.maxPlayers) ?? snapshot.buttonSeat,
     });
-    if (!next.validate({ type: ActionType.DEAL }).valid) {
+    if (dealtIn.length < 2 || !next.validate({ type: ActionType.DEAL }).valid) {
       throw new RejectedRequest('cannot-deal', 'A new hand cannot be dealt now.');
     }
     next.deal();
     this.engine = PokerEngine.restore({ ...next.snapshot, previousStates: [] });
+    this.benched = benched;
     const state = this.engine.state;
     // Posted blinds identify positions without recalculating the engine's rules.
-    // In an immediate heads-up all-in runout, bets are already paid out. When
-    // only the big blind is posted, the small blind seat is sitting out or empty.
+    // In an immediate heads-up all-in runout, bets are already paid out and the
+    // button posted the small blind.
     const posted = [...state.currentBets.keys()];
     this.smallBlindSeat = posted.find((seat) => seat !== state.bigBlindSeat)
-      ?? (posted.length === 0 && state.players.filter((player) => player?.hand?.length === 2).length === 2
-        ? state.buttonSeat : null);
+      ?? (posted.length === 0 && dealtIn.length === 2 ? state.buttonSeat : null);
     this.lastBettingStreet = 'preflop';
+  }
+
+  /**
+   * Where to leave the library's button marker so that its own one-seat move
+   * at the deal puts the button, and so the blinds, on dealt-in players (#43).
+   *
+   * The library moves its marker one seat index per hand whatever is in the
+   * seat. Three-handed or more it then takes the small blind from the very
+   * next seat index, posted or not, and the big blind from the next dealt-in
+   * seat after that. So the marker must end on the seat index just before the
+   * small blind: the button holder's own seat when the next seat is dealt in,
+   * otherwise the last empty seat after the holder. No dealt-in seat lies
+   * between the holder and the marker, so blinds, action order and odd chips
+   * are exactly what they would be with the marker on the holder.
+   *
+   * Heads-up the library makes the button the small blind and may itself pass
+   * the button to the last big blind, so the marker goes on the holder.
+   */
+  private seatBeforeButton(dealtIn: readonly number[], maxSeats: number): number | null {
+    const holder = nextButtonSeat(this.buttonSeat(), dealtIn);
+    if (holder === null) return null;
+    const marker = dealtIn.length === 2 ? holder : nextButtonSeat(holder, dealtIn)! - 1;
+    return (marker - 1 + 2 * maxSeats) % maxSeats;
+  }
+
+  /**
+   * The seat holding the button: the library's marker, or when that rests on
+   * an empty seat, the nearest seat before it that was dealt into the hand.
+   */
+  private buttonSeat(): number | null {
+    const { buttonSeat, players, maxPlayers } = this.engine.state;
+    if (buttonSeat === null) return null;
+    for (let back = 0; back < maxPlayers; back++) {
+      const seat = (buttonSeat - back + maxPlayers) % maxPlayers;
+      if (players[seat]?.hand) return seat;
+    }
+    return buttonSeat;
   }
 
   act(seat: number, action: PlayerAction): void {
@@ -120,8 +206,10 @@ export class EngineAdapter {
     return {
       handStatus,
       maxSeats: state.maxPlayers,
-      mySeat: viewerSeat !== null && state.players[viewerSeat] ? viewerSeat : null,
+      mySeat: viewerSeat !== null && (state.players[viewerSeat] || this.benched.has(viewerSeat)) ? viewerSeat : null,
       seats: state.players.map((player, index) => {
+        const waiting = this.benched.get(index);
+        if (waiting) return { index, player: { stack: waiting.stack, bet: 0, status: 'sitting-out', cards: { kind: 'none' } } };
         if (!player) return { index, player: null };
         // A seat left out of the deal has no hand; the library marks it folded.
         const dealtOut = handStatus !== 'waiting' && !player.hand;
@@ -142,7 +230,7 @@ export class EngineAdapter {
             : !complete && player.status === EngineStatus.ALL_IN ? 'all-in' : 'active';
         return { index, player: { stack: player.stack, bet: state.currentBets.get(index) ?? 0, status, cards } };
       }),
-      buttonSeat: state.buttonSeat,
+      buttonSeat: this.buttonSeat(),
       smallBlindSeat: this.smallBlindSeat,
       bigBlindSeat: state.bigBlindSeat,
       blinds: { small: state.smallBlind, big: state.bigBlind },
