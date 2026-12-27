@@ -451,6 +451,58 @@ describe('TableRoom turn clock: saving, restoring and shutting down', () => {
     expect(t.time.live()).toHaveLength(0);
     errors.mockRestore();
   });
+
+  describe('with a player held out of the hand (#43)', () => {
+    /** Plays the hand out by checking or calling, and returns every player the clock ran for. */
+    function timedPlayers(t: ReturnType<typeof table>): string[] {
+      const timed: string[] = [];
+      for (let turns = 0; t.view().handStatus === 'playing' && t.view().turn && turns < 50; turns++) {
+        const seat = t.actor();
+        expect(t.room.turnClockState.running).toEqual({ playerId: t.ids[seat], seat });
+        expect(t.time.live()).toHaveLength(1);
+        timed.push(t.ids[seat]!);
+        t.act(seat, { kind: viewOf(t, seat).legalActions!.canCheck ? 'check' : 'call' });
+      }
+      return timed;
+    }
+
+    test('no clock ever starts for a player who sat out before the deal', () => {
+      const t = table(4);
+      t.request(2, 'sit-out');
+      t.deal();
+      const timed = timedPlayers(t);
+      expect(timed.length).toBeGreaterThan(0);
+      expect(timed).not.toContain(t.ids[2]);
+      expect(new Set(timed)).toEqual(new Set([t.ids[0], t.ids[1], t.ids[3]]));
+      expect(t.view().handStatus).not.toBe('playing');
+      expect(t.time.live()).toHaveLength(0);
+      expect(t.room.turnClockState.timeBanks).toEqual({});
+    });
+
+    test('a player sat out by a timeout is not timed in the next hand, and a second timeout there still sits that player out', () => {
+      const t = table(4);
+      t.deal();
+      const first = t.actor();
+      t.time.advance(TURN + BANK);
+      expect(t.player(first)).toMatchObject({ status: 'folded', seatMode: 'away', seatModeReason: 'timeout' });
+      timedPlayers(t);
+      expect(t.view().handStatus).not.toBe('playing');
+
+      const dealer = (first + 1) % 4;
+      t.room.receive(t.players[dealer]!.connection, { kind: 'deal', expectedSeq: t.view().seq, requestId: 1000 });
+      expect(t.view().handStatus).toBe('playing');
+      expect(t.player(first)).toMatchObject({ status: 'sitting-out', seatMode: 'away', seatModeReason: 'timeout' });
+      const second = t.actor();
+      expect(second).not.toBe(first);
+      t.time.advance(TURN + BANK);
+      expect(t.player(second)).toMatchObject({ status: 'folded', seatMode: 'away', seatModeReason: 'timeout' });
+      expect(t.room.turnClockState.timeBanks).toEqual({ [t.ids[first]!]: 0, [t.ids[second]!]: 0 });
+      const timed = timedPlayers(t);
+      expect(timed).not.toContain(t.ids[first]);
+      expect(timed).not.toContain(t.ids[second]);
+      expect(t.time.live()).toHaveLength(0);
+    });
+  });
 });
 
 function viewOf(t: ReturnType<typeof table>, seat: number) {
