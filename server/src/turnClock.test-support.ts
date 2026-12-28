@@ -1,11 +1,34 @@
+import type { NightClock } from './nights';
 import type { TurnTimer } from './turnClock';
 
 interface Scheduled { at: number; fire: () => void; cancelled: boolean; fired: boolean }
 
-/** Fake time for the room's turn clock: nothing happens until a test calls `advance`. */
-export function fakeTurnTimer() {
+/** The time of day a fake clock starts at, unless told otherwise: 2026-01-01T00:00:00Z. */
+export const FAKE_EPOCH_MS = 1_767_225_600_000;
+
+/**
+ * Fake time for the room: nothing happens until a test calls `advance`. One
+ * time line drives both the turn clock (`timer`) and the night clock
+ * (`clock`); `wallStart` is the time of day at the start, so a table started
+ * again after downtime can begin later than the one it replaces.
+ */
+export function fakeTurnTimer(wallStart = FAKE_EPOCH_MS) {
   let now = 0;
   const scheduled: Scheduled[] = [];
+  const clock: NightClock = {
+    now: () => wallStart + now,
+    every: (tick, intervalMs) => {
+      let stopped = false;
+      const arm = () => {
+        const entry: Scheduled = { at: now + intervalMs, cancelled: false, fired: false, fire: () => { if (!stopped) arm(); tick(); } };
+        scheduled.push(entry);
+        cancel = () => { entry.cancelled = true; };
+      };
+      let cancel = () => {};
+      arm();
+      return () => { if (!stopped) { stopped = true; cancel(); } };
+    },
+  };
   const timer: TurnTimer = {
     now: () => now,
     schedule: (fire, delayMs) => {
@@ -19,6 +42,9 @@ export function fakeTurnTimer() {
     .sort((a, b) => a.at - b.at)[0];
   return {
     timer,
+    clock,
+    /** The time of day now. */
+    wallNow: () => wallStart + now,
     /** Moves time forward, firing each live timer at its own moment on the way. */
     advance(ms: number) {
       const until = now + ms;

@@ -249,7 +249,10 @@ export async function startServer({
         socket.send(JSON.stringify(message), (error) => { if (error) socket.terminate(); });
       }
     };
-    const connection: Connection = { send: sendMessage, close: () => socket.close(1011, 'Table view unavailable.') };
+    const connection: Connection = {
+      send: sendMessage,
+      close: (code = 1011, reason = 'Table view unavailable.') => socket.close(code, reason),
+    };
     socket.on('error', () => socket.terminate());
     socket.on('close', () => room.disconnect(connection));
     socket.on('message', (data, binary) => {

@@ -136,10 +136,14 @@ export class EngineAdapter {
    * `sittingOut` lists the seats to leave out of this hand. The hand is dealt
    * to every other seated player with chips; the library is handed only those
    * players, and the rest wait on the bench until the next deal.
+   *
+   * `leaving` lists seats to empty as the hand is dealt (#10: players who are
+   * out of chips). A refused deal empties none.
    */
-  deal(sittingOut: readonly number[] = []): void {
+  deal(sittingOut: readonly number[] = [], leaving: readonly number[] = []): void {
     const snapshot = this.engine.snapshot;
-    const seated = snapshot.players.map((player, seat) => player ?? this.benched.get(seat) ?? null);
+    const seated = snapshot.players.map((player, seat) =>
+      (leaving.includes(seat) ? null : player ?? this.benched.get(seat) ?? null));
     const benched = new Map<number, Player>();
     for (const player of seated) {
       if (player && player.stack > 0 && sittingOut.includes(player.seat)) benched.set(player.seat, player);

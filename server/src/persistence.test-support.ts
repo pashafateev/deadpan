@@ -25,9 +25,12 @@ interface Client {
   connection: Connection;
   messages: ServerMessage[];
 }
-function client(): Client {
+function client(onClose: (code?: number) => void): Client {
   const messages: ServerMessage[] = [];
-  return { messages, connection: { send: (message) => { messages.length = 0; messages.push(JSON.parse(JSON.stringify(message))); }, close: () => {} } };
+  return {
+    messages,
+    connection: { send: (message) => { messages.length = 0; messages.push(JSON.parse(JSON.stringify(message))); }, close: onClose },
+  };
 }
 
 /** One room with its database, fake time and players; player `n` has id `player-n` and sits in seat `n`. */
@@ -41,6 +44,9 @@ export interface Table {
   /** Null while that player is not connected. */
   clients: (Client | null)[];
   requestId: number;
+  nightIdleMs?: number;
+  /** Every connection the room closed, in order: which player's, and the close code it gave. */
+  closes: { index: number; code?: number }[];
 }
 
 export const playerId = (index: number) => `player-${index}`;
@@ -51,7 +57,11 @@ function addPlayerRow(db: DatabaseSync, index: number): void {
 }
 
 function connect(table: Table, index: number): void {
-  const who = client();
+  // A connection the room closes is gone, as a socket would be; the close code is kept for the test to read.
+  const who = client((code) => {
+    table.closes.push({ index, code });
+    if (table.clients[index] === who) table.clients[index] = null;
+  });
   table.clients[index] = who;
   table.room.receive(who.connection, { kind: 'hello', playerId: playerId(index), avatar: '🦊' });
 }
@@ -60,6 +70,7 @@ interface StartOptions {
   settings?: Partial<TableSettings>;
   stacks?: readonly number[];
   seed?: number;
+  nightIdleMs?: number;
 }
 
 /** A new table with `count` players seated and connected, and no hand dealt. */
@@ -70,8 +81,9 @@ export function startTable(count: number, options: StartOptions = {}): Table {
   for (let index = 0; index < settings.maxSeats; index++) addPlayerRow(db, index);
   const time = fakeTurnTimer();
   const random = forkableRandom(options.seed ?? 1);
-  const room = openTable({ db, settings, stacks: options.stacks, randomProvider: random, turnTimer: time.timer });
-  const table: Table = { room, db, settings, time, random, stacks: options.stacks, clients: [], requestId: 0 };
+  const { nightIdleMs } = options;
+  const room = openTable({ db, settings, stacks: options.stacks, randomProvider: random, turnTimer: time.timer, nightClock: time.clock, nightIdleMs });
+  const table: Table = { room, db, settings, time, random, stacks: options.stacks, clients: [], requestId: 0, nightIdleMs, closes: [] };
   for (let index = 0; index < count; index++) connect(table, index);
   return table;
 }
@@ -79,7 +91,7 @@ export function startTable(count: number, options: StartOptions = {}): Table {
 /** What a new process would find on disk: the players and the saved table, in a database of its own. */
 export function copyDb(db: DatabaseSync): DatabaseSync {
   const copy = openDb(':memory:');
-  for (const name of ['players', 'table_state', 'table_state_rejected']) {
+  for (const name of ['players', 'nights', 'night_results', 'buy_ins', 'table_state', 'table_state_rejected']) {
     const rows = db.prepare(`SELECT * FROM ${name}`).all() as Record<string, string | number | null>[];
     for (const row of rows) {
       const columns = Object.keys(row);
@@ -94,13 +106,16 @@ export function copyDb(db: DatabaseSync): DatabaseSync {
  * Stops `table` where it stands and starts again from its database, as a
  * crash and restart would: nothing is carried over in memory. The players who
  * were connected reconnect. Cards still to come are the same as `table`'s.
+ * The time of day carries on from `table`'s, plus `downtimeMs`.
  */
-export function restartTable(table: Table, settings: TableSettings = table.settings): Table {
+export function restartTable(table: Table, settings: TableSettings = table.settings, downtimeMs = 0): Table {
   const db = copyDb(table.db);
-  const time = fakeTurnTimer();
+  const time = fakeTurnTimer(table.time.wallNow() + downtimeMs);
   const random = table.random.fork();
-  const room = openTable({ db, settings, stacks: table.stacks, randomProvider: random, turnTimer: time.timer });
-  const restarted: Table = { ...table, room, db, settings, time, random, clients: table.clients.map(() => null), requestId: 0 };
+  const room = openTable({
+    db, settings, stacks: table.stacks, randomProvider: random, turnTimer: time.timer, nightClock: time.clock, nightIdleMs: table.nightIdleMs,
+  });
+  const restarted: Table = { ...table, room, db, settings, time, random, clients: table.clients.map(() => null), requestId: 0, closes: [] };
   table.clients.forEach((who, index) => { if (who) connect(restarted, index); });
   return restarted;
 }
@@ -129,19 +144,29 @@ export function chips(snapshot: TableSnapshot): number {
     + snapshot.pots.reduce((sum, pot) => sum + pot.amount, 0);
 }
 
+/** Which player holds a seat: the `n` of `player-n`, or null for an empty seat. Seats and players part ways once a seat is emptied and taken again. */
+export const playerAt = (snapshot: TableSnapshot, seat: number): number | null => {
+  const id = snapshot.seats[seat]?.player?.id;
+  return id === undefined ? null : Number(id.slice('player-'.length));
+};
+/** The player whose turn it is, or null. */
+export const actor = (snapshot: TableSnapshot): number | null => (snapshot.turn ? playerAt(snapshot, snapshot.turn.seat) : null);
+
 /** One thing that happens at a table. Applied to two tables in turn, it must do the same to both. */
 export type Step = (table: Table) => void;
 
 const last = (who: Client) => who.messages.at(-1);
 
+/** The first connected player who has a seat asks for a deal; a player who is out for the night cannot. */
 export const deal: Step = (table) => {
-  const who = table.clients.find((candidate) => candidate !== null)!;
+  const seated = views(table).findIndex((snapshot) => snapshot !== null && snapshot.mySeat !== null);
+  const who = table.clients[seated]!;
   table.room.receive(who.connection, { kind: 'deal', expectedSeq: view(table).seq, requestId: ++table.requestId });
 };
 /** Whoever's turn it is takes `action`. The step fails if the room refuses it. */
 export const turn = (action: PlayerAction): Step => (table) => {
   const now = view(table);
-  const who = table.clients[now.turn!.seat]!;
+  const who = table.clients[actor(now)!]!;
   table.room.receive(who.connection, { kind: 'act', action, expectedSeq: now.seq, requestId: ++table.requestId });
   const reply = last(who);
   if (reply?.kind === 'error') throw new Error(`${action.kind} refused: ${reply.message}`);

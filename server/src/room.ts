@@ -1,17 +1,21 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { validateTableSettings } from '@deadpan/shared';
+import { CLOSE_CODES, validateTableSettings } from '@deadpan/shared';
 import type {
   ClientMessage, HelloMessage, RequestErrorCode, SeatMode, ServerMessage, TableSettings, TableSnapshot,
 } from '@deadpan/shared';
-import { openDb } from './db';
+import { inTransaction, openDb } from './db';
 import { EngineAdapter, RejectedRequest } from './engine/adapter';
+import {
+  endNight, NIGHT_CHECK_INTERVAL_MS, nightExpired, nightStack, openNight, recordHands, startNight, systemNightClock, takeSeat,
+  type FinishedHands, type Night, type NightClock,
+} from './nights';
 import { findPlayer, getPlayerById, savePlayer } from './players';
 import {
   actsAtOnce, adminSetMode, isDealtIn, modeAfterMissedTurn, modeAfterReconnect, modeAtDeal, PLAYING, seatModeOf, sitIn, sitOut,
   type SeatModes, type SeatModeState,
 } from './seatModes';
 import { RejectedTableState, TABLE_STATE_VERSION, writeTableState, type TableStateDocument } from './tableState';
-import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
+import { DEFAULT_TABLE_SETTINGS, NIGHT_IDLE_MS } from './tableSettings';
 import {
   chargedTimeBanks, systemTurnTimer, timeBankAtDeal, timeBankOf, timerDelayMs, turnBudgetMs, turnClockView,
   type TimeBanks, type TurnClockState, type TurnTimer,
@@ -19,13 +23,19 @@ import {
 
 export interface Connection {
   send(message: ServerMessage): void;
-  /** Close an unusable view/transport so the client cannot keep acting stale. */
-  close(): void;
+  /**
+   * Close the transport. With no arguments the view is unusable and the client
+   * may come back; `CLOSE_CODES.nightOver` tells it the night ended (#10).
+   */
+  close(code?: number, reason?: string): void;
 }
 
 export interface RoomOptions {
   db?: DatabaseSync;
-  /** The rules this table plays under; #10 passes the open night's settings here. Defaults when omitted. */
+  /**
+   * The rules the next night opens with; defaults when omitted. A night that
+   * is already open in `db` keeps the settings it opened with (#10).
+   */
   settings?: TableSettings;
   /** Optional per-seat starting stacks for deterministic tests. */
   stacks?: readonly number[];
@@ -43,13 +53,35 @@ export interface RoomOptions {
    * players in `db`, or cannot be restored. Call `rearmTurnClock` afterwards.
    */
   restore?: TableStateDocument;
+  /** Time of day and the repeating check for nights (#10). Replaceable so tests run on fake time. */
+  nightClock?: NightClock;
+  /** How long a night lasts with no hand finished; `NIGHT_IDLE_MS` when omitted. */
+  nightIdleMs?: number;
 }
 
 export class TableRoom {
   private readonly db: DatabaseSync;
-  private readonly settings: Readonly<TableSettings>;
+  /** The rules a night opens with. */
+  private readonly tableSettings: Readonly<TableSettings>;
+  /** The rules in play: the open night's own copy, or `tableSettings` while no night is open. */
+  private settings: Readonly<TableSettings>;
   private readonly stacks?: readonly number[];
-  private readonly engine: EngineAdapter;
+  private readonly randomProvider?: () => number;
+  private engine: EngineAdapter;
+  private readonly clock: NightClock;
+  private readonly idleMs: number;
+  /**
+   * The open night, or null while nobody has sat down since the last one
+   * ended. Kept here as well as in the database so the idle check still works
+   * while writes are failing. With no night the table is empty.
+   */
+  private night: Pick<Night, 'id' | 'startedAt' | 'lastHandEndedAt'> | null = null;
+  /** Stops the repeating night check; null while no night is open. */
+  private stopNightCheck: (() => void) | null = null;
+  /** Whether a hand is being played, so the change that finishes it is seen once. */
+  private handOpen = false;
+  /** Finished hands not yet in the database. They are written with the table, in one transaction. */
+  private finished: FinishedHands | null = null;
   private readonly seats = new Map<string, number>();
   private readonly seatOwners = new Map<number, string>();
   private readonly identities = new Map<Connection, string>();
@@ -77,25 +109,42 @@ export class TableRoom {
   constructor(options: RoomOptions = {}) {
     this.db = options.db ?? openDb(':memory:');
     // A frozen copy: the engine fixes its seats here, so later changes to the caller's object must not reach the room.
-    this.settings = Object.freeze({ ...(options.settings ?? DEFAULT_TABLE_SETTINGS) });
-    const problems = validateTableSettings(this.settings);
+    this.tableSettings = Object.freeze({ ...(options.settings ?? DEFAULT_TABLE_SETTINGS) });
+    const problems = validateTableSettings(this.tableSettings);
     if (problems.length > 0) throw new Error(`Invalid table settings: ${problems.join(' ')}`);
     this.stacks = options.stacks;
+    this.randomProvider = options.randomProvider;
+    this.clock = options.nightClock ?? systemNightClock;
+    this.idleMs = options.nightIdleMs ?? NIGHT_IDLE_MS;
     this.modes = structuredClone(options.seatModes ?? {});
     this.timer = options.turnTimer ?? systemTurnTimer;
     this.timeBanks = { ...(options.turnClock?.timeBanks ?? {}) };
-    if (!options.restore) {
-      this.engine = new EngineAdapter([], { ...this.settings, randomProvider: options.randomProvider });
-      return;
-    }
+    // A night that is open continues under the settings it opened with, whatever the defaults are now.
+    const night = openNight(this.db);
+    if (night && !night.settings) throw new Error(`Night ${night.id} has settings that cannot be read.`);
+    this.settings = night?.settings ? Object.freeze({ ...night.settings }) : this.tableSettings;
+    this.night = night && { id: night.id, startedAt: night.startedAt, lastHandEndedAt: night.lastHandEndedAt };
     const saved = options.restore;
-    this.engine = this.restoredEngine(saved, options.randomProvider);
-    this.seq = saved.seq;
-    // The database holds this revision already, whatever happens to the first write of this run.
-    this.savedSeq = saved.seq;
-    this.modes = structuredClone(saved.seatModes);
-    this.timeBanks = { ...saved.timeBanks };
-    // Seam for #10 and pre-actions: `saved.nightId` and `saved.preActions` are read here once they exist.
+    if (!saved) this.engine = this.emptyTable();
+    else {
+      if (saved.nightId === null || saved.nightId !== night?.id) {
+        throw new RejectedTableState(saved.nightId === null ? 'The saved table belongs to no night.'
+          : `The saved table belongs to night ${saved.nightId}, which is not the open night.`);
+      }
+      this.engine = this.restoredEngine(saved, options.randomProvider);
+      this.seq = saved.seq;
+      // The database holds this revision already, whatever happens to the first write of this run.
+      this.savedSeq = saved.seq;
+      this.modes = structuredClone(saved.seatModes);
+      this.timeBanks = { ...saved.timeBanks };
+      this.handOpen = this.engine.view(null).handStatus === 'playing';
+      // Seam for pre-actions: `saved.preActions` is read here once they exist.
+    }
+    if (this.night) this.watchNight();
+  }
+
+  private emptyTable(): EngineAdapter {
+    return new EngineAdapter([], { ...this.settings, randomProvider: this.randomProvider });
   }
 
   /**
@@ -159,7 +208,7 @@ export class TableRoom {
       engine: this.engine.save(),
       seatModes: structuredClone(this.modes),
       timeBanks: { ...this.timeBanks },
-      nightId: null,
+      nightId: this.night?.id ?? null,
       preActions: {},
     };
   }
@@ -170,20 +219,32 @@ export class TableRoom {
    * a table that a restart would not bring back. Synchronous on purpose: one
    * small row, and nothing else happens in between.
    *
+   * A hand that finished is recorded in the same transaction (#10): the
+   * night's results, its hand count and last hand time, and the table showing
+   * that hand complete are all written, or none is. So a crash cannot leave a
+   * finished hand without its results, or count it twice when it is replayed.
+   * With no night open there is no table, and nothing is written.
+   *
    * Provisional (docs/decisions.md): when a write fails the game is not
    * stopped. Play continues from memory, the action is still acknowledged,
    * and the next change, or `close`, tries again. `unsaved` reports it, and
    * one error is logged when writes start failing and one line when they work again.
    */
   save(): void {
-    if (this.closed) return;
+    const night = this.night;
+    if (this.closed || !night) return;
     try {
       const document = this.tableState;
       const text = JSON.stringify(document);
+      const finished = this.finished;
       // An unchanged table is not written again, but it does count as saved: a change whose
       // write failed and that was then undone leaves the database holding the table as it is.
-      if (text !== this.lastSaved) {
-        writeTableState(this.db, document.seq, text);
+      if (text !== this.lastSaved || finished) {
+        inTransaction(this.db, () => {
+          if (finished) recordHands(this.db, night.id, finished);
+          writeTableState(this.db, document.seq, text);
+        });
+        this.finished = null;
         this.lastSaved = text;
         this.savedSeq = document.seq;
       }
@@ -223,13 +284,17 @@ export class TableRoom {
     if (message.kind === 'sync') {
       // The table as it is now, for the asker alone: nothing changes, so no revision and no word to the others.
       try {
-        connection.send({ kind: 'snapshot', snapshot: this.snapshot(playerId), replyTo: message.requestId });
+        connection.send({ ...this.snapshotMessage(playerId), replyTo: message.requestId });
       } catch (error) {
         console.error('Could not send local table view:', error);
         this.drop(connection);
         this.publish();
       }
       return;
+    }
+    // A player who is out for the night watches: they can ask for the table, nothing else.
+    if (!this.seats.has(playerId)) {
+      return this.error(connection, 'illegal-action', OUT_FOR_THE_NIGHT, message.requestId);
     }
     if (message.kind === 'sit-out' || message.kind === 'sit-in') {
       // Like presence, a seat mode never changes the hand in progress: no revision to match, none advanced.
@@ -258,14 +323,17 @@ export class TableRoom {
           // Refused deals change nothing, including the seat modes worked out above.
           return this.error(connection, 'cannot-deal', 'A deal needs at least two players with chips who are connected and not sitting out.', message.requestId);
         }
-        this.engine.deal(away.map((seat) => seat.index));
+        // When you're out, you're out (#10): a seat with no chips is emptied as the next hand is dealt.
+        // Until then it stays, so the showdown still shows the hand that lost.
+        const leaving = view.seats.filter((seat) => seat.player?.stack === 0).map((seat) => seat.index);
+        this.engine.deal(away.map((seat) => seat.index), leaving);
         this.modes = modes;
+        for (const seat of leaving) this.vacate(this.seatOwners.get(seat)!);
+        this.handOpen = true;
         this.timeBanks = Object.fromEntries(Object.keys(this.timeBanks).map((id) =>
           [id, timeBankAtDeal(timeBankOf(this.timeBanks, id, this.settings), this.settings)]));
       } else {
-        const seat = this.seats.get(playerId);
-        if (seat === undefined) return this.error(connection, 'not-identified', 'Join the table first.', message.requestId);
-        this.engine.act(seat, message.action);
+        this.engine.act(this.seats.get(playerId)!, message.action);
       }
     } catch (error) {
       if (!(error instanceof RejectedRequest)) throw error;
@@ -307,12 +375,15 @@ export class TableRoom {
   }
 
   /**
-   * Saves the table one last time and stops the turn clock for good. Call
-   * when the room is discarded, so no timer outlives it; nothing is written afterwards.
+   * Saves the table one last time and stops the turn clock and the night
+   * check for good. Call when the room is discarded, so no timer outlives it;
+   * nothing is written afterwards. Stopping the server does not end the night.
    */
   close(): void {
     if (this.closed) return;
     this.save();
+    this.stopNightCheck?.();
+    this.stopNightCheck = null;
     if (this.failing) {
       const kept = this.savedSeq === null ? 'no table at all' : `revision ${this.savedSeq}`;
       console.error(`The table stopped unsaved: the database holds ${kept}, and play had reached revision ${this.seq}. `
@@ -327,6 +398,91 @@ export class TableRoom {
     this.seq++;
     this.stopTurnClock(true);
     this.startTurnClock();
+    const { handStatus, seats } = this.engine.view(null);
+    if (this.handOpen && handStatus === 'complete' && this.night) {
+      // Every seated player's stack as the hand ended; a player who lost everything is recorded with 0.
+      const stacks = { ...this.finished?.stacks };
+      for (const seat of seats) if (seat.player) stacks[this.seatOwners.get(seat.index)!] = seat.player.stack;
+      const endedAt = this.clock.now();
+      this.finished = { hands: (this.finished?.hands ?? 0) + 1, endedAt, stacks };
+      this.night = { ...this.night, lastHandEndedAt: endedAt };
+    }
+    this.handOpen = handStatus === 'playing';
+  }
+
+  /**
+   * Ends the open night if its idle window has run out: no hand finished for
+   * `nightIdleMs`. Called on every hello, by the repeating check while a night
+   * is open, and (through `openTable`) at startup. Returns whether a night ended.
+   *
+   * A hand still in progress is abandoned with the table: by then the turn
+   * clock has long since acted for everyone, so this only happens when the
+   * server was stopped mid-hand. Results stand as of the last finished hand.
+   */
+  checkNight(): boolean {
+    if (this.closed || !this.night || !nightExpired(this.night, this.clock.now(), this.idleMs)) return false;
+    try {
+      this.endNight(this.night.id);
+      return true;
+    } catch (error) {
+      // Called from a timer, where a throw would take the process down. The next check tries again.
+      console.error('Could not end the night:', error);
+      return false;
+    }
+  }
+
+  /** The open night's id, or null. */
+  get nightId(): string | null {
+    return this.night?.id ?? null;
+  }
+
+  private watchNight(): void {
+    this.stopNightCheck = this.clock.every(() => { this.checkNight(); }, NIGHT_CHECK_INTERVAL_MS);
+  }
+
+  /**
+   * Closes the night's books and the saved table in one transaction, then
+   * empties the table and tells every client the night is over. They do not
+   * reconnect on their own; the next hello opens a new night with fresh stacks.
+   */
+  private endNight(nightId: string): void {
+    endNight(this.db, nightId, this.finished);
+    this.finished = null;
+    this.failing = null;
+    this.night = null;
+    this.stopNightCheck?.();
+    this.stopNightCheck = null;
+    this.stopTurnClock(false);
+    const connections = [...this.identities.keys()];
+    this.identities.clear();
+    this.controllers.clear();
+    this.seats.clear();
+    this.seatOwners.clear();
+    this.modes = {};
+    // One time bank per player per night: the next night starts with full ones.
+    this.timeBanks = {};
+    this.handOpen = false;
+    this.seq = 0;
+    this.lastSaved = null;
+    this.savedSeq = null;
+    this.settings = this.tableSettings;
+    this.engine = this.emptyTable();
+    for (const connection of connections) {
+      try {
+        connection.close(CLOSE_CODES.nightOver, 'Night over');
+      } catch (error) {
+        console.error('Could not close a connection at the end of the night:', error);
+      }
+    }
+  }
+
+  /** Empties a seat between hands, after the rules adapter has let the player go. */
+  private vacate(playerId: string): void {
+    this.seatOwners.delete(this.seats.get(playerId)!);
+    this.seats.delete(playerId);
+    this.modes = withMode(this.modes, playerId, PLAYING);
+    const { [playerId]: _bank, ...banks } = this.timeBanks;
+    this.timeBanks = banks;
   }
 
   private chargedBanks(running: NonNullable<TableRoom['running']>): TimeBanks {
@@ -492,6 +648,8 @@ export class TableRoom {
     if (this.identities.has(connection)) {
       return this.error(connection, 'invalid-message', 'This connection already controls a player.');
     }
+    // Every hello sits someone down or brings them back, so an expired night ends here, before either.
+    this.checkNight();
     // Check before writing, so a rejected join changes no player row.
     const existing = findPlayer(this.db, message);
     if (!existing && 'playerId' in message) {
@@ -501,13 +659,29 @@ export class TableRoom {
       return this.error(connection, 'player-in-use', 'That player is already seated in another tab.');
     }
     let openSeat: number | undefined;
-    if (!existing || !this.seats.has(existing.id)) {
+    // A player who lost all their chips tonight gets no seat: they watch.
+    const out = existing !== null && !this.seats.has(existing.id) && this.heldStack(existing.id) === 0;
+    if (!out && (!existing || !this.seats.has(existing.id))) {
       openSeat = [...Array(this.settings.maxSeats).keys()].find((index) => !this.seatOwners.has(index));
       if (openSeat === undefined) return this.error(connection, 'table-full', 'The table is full.');
     }
-    const player = savePlayer(this.db, message, existing);
+    // One transaction: a night never opens without its first buy-in, and no buy-in is kept for a seat not taken.
+    const { player, night, stack } = inTransaction(this.db, () => {
+      const player = savePlayer(this.db, message, existing);
+      if (openSeat === undefined) return { player, night: this.night, stack: 0 };
+      const now = this.clock.now();
+      // The first sit-down at a table with no open night opens one.
+      const night = this.night ?? startNight(this.db, this.settings, now);
+      // The first time in a night is a buy-in; after that the player gets back the stack the night holds for them.
+      const buyIn = this.stacks?.[openSeat] ?? this.settings.startingStack;
+      return { player, night, stack: takeSeat(this.db, night.id, player.id, buyIn, now) };
+    });
     if (openSeat !== undefined) {
-      this.engine.sit({ id: player.id, name: player.name, seat: openSeat, stack: this.stacks?.[openSeat] ?? this.settings.startingStack });
+      if (!this.night && night) {
+        this.night = { id: night.id, startedAt: night.startedAt, lastHandEndedAt: night.lastHandEndedAt };
+        this.watchNight();
+      }
+      this.engine.sit({ id: player.id, name: player.name, seat: openSeat, stack });
       this.seats.set(player.id, openSeat);
       this.seatOwners.set(openSeat, player.id);
     }
@@ -515,6 +689,23 @@ export class TableRoom {
     this.controllers.set(player.id, connection);
     this.modes = withMode(this.modes, player.id, modeAfterReconnect(seatModeOf(this.modes, player.id)));
     this.publish();
+  }
+
+  /**
+   * The player's stack in the open night as of the last finished hand, or null
+   * if they have not sat down in it. Hands not yet written count: a player who
+   * just lost everything is out even while the database is behind.
+   */
+  private heldStack(playerId: string): number | null {
+    if (!this.night) return null;
+    return this.finished?.stacks[playerId] ?? nightStack(this.db, this.night.id, playerId);
+  }
+
+  private snapshotMessage(id: string): Extract<ServerMessage, { kind: 'snapshot' }> {
+    const snapshot = this.snapshot(id);
+    if (snapshot.mySeat !== null) return { kind: 'snapshot', snapshot };
+    const { name, avatar } = getPlayerById(this.db, id)!;
+    return { kind: 'snapshot', snapshot, watching: { id, name, avatar } };
   }
 
   private snapshot(id: string): TableSnapshot {
@@ -566,7 +757,7 @@ export class TableRoom {
       for (const [id, controller] of this.controllers) {
         try {
           controller.send({
-            kind: 'snapshot', snapshot: this.snapshot(id),
+            ...this.snapshotMessage(id),
             ...(controller === receipt?.connection ? { replyTo: receipt.requestId } : {}),
           });
         } catch (error) {
@@ -601,6 +792,8 @@ export class TableRoom {
     }
   }
 }
+
+const OUT_FOR_THE_NIGHT = 'You are out of chips for tonight. You can keep watching.';
 
 /** Returns a new map; `playing` is stored as no entry, so the saved state stays small. */
 function withMode(modes: SeatModes, playerId: string, state: SeatModeState): SeatModes {

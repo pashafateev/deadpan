@@ -223,13 +223,14 @@ describe('saving', () => {
     }
   });
 
-  test('the saved document is small, plain JSON, and names the seams for nights and pre-actions', () => {
+  test('the saved document is small, plain JSON, and names its night and the seam for pre-actions', () => {
     const table = startTable(9);
     for (const step of [deal, call, call, call]) step(table);
     const text = readTableState(table.db)!;
     expect(text.length).toBeLessThan(20_000);
     const saved = parseTableState(text);
-    expect(saved).toMatchObject({ version: 1, seq: 4, settings: table.settings, nightId: null, preActions: {} });
+    expect(saved).toMatchObject({ version: 1, seq: 4, settings: table.settings, nightId: table.room.nightId, preActions: {} });
+    expect(saved.nightId).toMatch(/^[0-9a-f-]{36}$/);
     expect(saved).toEqual(JSON.parse(JSON.stringify(table.room.tableState)));
     // Undo history holds earlier states of the hand; it is not saved.
     expect(saved.engine.engine.previousStates).toEqual([]);
@@ -311,7 +312,7 @@ describe('saving', () => {
     for (const step of [deal, call]) step(table);
     const db = copyDb(table.db);
     db.exec("CREATE TRIGGER no_writes BEFORE UPDATE ON table_state BEGIN SELECT RAISE(ABORT, 'disk is full'); END");
-    const room = openTable({ db, settings: table.settings, turnTimer: table.time.timer });
+    const room = openTable({ db, settings: table.settings, turnTimer: table.time.timer, nightClock: table.time.clock });
     const who = { send: () => {}, close: () => {} };
     room.receive(who, { kind: 'hello', playerId: playerId(1), avatar: '🦊' });
     room.receive(who, { kind: 'act', action: { kind: 'check' }, expectedSeq: 2, requestId: 1 });

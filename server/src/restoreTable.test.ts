@@ -98,23 +98,24 @@ describe('openTable', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const table = damaged(() => 'garbage');
     const db = copyDb(table.db);
-    openTable({ db, settings: table.settings });
+    openTable({ db, settings: table.settings, nightClock: table.time.clock });
     expect(errors).toHaveBeenCalledTimes(1);
     errors.mockClear();
-    const room = openTable({ db, settings: table.settings });
+    const room = openTable({ db, settings: table.settings, nightClock: table.time.clock });
     expect(errors).not.toHaveBeenCalled();
     expect(room.tableState.seq).toBe(0);
   });
 
-  test('settings that do not shape the hand may change between runs: turn time, time bank, starting stack', () => {
+  test('settings changed between runs do not reach a night that is open: it restores under its own (#10)', () => {
     const table = startTable(3);
     for (const step of [deal, call]) step(table);
-    const settings = { ...table.settings, turnTimeMs: 45_000, timeBankMs: 20_000, startingStack: 2000 };
+    const settings = { ...table.settings, turnTimeMs: 45_000, timeBankMs: 20_000, startingStack: 2000, bigBlind: 20 };
     const restarted = restartTable(table, settings);
     expect(view(restarted)).toMatchObject({
-      seq: 2, handStatus: 'playing',
-      turn: { clock: { turnTimeMs: 45_000, turnRemainingMs: 45_000, timeBankFullMs: 20_000, timeBankRemainingMs: 20_000 } },
+      seq: 2, handStatus: 'playing', blinds: { big: 10 },
+      turn: { clock: { turnTimeMs: 30_000, turnRemainingMs: 30_000, timeBankFullMs: 60_000, timeBankRemainingMs: 60_000 } },
     });
-    expect(restarted.room.tableState.settings).toEqual(settings);
+    expect(restarted.room.tableState.settings).toEqual(table.settings);
+    expect(rejected(restarted)).toEqual([]);
   });
 });
