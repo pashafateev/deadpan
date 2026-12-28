@@ -1,7 +1,7 @@
 import type { NightClock } from './nights';
 import type { TurnTimer } from './turnClock';
 
-interface Scheduled { at: number; fire: () => void; cancelled: boolean; fired: boolean }
+interface Scheduled { at: number; fire: () => void; cancelled: boolean; fired: boolean; night?: true }
 
 /** The time of day a fake clock starts at, unless told otherwise: 2026-01-01T00:00:00Z. */
 export const FAKE_EPOCH_MS = 1_767_225_600_000;
@@ -20,7 +20,7 @@ export function fakeTurnTimer(wallStart = FAKE_EPOCH_MS) {
     every: (tick, intervalMs) => {
       let stopped = false;
       const arm = () => {
-        const entry: Scheduled = { at: now + intervalMs, cancelled: false, fired: false, fire: () => { if (!stopped) arm(); tick(); } };
+        const entry: Scheduled = { at: now + intervalMs, cancelled: false, fired: false, night: true, fire: () => { if (!stopped) arm(); tick(); } };
         scheduled.push(entry);
         cancel = () => { entry.cancelled = true; };
       };
@@ -57,8 +57,10 @@ export function fakeTurnTimer(wallStart = FAKE_EPOCH_MS) {
     },
     /** Moves time without firing anything, as when the scheduler is late. */
     skip(ms: number) { now += ms; },
-    /** Timers that are armed and would still fire. */
-    live: () => scheduled.filter((entry) => !entry.cancelled && !entry.fired),
+    /** Turn-clock timers that are armed and would still fire. */
+    live: () => scheduled.filter((entry) => !entry.cancelled && !entry.fired && !entry.night),
+    /** The repeating night check, while it is armed: one entry, or none. */
+    nightChecks: () => scheduled.filter((entry) => !entry.cancelled && !entry.fired && entry.night),
     /** Calls every callback that was ever scheduled, cancelled or not, as a scheduler that ignored a cancel would. */
     fireEverything() {
       for (const entry of [...scheduled]) {

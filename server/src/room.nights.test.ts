@@ -66,7 +66,7 @@ describe('a night opens', () => {
     expect(nights(table.db)).toEqual([]);
     expect(table.room.nightId).toBeNull();
     expect(readTableState(table.db)).toBeNull();
-    expect(table.time.live()).toEqual([]);
+    expect(table.time.nightChecks()).toEqual([]);
   });
 
   test('the first sit-down opens a night with a copy of the settings, and every first sit-down is a buy-in', () => {
@@ -173,7 +173,7 @@ describe('a night ends after three hours with no hand', () => {
       `Night ${night} is over: no hand finished in 180 minutes. Closed 2 connections.`,
     ]);
     // Nothing is left scheduled, and an empty table writes nothing.
-    expect(table.time.live()).toEqual([]);
+    expect([...table.time.live(), ...table.time.nightChecks()]).toEqual([]);
     table.room.save();
     expect(readTableState(table.db)).toBeNull();
   });
@@ -269,7 +269,7 @@ describe('a night ends after three hours with no hand', () => {
     expect(nights(table.db)).toMatchObject([{ ended_at: endedAt, hands_played: 1 }]);
     expect(results(table.db, night)).toEqual(afterFirstHand);
     // The turn clock went with the hand.
-    expect(table.time.live()).toEqual([]);
+    expect([...table.time.live(), ...table.time.nightChecks()]).toEqual([]);
   });
 
   test('a night that cannot be closed stays open, and the next check tries again', () => {
@@ -624,9 +624,9 @@ describe('the repeating check', () => {
   test('runs only while a night is open and stops for good when the room closes', () => {
     const table = startTable(2);
     playHand(table);
-    expect(table.time.live()).toHaveLength(1);
+    expect(table.time.nightChecks()).toHaveLength(1);
     table.room.close();
-    expect(table.time.live()).toEqual([]);
+    expect(table.time.nightChecks()).toEqual([]);
     // Even a scheduler that ignored the cancel cannot end the night of a closed room.
     table.time.skip(4 * HOUR);
     table.time.fireEverything();
@@ -640,7 +640,7 @@ describe('the repeating check', () => {
     const table = startTable(2);
     playHand(table);
     const restarted = restartTable(table);
-    expect(restarted.time.live()).toHaveLength(1);
+    expect(restarted.time.nightChecks()).toHaveLength(1);
     restarted.time.advance(3 * HOUR + NIGHT_CHECK_INTERVAL_MS);
     expect(restarted.room.nightId).toBeNull();
     restarted.time.fireEverything();

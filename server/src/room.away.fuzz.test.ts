@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { PlayerAction, SeatMode, TableSnapshot } from '@deadpan/shared';
 import { seededRandom } from './engine/test-fixtures';
 import {
-  admin, chips, deal, join, leave, playerId, sitIn, sitOut, startTable, turn, views, wait, type Step,
+  actor, admin, chips, deal, join, leave, playerId, sitIn, sitOut, startTable, turn, views, wait, type Step,
 } from './persistence.test-support';
 import { actsAtOnce } from './seatModes';
 import { readTableState } from './tableState';
@@ -40,7 +40,10 @@ test(`${TABLES} random tables: nobody waits for a seat the room plays for, and i
     /** Everything that must hold whenever the table is at rest. */
     const check = (context: string): TableSnapshot => {
       const now = views(table).find((snapshot) => snapshot !== null)!;
-      expect(chips(now), context).toBe(stacks.slice(0, seated).reduce((sum, stack) => sum + stack, 0));
+      // Every chip on the table was bought in tonight (#10): a player who lost everything left none
+      // behind, and one who took over an emptied seat bought in for that seat's stack.
+      const { boughtIn } = table.db.prepare('SELECT SUM(amount) AS boughtIn FROM buy_ins').get() as { boughtIn: number };
+      expect(chips(now), context).toBe(boughtIn);
       expect(readTableState(table.db), context).toBe(JSON.stringify(table.room.tableState));
       const { running } = table.room.turnClockState;
       if (now.handStatus === 'playing') {
@@ -48,7 +51,7 @@ test(`${TABLES} random tables: nobody waits for a seat the room plays for, and i
         expect(now.turn, context).not.toBeNull();
         expect(actsAtOnce(modeOf(now, now.turn!.seat)), context).toBeNull();
         expect(now.turn!.clock, context).not.toBeNull();
-        expect(running, context).toEqual({ playerId: playerId(now.turn!.seat), seat: now.turn!.seat });
+        expect(running, context).toEqual({ playerId: now.seats[now.turn!.seat]!.player!.id, seat: now.turn!.seat });
         expect(table.time.live(), context).toHaveLength(1);
       } else {
         expect(now.turn, context).toBeNull();
@@ -75,13 +78,19 @@ test(`${TABLES} random tables: nobody waits for a seat the room plays for, and i
         if (roll < 0.03 && seated < maxSeats) return join(seated++);
         if (roll < 0.11) {
           const index = someone();
-          if (before.seats[index]!.player!.seatMode === 'playing') return sitOut(index);
-          if (playing && before.seats[index]!.player!.status !== 'sitting-out') seen.backMidHand++;
+          // A player who is out for the night (#10) has no seat and no mode to change.
+          const mine = allBefore[index]!.mySeat;
+          if (mine === null) return null;
+          if (before.seats[mine]!.player!.seatMode === 'playing') return sitOut(index);
+          if (playing && before.seats[mine]!.player!.status !== 'sitting-out') seen.backMidHand++;
           return sitIn(index);
         }
         if (roll < 0.15 && connected.length > 1) return leave(connected[1 + pick(connected.length - 1)]!);
         if (roll < 0.22 && absent.length > 0) return join(absent[pick(absent.length)]!);
-        if (roll < 0.27) return admin(pick(seated), MODES[pick(MODES.length)]!);
+        if (roll < 0.27) {
+          const index = pick(seated);
+          return before.seats.some((seat) => seat.player?.id === playerId(index)) ? admin(index, MODES[pick(MODES.length)]!) : null;
+        }
         if (roll < 0.31) { waited = true; return wait(pick(100_000)); }
         // The player to act walks away from the table without a word.
         if (roll < 0.37 && playing) { waited = true; return wait(100_000); }
@@ -89,8 +98,7 @@ test(`${TABLES} random tables: nobody waits for a seat the room plays for, and i
       };
       let next: Step = side() ?? deal;
       if (playing && next === deal) {
-        const actor = before.turn!.seat;
-        const legal = allBefore[actor]?.legalActions;
+        const legal = allBefore[actor(before)!]?.legalActions;
         if (!legal) {
           waited = true;
           next = wait(100_000);
@@ -103,10 +111,12 @@ test(`${TABLES} random tables: nobody waits for a seat the room plays for, and i
             const to = random() < 0.3 ? legal.maxRaiseTo : legal.minRaiseTo + pick(legal.maxRaiseTo - legal.minRaiseTo + 1);
             choices.push(...Array<PlayerAction>(3).fill({ kind: 'raise', to }));
           }
-          human = actor;
+          human = before.turn!.seat;
           next = turn(choices[pick(choices.length)]!);
         }
       }
+      // Only a seated player can ask for a deal; when only players who are out are connected, time passes instead.
+      if (next === deal && !allBefore.some((snapshot) => snapshot !== null && snapshot.mySeat !== null)) next = wait(1_000);
       if (next === deal) seen.hands++;
 
       next(table);

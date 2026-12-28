@@ -234,15 +234,15 @@ describe('local WebSocket transport', () => {
     // finds the night idle. Nothing is sent first: the close code says it all.
     time.advance(3 * 60 * 60_000 + 3 * 60_000);
     expect(await Promise.all(closed)).toEqual([[4410, 'Night over'], [4410, 'Night over']]);
-    expect(time.live()).toHaveLength(0);
+    expect(time.nightChecks()).toHaveLength(0);
 
     const again = await connect(server.port);
     again.send({ kind: 'hello', playerId: alexId, avatar: '🦊' });
     expect(await snapshot(again)).toMatchObject({ seq: 0, handStatus: 'waiting', mySeat: 0, seats: [{ player: { id: alexId, stack: 1000 } }, { player: null }] });
     // Closing the server stops the new night's check as well.
-    expect(time.live()).toHaveLength(1);
+    expect(time.nightChecks()).toHaveLength(1);
     await server.close();
-    expect(time.live()).toHaveLength(0);
+    expect(time.nightChecks()).toHaveLength(0);
   });
 
   test('allows loopback browser origins and native clients, but rejects foreign and opaque origins', async () => {
