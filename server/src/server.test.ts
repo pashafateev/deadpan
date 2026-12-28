@@ -219,6 +219,32 @@ describe('local WebSocket transport', () => {
     expect(time.live()).toHaveLength(0);
   });
 
+  test('when the night ends every socket is closed with the night-over code, and the next hello opens a new night', async () => {
+    const time = fakeTurnTimer();
+    const server = await start(new TableRoom({
+      settings: { ...DEFAULT_TABLE_SETTINGS, maxSeats: 2 }, randomProvider: seededRandom(), turnTimer: time.timer, nightClock: time.clock,
+    }));
+    const { a, b, alexId } = await players(server.port);
+    a.send({ kind: 'deal', expectedSeq: 0 });
+    await Promise.all([snapshot(a), snapshot(b)]);
+    const closed = [a, b].map((client) => new Promise<[number, string]>((resolve) => {
+      client.socket.once('close', (code, reason) => resolve([code, reason.toString()]));
+    }));
+    // The turn clock ends the hand within two minutes; three hours after that the repeating check
+    // finds the night idle. Nothing is sent first: the close code says it all.
+    time.advance(3 * 60 * 60_000 + 3 * 60_000);
+    expect(await Promise.all(closed)).toEqual([[4410, 'Night over'], [4410, 'Night over']]);
+    expect(time.live()).toHaveLength(0);
+
+    const again = await connect(server.port);
+    again.send({ kind: 'hello', playerId: alexId, avatar: '🦊' });
+    expect(await snapshot(again)).toMatchObject({ seq: 0, handStatus: 'waiting', mySeat: 0, seats: [{ player: { id: alexId, stack: 1000 } }, { player: null }] });
+    // Closing the server stops the new night's check as well.
+    expect(time.live()).toHaveLength(1);
+    await server.close();
+    expect(time.live()).toHaveLength(0);
+  });
+
   test('allows loopback browser origins and native clients, but rejects foreign and opaque origins', async () => {
     const server = await start();
     for (const origin of ['https://evil.example', 'http://localhost.evil.example:5173', 'null']) {

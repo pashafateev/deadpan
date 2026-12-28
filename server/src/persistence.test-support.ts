@@ -51,7 +51,8 @@ export interface Table {
 
 export const playerId = (index: number) => `player-${index}`;
 
-function addPlayerRow(db: DatabaseSync, index: number): void {
+/** Adds the `players` row for player `index`, so they can join by id. */
+export function addPlayerRow(db: DatabaseSync, index: number): void {
   db.prepare('INSERT INTO players (id, name, name_key, avatar, created_at, last_seen_at) VALUES (?, ?, ?, ?, 1, 1)')
     .run(playerId(index), `Player ${index}`, `player ${index}`, '🦊');
 }
@@ -127,12 +128,13 @@ function sync(table: Table, who: Client): TableSnapshot {
 
 /** The current snapshot of each connected player (null for the others), asked for afresh so clocks are current. */
 export function views(table: Table): (TableSnapshot | null)[] {
-  return table.clients.map((who) => who && sync(table, who));
+  // Array.from, not map: players may have joined out of order, leaving gaps.
+  return Array.from(table.clients, (who) => (who ? sync(table, who) : null));
 }
 
 /** One connected player's snapshot, asked for afresh. */
 export function view(table: Table): TableSnapshot {
-  return sync(table, table.clients.find((who) => who !== null)!);
+  return sync(table, table.clients.find((who) => who)!);
 }
 
 export const withoutClock = (snapshots: (TableSnapshot | null)[]) =>
