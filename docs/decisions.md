@@ -193,7 +193,8 @@ a shared password.
     so the time bank is shown as a readout and not the brief's button
     (`timeBankOnTurn` in `server/src/turnClock.ts`).
   - The time bank is one pool per player that does not refill during the
-    night. Until nights exist (#10) that means until the server restarts
+    night. Time banks are saved with the table (#9), so a restart does not
+    refill them; until nights exist (#10) only resetting the table does
     (`timeBankAtDeal` in `server/src/turnClock.ts`).
   - One missed turn sets the player `away` (`modeAfterMissedTurn` in
     `server/src/seatModes.ts`). A player timed out with a free check stays in

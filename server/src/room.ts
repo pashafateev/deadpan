@@ -91,6 +91,8 @@ export class TableRoom {
     const saved = options.restore;
     this.engine = this.restoredEngine(saved, options.randomProvider);
     this.seq = saved.seq;
+    // The database holds this revision already, whatever happens to the first write of this run.
+    this.savedSeq = saved.seq;
     this.modes = structuredClone(saved.seatModes);
     this.timeBanks = { ...saved.timeBanks };
     // Seam for #10 and pre-actions: `saved.nightId` and `saved.preActions` are read here once they exist.
@@ -307,7 +309,13 @@ export class TableRoom {
    * when the room is discarded, so no timer outlives it; nothing is written afterwards.
    */
   close(): void {
+    if (this.closed) return;
     this.save();
+    if (this.failing) {
+      const kept = this.savedSeq === null ? 'no table at all' : `revision ${this.savedSeq}`;
+      console.error(`The table stopped unsaved: the database holds ${kept}, and play had reached revision ${this.seq}. `
+        + `${this.failing.failedWrites} writes failed since ${new Date(this.failing.since).toISOString()}.`);
+    }
     this.closed = true;
     this.stopTurnClock(false);
   }

@@ -40,8 +40,12 @@ pnpm dev
 3. Deal the first hand. Use the real betting controls in whichever tab has the
    turn; the other tab receives the resulting private snapshot automatically.
 4. After a fold or showdown, deal another hand manually. Stacks carry forward
-   and the button moves. If someone busts, restart `pnpm dev` to reset the
-   development fixture, then deliberately reconnect both tabs.
+   and the button moves. The table is saved after every change, so restarting
+   `pnpm dev` resumes it where it stopped. To start again from an empty table
+   (for example after someone busts), stop the server, delete
+   `.data/deadpan.db` (or run
+   `sqlite3 .data/deadpan.db "DELETE FROM table_state"` to keep the players),
+   and start it again.
 
 A deal needs at least two players with chips who are connected and not sitting
 out. A player can tap "Sit out" and later "I'm back"; a player who is not
@@ -49,9 +53,10 @@ connected when a hand is dealt sits out until they tap "I'm back". If a tab lose
 connection, its controls are disabled while it reconnects by itself (0.5s
 doubling to 10s between tries) and resumes its seat with the server's latest
 view. The other tab sees the disconnected seat without changing chips or turns.
-There are no turn deadlines, pre-actions,
-or new step-by-step animations. Restarting the server still resets the live game
-(save/restore is #9).
+There are no pre-actions
+or new step-by-step animations. Restarting the server, or a crash, resumes the
+live game at the last action with the same cards, stacks and button; whoever is
+to act gets a fresh turn clock.
 
 In development the game server binds only `127.0.0.1`, and the Vite proxy
 refuses `/ws` for anything but this computer, so phones cannot join this live
@@ -109,8 +114,7 @@ after `pnpm build`. Production mode differs from development in four ways:
 - The password gate is active (`POST /api/session` + first-message WebSocket
   token auth), with a per-IP rate limit on password attempts.
 
-Persistent recovery, hosting, connection resilience, and automatic sleep/wake
-are later work in issues #9, #11, #12, and #13.
+Hosting and automatic sleep/wake are later work in issue #13.
 
 Other commands:
 
@@ -147,5 +151,5 @@ docker run --rm -p 8080:8080 -v deadpan-data:/data -e TABLE_PASSWORD=... -e SESS
 - `server/` is one Node process (`node:http` + `ws` + `node:sqlite`): the built
   client, `GET /healthz`, SQLite storage (`$DATA_DIR/deadpan.db`) and the table
   WebSocket at `/ws` on one port, plus env config, the engine adapter and the
-  in-memory table room. It uses `@pokertools/engine@2.1.0`, not the upstream
+  table room, which is saved to SQLite after every change. It uses `@pokertools/engine@2.1.0`, not the upstream
   API application.

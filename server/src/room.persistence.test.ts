@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { ServerMessage } from '@deadpan/shared';
 import {
-  admin, chips, deal, join, leave, playerId, restartTable, sitIn, sitOut, startTable, turn, view, views, wait,
+  admin, chips, copyDb, deal, join, leave, playerId, restartTable, sitIn, sitOut, startTable, turn, view, views, wait,
   withoutClock, type Step, type Table,
 } from './persistence.test-support';
+import { openTable } from './restoreTable';
 import { parseTableState, readTableState } from './tableState';
 import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
 
@@ -302,6 +303,39 @@ describe('saving', () => {
     expect(table.room.unsaved).toBeNull();
     expect(logs).toHaveBeenCalledTimes(1);
     expect(views(restartTable(table))).toEqual(views(table));
+  });
+
+  test('a restored table whose first write fails still knows which revision the database holds', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const table = startTable(2);
+    for (const step of [deal, call]) step(table);
+    const db = copyDb(table.db);
+    db.exec("CREATE TRIGGER no_writes BEFORE UPDATE ON table_state BEGIN SELECT RAISE(ABORT, 'disk is full'); END");
+    const room = openTable({ db, settings: table.settings, turnTimer: table.time.timer });
+    const who = { send: () => {}, close: () => {} };
+    room.receive(who, { kind: 'hello', playerId: playerId(1), avatar: '🦊' });
+    room.receive(who, { kind: 'act', action: { kind: 'check' }, expectedSeq: 2, requestId: 1 });
+    expect(room.unsaved).toMatchObject({ savedSeq: 2 });
+    expect(errors.mock.calls[0]![0]).toMatch(/would bring back revision 2/);
+  });
+
+  test('closing a room that is still unsaved puts the loss on record: the revision on disk and the one in memory', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const table = startTable(2);
+    deal(table);
+    table.db.exec('ALTER TABLE table_state RENAME TO table_state_gone');
+    for (const step of [call, check]) step(table);
+    errors.mockClear();
+    table.room.close();
+    expect(errors).toHaveBeenCalledTimes(1);
+    expect(errors.mock.calls[0]![0]).toMatch(/stopped unsaved.*revision 1.*revision 3/);
+    // Said once, and not at all when the last save worked.
+    table.room.close();
+    expect(errors).toHaveBeenCalledTimes(1);
+    const saved = startTable(2);
+    deal(saved);
+    saved.room.close();
+    expect(errors).toHaveBeenCalledTimes(1);
   });
 
   test('a table that was never saved reports revision null as what a restart would bring back', () => {

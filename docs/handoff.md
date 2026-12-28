@@ -57,8 +57,8 @@ in the same PR as the change.
 - **Not built:**
   end of night (#10), pre-actions, pauses between streets, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 905 tests in 45 files
-  (351 client, 554 server);
+- **Checks in this worktree:** `pnpm test` passes 907 tests in 45 files
+  (351 client, 556 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -388,6 +388,13 @@ database/authentication/worker architecture.
   table back after repairing it, copy its `state_json` from
   `table_state_rejected` into `table_state` (`id` 1) while the server is
   stopped.
+- **A hand the server cannot advance** (the seat to act has no legal action,
+  reached only through a saved row edited so its chips still add up) never
+  ends and survives restarts; the reset above is the only way out. #51
+  proposes voiding such a hand.
+- **Shutting down unsaved:** if the table is still unsaved when the room
+  closes, one error is logged with the revision on disk and the revision play
+  had reached (`The table stopped unsaved: ...`). The exit code is unchanged.
 - **Shutdown:** on SIGTERM or SIGINT `main.ts` calls `room.close()` first,
   which saves once more (it matters only if an earlier write failed) and
   stops the clock, then closes sockets and the database. A closed room
