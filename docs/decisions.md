@@ -144,6 +144,12 @@ a shared password.
     was about a player who has stopped responding. If that player then lets a
     turn run out, the same expiry that checks or folds for them makes them
     away by `timeout`, and the server plays for them from then on.
+  - **Confirmed by the architect:** "finish the hand but if a raise is called
+    for that is a new action and we can't just automatically continue". The
+    server never continues a hand for anyone by putting chips in: a seat it
+    plays for is folded the moment a bet or raise faces it, and a player who
+    sat out themselves gets a full clock to answer a raise like any other
+    turn.
   - **`admin`:** an admin setting a seat `away` is saying the player is gone,
     so it is played for at once, including right then if it is that seat's
     turn.

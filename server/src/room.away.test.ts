@@ -116,6 +116,21 @@ describe('a player who timed out and is still in the hand', () => {
     expect(closing).toEqual({ scheduled: 1, seqs: 1, sent: [1, 1, 1] });
   });
 
+  test('checked on the flop, then a bet on the turn folds them at once: a bet is a new decision and is never called for them', () => {
+    const { table, away } = timedOutOnTheFlop();
+    const stack = player(table, away).stack;
+    run(table, check, check);
+    // Checked for free on the turn, still in the hand.
+    expect(view(table).street).toBe('turn');
+    expect(player(table, away)).toMatchObject({ status: 'active', stack });
+    raise(20)(table);
+    const closing = during(table, call);
+    expect(closing).toEqual({ scheduled: 1, seqs: 1, sent: [1, 1, 1] });
+    expect(player(table, away)).toMatchObject({ status: 'folded', stack, bet: 0 });
+    expect(view(table).street).toBe('river');
+    expectNoClockFor(table, away);
+  });
+
   test('never has chips put in for them', () => {
     const { table, away } = timedOutOnTheFlop();
     const stack = player(table, away).stack;
@@ -315,6 +330,36 @@ describe('who is acted for at once', () => {
     expect(views(table)[out]!.legalActions).not.toBeNull();
     raise(20)(table);
     expect(player(table, out).bet).toBe(20);
+  });
+
+  test('a player who tapped "Sit out" and then faces a raise gets a full clock to decide, and can call it themselves', () => {
+    const table = onTheFlop(3);
+    const out = (actor(table) + 1) % 3;
+    sitOut(out)(table);
+    const bet = during(table, raise(20));
+    // Nothing is done for them: the turn is theirs, with the whole turn time and time bank.
+    expect(bet).toEqual({ scheduled: 1, seqs: 1, sent: [1, 1, 1] });
+    expect(view(table).turn).toEqual({
+      seat: out, clock: { turnTimeMs: TURN, timeBankFullMs: BANK, turnRemainingMs: TURN, timeBankRemainingMs: BANK },
+    });
+    expect(views(table)[out]!.legalActions).toMatchObject({ canCheck: false, callAmount: 20 });
+    expect(table.room.turnClockState.running).toEqual({ playerId: playerId(out), seat: out });
+    wait(TURN + BANK - 1)(table);
+    expect(view(table).turn!.seat).toBe(out);
+    call(table);
+    expect(player(table, out)).toMatchObject({ status: 'active', bet: 20, seatMode: 'away', seatModeReason: 'self' });
+  });
+
+  test('a player who tapped "Sit out", faces a raise and lets the clock run out is folded and is away by timeout', () => {
+    const table = onTheFlop(3);
+    const out = (actor(table) + 1) % 3;
+    sitOut(out)(table);
+    raise(20)(table);
+    const stack = player(table, out).stack;
+    wait(TURN + BANK - 1)(table);
+    expect(player(table, out)).toMatchObject({ status: 'active', seatModeReason: 'self' });
+    wait(1)(table);
+    expect(player(table, out)).toMatchObject({ status: 'folded', stack, bet: 0, seatMode: 'away', seatModeReason: 'timeout' });
   });
 
   test('a player who sat out and then misses a turn is away by timeout from that expiry, and is not waited for again', () => {
