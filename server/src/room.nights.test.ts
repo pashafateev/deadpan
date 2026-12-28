@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { CLOSE_CODES } from '@deadpan/shared';
 import { NIGHT_CHECK_INTERVAL_MS, systemNightClock } from './nights';
 import {
-  actor, call, copyDb, deal, join, leave, playerId, restartTable, startTable, turn, view, views, wait, type Table,
+  actor, call, chips, copyDb, deal, join, leave, playerId, restartTable, startTable, turn, view, views, wait, type Table,
 } from './persistence.test-support';
 import { openTable } from './restoreTable';
 import { NIGHT_IDLE_MS } from './tableSettings';
@@ -549,6 +549,83 @@ describe("when you're out, you're out", () => {
       });
     }
     expect(view(table).seq).toBe(seq);
+  });
+
+  test("a watcher never sees anyone's hole cards before the showdown, and is never put on the turn clock", () => {
+    const { table, loser } = busted();
+    deal(table);
+    let steps = 0;
+    for (let now = view(table); now.handStatus === 'playing'; now = view(table), steps++) {
+      // What the server last pushed to the watcher, and what a sync returns: neither shows a card in anyone's hand.
+      const pushed = table.clients[loser]!.messages.at(-1) as { kind: string; snapshot: typeof now };
+      for (const seen of [pushed.snapshot, views(table)[loser]!]) {
+        expect(seen.mySeat).toBeNull();
+        expect(seen.legalActions).toBeNull();
+        expect(seen.seats.flatMap((seat) => (seat.player ? [seat.player.cards.kind] : []))).not.toContain('shown');
+      }
+      expect(table.room.turnClockState.running?.playerId).not.toBe(playerId(loser));
+      expect(now.turn?.seat).not.toBe(loser);
+      (views(table)[actor(now)!]!.legalActions!.canCheck ? check : call)(table);
+    }
+    expect(steps).toBeGreaterThan(3);
+    // Checked down to a showdown: the watcher sees each hand exactly as the other player at the table does.
+    const end = views(table);
+    const [a, b] = [0, 1, 2].filter((index) => index !== loser) as [number, number];
+    for (const [owner, other] of [[a, b], [b, a]] as const) {
+      const seat = end[owner]!.mySeat!;
+      expect(end[loser]!.seats[seat]!.player!.cards).toEqual(end[other]!.seats[seat]!.player!.cards);
+    }
+    expect(end[loser]!.seats.some((seat) => seat.player?.cards.kind === 'shown')).toBe(true);
+  });
+
+  test('a sync answers a watcher alone, with who is watching, and changes nothing', () => {
+    const { table, loser } = busted();
+    deal(table);
+    const who = table.clients[loser]!;
+    const others = [0, 1, 2].filter((index) => index !== loser).map((index) => table.clients[index]!.messages.length);
+    const seq = view(table).seq;
+    table.room.receive(who.connection, { kind: 'sync', requestId: 77 });
+    expect(who.messages.at(-1)).toMatchObject({
+      kind: 'snapshot', replyTo: 77, snapshot: { mySeat: null, seq }, watching: { id: playerId(loser) },
+    });
+    expect([0, 1, 2].filter((index) => index !== loser).map((index) => table.clients[index]!.messages.length)).toEqual(others);
+  });
+
+  test('a connected watcher does not count towards a deal', () => {
+    const { table, loser } = busted();
+    deal(table);
+    finish(table);
+    const [stays, goes] = [0, 1, 2].filter((index) => index !== loser) as [number, number];
+    leave(goes)(table);
+    // Two connections, one of them the watcher: one player with chips is not enough.
+    const who = table.clients[stays]!;
+    table.room.receive(who.connection, { kind: 'deal', expectedSeq: views(table)[stays]!.seq, requestId: 5 });
+    expect(who.messages.at(-1)).toMatchObject({ kind: 'error', code: 'cannot-deal', replyTo: 5 });
+    expect(views(table)[stays]!.handStatus).toBe('complete');
+  });
+
+  test('between the bust and the next deal the seat is not dealt in or charged a blind, also across a restart', () => {
+    for (const restart of [false, true]) {
+      const first = busted();
+      const { loser, night } = first;
+      const table = restart ? restartTable(first.table, first.table.settings, MINUTE) : first.table;
+      const before = stacks(table);
+      expect(before[playerId(loser)]).toBe(0);
+      expect(views(table)[loser]).toMatchObject({ mySeat: loser, legalActions: null });
+      // The busted player may ask for the deal; it empties their own seat.
+      const who = table.clients[loser]!;
+      table.room.receive(who.connection, { kind: 'deal', expectedSeq: view(table).seq, requestId: 6 });
+      const dealt = views(table)[loser]!;
+      expect(dealt).toMatchObject({ mySeat: null, handStatus: 'playing' });
+      expect(dealt.seats[loser]!.player).toBeNull();
+      expect(dealt.seats.filter((seat) => seat.player).length).toBe(2);
+      // Every chip is still with the two who play: in a stack, a bet or the pot.
+      expect(chips(dealt)).toBe(3000);
+      finish(table);
+      expect(results(table.db, night)[playerId(loser)]).toBe(0);
+      expect(sum(results(table.db, night))).toBe(3000);
+      expect(sum(stacks(table))).toBe(3000);
+    }
   });
 
   test('the emptied seat is free for someone new, and a full table still turns a new player away', () => {

@@ -41,6 +41,8 @@ describe('a player who is out for the night watches (#10)', () => {
   });
 
   test('a seatless snapshot that does not say who is watching, or names someone else, is still refused', () => {
+    // The first case is also what a page loaded before #10 makes of a watcher's snapshot: it ignores the field it
+    // does not know, finds no seat to read itself from, and disconnects with an error instead of showing a table.
     for (const watching of [undefined, { ...ALEX, id: 'player-sam' }]) {
       const { connection, sockets } = setup();
       connection.connect({ playerId: 'player-alex', avatar: '🦊' });

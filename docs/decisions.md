@@ -330,16 +330,24 @@ a shared password.
     and came back after the window. One rule for both, so a suspended machine
     that wakes days later does not finish last week's hand and extend the
     night.
-  - **Decided here, a busted seat is emptied when the next hand is dealt,**
-    not the moment the hand ends, so the showdown still shows the hand that
-    lost. The player is out from the end of the hand either way.
-  - **Provisional, awaiting the architect: a busted player watches.** They
+  - **A busted seat is emptied when the next hand is dealt** (accepted by
+    the architect), not the moment the hand ends, so the showdown still
+    shows the hand that lost. The player is out from the end of the hand
+    either way: in between, the seat holds no chips, is not dealt in, pays no
+    blind and has nothing to act on, also after a restart.
+  - **Decided by the architect: a busted player watches.** Only a player
+    whose result in the open night is 0 can be a watcher. They
     stay connected, and can reconnect, with a view that has no seat
     (`mySeat` null). `TableSnapshot` is unchanged; the `snapshot` message
     carries `watching: { id, name, avatar }` for a viewer without a seat,
     because a page otherwise reads who it is from its seat. A watcher can ask
-    for the table and nothing else. The alternative is to disconnect a busted
-    player with an error until the next night; see the PR for #10.
+    for the table and nothing else: `deal`, `act`, `sit-out` and `sit-in` are
+    refused. A watcher sees no hole cards before a showdown, does not count
+    towards a deal, is never on the turn clock, gets the night-over close
+    like everyone else, and sits down with a fresh stack the next night. A
+    page loaded before this change does not know `watching`: it finds no
+    seat to read itself from and disconnects with an error. The alternative
+    considered was to disconnect a busted player until the next night.
   - **Provisional, the time of day comes from the server's clock**
     (`Date.now()`), since it must mean the same after a restart; the turn
     clock stays on the monotonic clock. A clock set backwards only delays the

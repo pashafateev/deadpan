@@ -63,8 +63,8 @@ in the same PR as the change.
 - **Not built:**
   pre-actions, pauses between streets, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 992 tests in 50 files
-  (363 client, 629 server);
+- **Checks in this worktree:** `pnpm test` passes 996 tests in 50 files
+  (363 client, 633 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -509,8 +509,8 @@ The definition is in `docs/decisions.md` ("A game night"). In the code:
   continues, the night is open with nobody seated, or nothing.
 - **Out for the night:** at a successful deal the room empties every seat
   with no chips (`EngineAdapter.deal(sittingOut, leaving)`). A `hello` from a
-  player whose result in the open night is 0 gets no seat. **Provisional,
-  waiting on the architect:** that player watches. The `snapshot` message
+  player whose result in the open night is 0 gets no seat: that player watches
+  (decided by the architect). The `snapshot` message
   carries `watching: { id, name, avatar }` when `mySeat` is null,
   `ConnectionState.watching` holds it on the client, and `/live` shows
   "Watching as …" with the table read-only. The room refuses `deal`, `act`,
