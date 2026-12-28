@@ -1,5 +1,8 @@
 import type { SeatMode, SeatModeReason } from '@deadpan/shared';
 
+/** Which seats the room plays for at once (#49). In `shared`, because the client words its notice by the same rule. */
+export { actsAtOnce } from '@deadpan/shared';
+
 /** One seat's mode and who set it. `reason` is null exactly when the mode is `playing`. */
 export interface SeatModeState {
   mode: SeatMode;
@@ -43,14 +46,19 @@ export function adminSetMode(mode: SeatMode): SeatModeState {
   return mode === 'playing' ? PLAYING : { mode, reason: 'admin' };
 }
 
-/** A missed turn sits a playing seat out. Modes already set, by anyone, are kept. */
+/**
+ * A missed turn sits a playing seat out, and a player who sat out by their own
+ * choice and then stopped answering is away by `timeout` from that turn on, so
+ * the hand is not kept waiting for them twice. Other modes are kept.
+ */
 export function modeAfterMissedTurn(current: SeatModeState): SeatModeState {
-  return current.mode === 'playing' ? { mode: 'away', reason: 'timeout' } : current;
+  const self = current.mode === 'away' && current.reason === 'self';
+  return current.mode === 'playing' || self ? { mode: 'away', reason: 'timeout' } : current;
 }
 
-/** When a hand is dealt, a playing seat nobody is connected to is treated as a missed turn. */
+/** When a hand is dealt, a playing seat nobody is connected to is sat out as if it had missed a turn. */
 export function modeAtDeal(current: SeatModeState, connected: boolean): SeatModeState {
-  return connected ? current : modeAfterMissedTurn(current);
+  return connected || current.mode !== 'playing' ? current : modeAfterMissedTurn(current);
 }
 
 /**

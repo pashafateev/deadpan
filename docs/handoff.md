@@ -173,6 +173,9 @@ database/authentication/worker architecture.
 - **Auto-fold:** the seat is dealt in and posts blinds; the room folds for it
   the moment the action reaches it, even when a check is free, inside the same
   table revision as the request that moved the action.
+- **Away mid-hand:** see "Away seats still in a hand (#49)" below. A seat away
+  by `timeout` or `admin` is played for at once; a seat away by `self` plays
+  the hand it holds.
 - **Deal time:** a `playing` seat with nobody connected becomes `away` by
   `timeout`. Seats already `away` or `auto-fold` keep their mode and reason. A
   deal that would leave fewer than two players is refused with `cannot-deal`
@@ -194,8 +197,8 @@ database/authentication/worker architecture.
 - **Missed turns:** the turn clock (#42) calls `room.missedTurn(playerId)`
   when a turn's time is spent. If it is that player's turn the room checks
   when checking is free and otherwise folds, then a `playing` seat becomes
-  `away` by `timeout`. A seat that checked is still in the hand and is timed
-  again each time the action returns to it.
+  `away` by `timeout`. A seat that checked is still in the hand; the room
+  plays the rest of it for that seat with no clock (#49, below).
 - **Reconnecting** alone does not clear `away`; the player taps "I'm back".
   This is provisional and lives in one function, `modeAfterReconnect`.
 - **Client:** `seatModeControl` in `client/src/table/display.ts` decides the
@@ -253,7 +256,8 @@ database/authentication/worker architecture.
   when both are gone the room calls `missedTurn`, which checks or folds and
   sets the seat `away` by `timeout`. The timeout advances `seq` like any
   action. A disconnected player's clock keeps running. All-in run-outs,
-  showdowns and the time between hands have no actor and so no clock.
+  showdowns and the time between hands have no actor and so no clock, and
+  neither does a seat the room plays for (#49, next section).
 - **Provisional rules**, each in one place so the architect can change it
   (see `docs/decisions.md`): the two lengths (`DEFAULT_TABLE_SETTINGS`), the
   time bank starting by itself (`timeBankOnTurn`), one time bank per player
@@ -318,6 +322,52 @@ database/authentication/worker architecture.
   partly drained ring matching the other screens.
 - **Not done:** pre-action buttons, pauses between streets, and dealing the
   next hand automatically.
+
+## Away seats still in a hand (#49)
+
+- **Rule:** nobody waits for a player who has gone. A seat that is `away` by
+  `timeout` or `admin` and still in a hand is checked when checking is free
+  and otherwise folded the moment the action reaches it, on every later turn
+  of that hand, until the player taps "I'm back". No turn clock is started or
+  shown for it and no time bank is charged. Chips are never put in for it.
+- **`self` is different:** a player who taps "Sit out" during a hand still
+  plays that hand on a normal clock (tapping on their own turn leaves the
+  turn and its clock alone). If they then let a turn run out, that expiry
+  makes them away by `timeout` and the room plays for them from then on.
+  Reasons and the wording of the decision are in `docs/decisions.md`.
+- **One place:** `actsAtOnce` in `shared/src/table.ts` says what is done for a
+  seat (`fold` for `auto-fold`, `check-or-fold` for away by timeout or admin,
+  null otherwise). Dropping its `reason` test makes `self` act at once too.
+  `modeAfterMissedTurn` in `server/src/seatModes.ts` turns `self` into
+  `timeout`; `modeAtDeal` still only touches `playing` seats.
+- **Room:** `actForAbsentSeats()` in `server/src/room.ts` (it replaced
+  `foldAutoFoldSeats`) loops while the action is on such a seat, so a run of
+  away and auto-fold seats is settled in one step and the hand ends by itself
+  when only they are left. It runs after every accepted request, after a
+  missed turn, after an admin mode change, and in `rearmTurnClock()`, so a
+  table saved by an older server with an away player on the clock is moved on
+  at startup. Each caller advances `seq` once and publishes once, and
+  `publish` saves first, so the whole run is one revision, one write and one
+  snapshot per player. Legality is still the rules library's: `actFor` takes
+  the first of check and fold it accepts (it refuses a fold that would leave
+  a side pot with nobody to win it). If it accepts neither, or throws, the
+  seat is left to an ordinary turn clock, as before.
+- **"I'm back" mid-hand:** `sit-in` still changes only the mode. The room is
+  single-threaded and acts for an away seat inside the request that moved the
+  action to it, so a tap either arrives before that request (the player gets
+  a normal turn) or after it (they were already played for and get a normal
+  clock on their next turn). An away seat is never left on the clock for a
+  tap to interrupt.
+- **Client:** `seatModeControl` words the notice for an away player still in
+  the hand: "You are checked or folded each turn until you tap "I'm back"."
+  when the room plays for them, and "You finish this hand, then sit out until
+  you tap "I'm back"." after "Sit out". The "Sit out" hint is unchanged.
+- **Tests:** `server/src/room.away.test.ts` (each case by name) and
+  `server/src/room.away.fuzz.test.ts` (150 random tables: the clock is never
+  on a seat the room plays for, a hand in progress always has one player on
+  the clock, the room's actions never cost a seat a chip, chips are
+  conserved, the saved row equals memory, and every hand ends when everyone
+  walks away).
 
 ## Save and restore (#9)
 

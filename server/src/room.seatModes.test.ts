@@ -398,7 +398,7 @@ describe('TableRoom seat modes', () => {
     expect(t.chips()).toBe(3000);
   });
 
-  test('a missed turn checks when checking is free, and does so again on a later street', () => {
+  test('a missed turn checks when checking is free, and the room then acts for the seat without being asked', () => {
     const t = table();
     t.send(t.players[0]!, 'deal');
     // Button 0 calls, small blind 1 completes; the big blind (seat 2) may check.
@@ -408,15 +408,13 @@ describe('TableRoom seat modes', () => {
     t.room.missedTurn(t.ids[2]!);
     expect(t.view().street).toBe('flop');
     expect(t.seat(2)).toMatchObject({ status: 'active', seatMode: 'away', seatModeReason: 'timeout', stack: 990 });
-    // Still in the hand: the next time the action reaches the seat, the timer calls again.
+    // Still in the hand: the next time the action reaches the seat it is checked at once (#49).
     t.act(1, { kind: 'check' });
-    expect(t.view().turn!.seat).toBe(2);
-    t.room.missedTurn(t.ids[2]!);
     expect(t.view().turn!.seat).toBe(0);
     expect(t.seat(2)).toMatchObject({ status: 'active', seatMode: 'away', seatModeReason: 'timeout' });
     t.act(0, { kind: 'raise', to: 20 });
+    // Facing the bet, it is folded at once.
     t.act(1, { kind: 'fold' });
-    t.room.missedTurn(t.ids[2]!);
     expect(t.view().handStatus).toBe('complete');
     expect(t.seat(2).status).toBe('folded');
     expect(t.stacks().reduce((sum, stack) => sum + stack, 0)).toBe(3000);

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { SEAT_MODE_REASONS } from '@deadpan/shared';
 import type { SeatMode, SeatModeReason } from '@deadpan/shared';
 import {
-  adminSetMode, isDealtIn, modeAtDeal, modeAfterMissedTurn, modeAfterReconnect, PLAYING, seatModeOf, sitIn, sitOut,
+  actsAtOnce, adminSetMode, isDealtIn, modeAtDeal, modeAfterMissedTurn, modeAfterReconnect, PLAYING, seatModeOf, sitIn, sitOut,
   type SeatModeState,
 } from './seatModes';
 
@@ -53,9 +53,26 @@ describe('seat modes', () => {
     expect(adminSetMode('playing')).toEqual(PLAYING);
   });
 
-  test('a missed turn sets a playing seat away with reason timeout and leaves other modes alone', () => {
+  test('a missed turn sets a playing seat away with reason timeout', () => {
     expect(modeAfterMissedTurn(PLAYING)).toEqual({ mode: 'away', reason: 'timeout' });
-    for (const current of NOT_PLAYING) expect(modeAfterMissedTurn(current)).toEqual(current);
+  });
+
+  test('a player who sat out themselves and then misses a turn is away by timeout', () => {
+    expect(modeAfterMissedTurn(state('away', 'self'))).toEqual({ mode: 'away', reason: 'timeout' });
+  });
+
+  test.each(NOT_PLAYING.filter((entry) => !(entry.mode === 'away' && entry.reason === 'self')))(
+    'a missed turn leaves $mode/$reason alone', (current) => {
+      expect(modeAfterMissedTurn(current)).toEqual(current);
+    });
+
+  test('the room acts at once for auto-fold seats and for seats away by timeout or admin, and for nobody else', () => {
+    expect(actsAtOnce(PLAYING)).toBeNull();
+    // "Sit out" tapped during a hand: the player still plays the hand they hold.
+    expect(actsAtOnce(state('away', 'self'))).toBeNull();
+    expect(actsAtOnce(state('away', 'timeout'))).toBe('check-or-fold');
+    expect(actsAtOnce(state('away', 'admin'))).toBe('check-or-fold');
+    for (const reason of SEAT_MODE_REASONS) expect(actsAtOnce(state('auto-fold', reason))).toBe('fold');
   });
 
   test('at deal time a disconnected playing seat becomes away with reason timeout', () => {

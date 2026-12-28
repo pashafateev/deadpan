@@ -232,7 +232,7 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
         <div className={styles.empty}>
           <h1>Sit down at the table</h1>
           <p>Enter your name, pick an avatar, and sit down. Open a second tab with another name to deal a hand.</p>
-          <p>Anyone can deal once at least two players with chips are seated, connected and not sitting out. A player who is not connected when a hand is dealt sits out until they tap “I’m back”. Every turn is timed: when the turn time and then the time bank run out, the player is checked or folded and sits out. There are no pre-actions.</p>
+          <p>Anyone can deal once at least two players with chips are seated, connected and not sitting out. A player who is not connected when a hand is dealt sits out until they tap “I’m back”. Every turn is timed: when the turn time and then the time bank run out, the player is checked or folded and sits out. If they are still in the hand, they are checked or folded at once on every later turn, so nobody waits for them again, until they tap “I’m back”. There are no pre-actions.</p>
           <p>Losing your connection does not fold a hand. The page reconnects on its own, and the table is saved: a server restart resumes the hand where it stopped.</p>
         </div>
       )}
