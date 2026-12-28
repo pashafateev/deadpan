@@ -22,6 +22,20 @@ export type SeatMode = (typeof SEAT_MODES)[number];
 export const SEAT_MODE_REASONS = ['self', 'timeout', 'admin'] as const;
 export type SeatModeReason = (typeof SEAT_MODE_REASONS)[number];
 
+/**
+ * What the server does for a seat in a hand the moment the action reaches it,
+ * with no turn clock (#49): `fold` for an `auto-fold` seat, even when a check
+ * is free; `check-or-fold` for a seat that is `away` because it timed out or
+ * an admin set it, since that player is gone; null when the player takes
+ * their own turn. A player who tapped "Sit out" still plays the hand they
+ * hold. To act at once for them too, drop the `reason` test here.
+ */
+export function actsAtOnce(seat: { mode: SeatMode; reason: SeatModeReason | null }): 'fold' | 'check-or-fold' | null {
+  if (seat.mode === 'auto-fold') return 'fold';
+  if (seat.mode === 'away' && seat.reason !== 'self') return 'check-or-fold';
+  return null;
+}
+
 export const HAND_STATUSES = ['waiting', 'playing', 'complete'] as const;
 export type HandStatus = (typeof HAND_STATUSES)[number];
 

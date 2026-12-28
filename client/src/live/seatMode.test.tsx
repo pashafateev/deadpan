@@ -78,6 +78,38 @@ describe('the seat mode control', () => {
     expect(seatModeControl(snapshot())!.notice).toBeNull();
   });
 
+  /** The viewer went away during a hand they were dealt into and have not folded. */
+  function awayInHand(reason: SeatModeReason) {
+    const base = playing();
+    Object.assign(base.seats[base.mySeat!]!.player!, { seatMode: 'away', seatModeReason: reason, status: 'active', cards: { kind: 'hidden' } });
+    return seatModeControl(base)!;
+  }
+
+  test('a player who timed out and is still in the hand is told their turns are being taken for them', () => {
+    expect(awayInHand('timeout')).toMatchObject({
+      request: 'sit-in', disabled: false,
+      notice: 'You are checked or folded each turn until you tap "I\'m back". You were sat out for being away.',
+      hint: 'Tap "I\'m back" to take your own turns again.',
+    });
+    expect(awayInHand('admin')).toMatchObject({
+      disabled: true, notice: 'You are checked or folded each turn. An admin set this; only an admin can change it.',
+    });
+  });
+
+  test('a player who tapped "Sit out" during a hand is told they still play it', () => {
+    expect(awayInHand('self')).toMatchObject({
+      request: 'sit-in', disabled: false,
+      notice: 'You finish this hand, then sit out until you tap "I\'m back".',
+      hint: 'Tap "I\'m back" to stay in.',
+    });
+  });
+
+  test('once they have folded, an away player is simply sitting out', () => {
+    const base = playing();
+    Object.assign(base.seats[base.mySeat!]!.player!, { seatMode: 'away', seatModeReason: 'timeout', status: 'folded', cards: { kind: 'hidden' } });
+    expect(seatModeControl(base)!.notice).toContain('You are sitting out until you tap "I\'m back".');
+  });
+
   test('a busted seat is not offered Sit out, but an all-in seat still is', () => {
     const busted = snapshot({ handStatus: 'complete' });
     Object.assign(busted.seats[0]!.player!, { stack: 0, status: 'sitting-out' });

@@ -1,5 +1,8 @@
 import type { SeatMode, SeatModeReason } from '@deadpan/shared';
 
+/** Which seats the room plays for at once (#49). In `shared`, because the client words its notice by the same rule. */
+export { actsAtOnce } from '@deadpan/shared';
+
 /** One seat's mode and who set it. `reason` is null exactly when the mode is `playing`. */
 export interface SeatModeState {
   mode: SeatMode;
@@ -41,20 +44,6 @@ export function sitIn(current: SeatModeState): SeatModeChange {
 /** An admin may set any mode over any other (#19 will call this through the room). */
 export function adminSetMode(mode: SeatMode): SeatModeState {
   return mode === 'playing' ? PLAYING : { mode, reason: 'admin' };
-}
-
-/**
- * What the room does for a seat in a hand the moment the action reaches it,
- * with no turn clock (#49): `fold` for an `auto-fold` seat, even when a check
- * is free; `check-or-fold` for a seat that is `away` because it timed out or
- * an admin set it, since that player is gone; null when the player takes
- * their own turn. A player who tapped "Sit out" still plays the hand they
- * hold. To act at once for them too, drop the `reason` test here.
- */
-export function actsAtOnce(current: SeatModeState): 'fold' | 'check-or-fold' | null {
-  if (current.mode === 'auto-fold') return 'fold';
-  if (current.mode === 'away' && current.reason !== 'self') return 'check-or-fold';
-  return null;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { actsAtOnce } from '@deadpan/shared';
 import type { PlayerStatus, PlayerView, TableSnapshot, TableTurn } from '@deadpan/shared';
 
 const STATUS_LABEL: Partial<Record<PlayerStatus, string>> = {
@@ -60,13 +61,24 @@ export function seatModeControl(snapshot: TableSnapshot): SeatModeControl | null
       hint: inHand ? 'You finish this hand, then sit out.' : 'You sit out from the next hand.',
     };
   }
-  const what = me.seatMode === 'away' ? 'You are sitting out' : 'Your seat folds every hand';
+  // Away during a hand they were dealt into and have not left: what the notice says depends on who takes their turns.
+  const stillIn = me.seatMode === 'away' && snapshot.handStatus === 'playing' && me.status === 'active';
+  const playedFor = stillIn && actsAtOnce({ mode: me.seatMode, reason: me.seatModeReason }) !== null;
+  if (stillIn && !playedFor) {
+    return {
+      request: 'sit-in', label: "I'm back", disabled: false, hint: 'Tap "I\'m back" to stay in.',
+      notice: 'You finish this hand, then sit out until you tap "I\'m back".',
+    };
+  }
+  const what = playedFor ? 'You are checked or folded each turn'
+    : me.seatMode === 'away' ? 'You are sitting out' : 'Your seat folds every hand';
   if (me.seatModeReason === 'admin') {
     return { request: 'sit-in', label: "I'm back", disabled: true, hint: ADMIN_ONLY, notice: `${what}. ${ADMIN_ONLY}` };
   }
   const why = me.seatModeReason === 'timeout' ? ' You were sat out for being away.' : '';
   return {
-    request: 'sit-in', label: "I'm back", disabled: false, hint: BACK,
+    request: 'sit-in', label: "I'm back", disabled: false,
+    hint: playedFor ? 'Tap "I\'m back" to take your own turns again.' : BACK,
     // Nothing brings the player back by itself, so the notice must not read as if the next deal will.
     notice: `${what} until you tap "I'm back".${why}`,
   };

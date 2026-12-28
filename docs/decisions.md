@@ -128,6 +128,28 @@ a shared password.
   (#42) makes: the room checks if checking is free, otherwise folds, then sets
   a `playing` seat `away` by `timeout`. One missed turn is enough
   (provisional, see turn timers below).
+- **If you're out you're out (#49, decided by the architect: "there should be
+  no waiting"):** a seat that is `away` by `timeout` or `admin` and still in a
+  hand is played for by the server the moment the action reaches it: a check
+  when checking is free, otherwise a fold, never a call, bet or raise. It gets
+  no turn clock and its time bank is not charged, on every later turn of that
+  hand, until the player taps "I'm back"; from their next turn they then have
+  a normal clock. A run of such seats (and `auto-fold` seats) is settled in
+  one step: one table revision, one save, one snapshot to each player. So
+  nobody is waited for more than once.
+  - **`self` is the exception:** a player who taps "Sit out" during a hand
+    still plays the hand they hold, on a normal clock, and tapping it on their
+    own turn does nothing to that turn. That is the recorded meaning of the
+    button ("You finish this hand, then sit out."), and the architect's rule
+    was about a player who has stopped responding. If that player then lets a
+    turn run out, the same expiry that checks or folds for them makes them
+    away by `timeout`, and the server plays for them from then on.
+  - **`admin`:** an admin setting a seat `away` is saying the player is gone,
+    so it is played for at once, including right then if it is that seat's
+    turn.
+  - The rule is one function, `actsAtOnce` in `shared/src/table.ts` (the
+    server acts by it and the client words its notice by it); the `self` to
+    `timeout` change is `modeAfterMissedTurn` in `server/src/seatModes.ts`.
 - **Dealing with absent players (#8):** a player who is not connected when a
   hand is dealt becomes `away` with reason `timeout` and is not dealt in. A
   deal needs at least two players with chips who are not `away`; otherwise it
@@ -198,8 +220,8 @@ a shared password.
     (`timeBankAtDeal` in `server/src/turnClock.ts`).
   - One missed turn sets the player `away` (`modeAfterMissedTurn` in
     `server/src/seatModes.ts`). A player timed out with a free check stays in
-    the hand and gets the turn time, but no time bank, each time the action
-    returns to them.
+    the hand, and the server plays the rest of it for them with no clock (#49,
+    above).
 - **Timer limits (#42):** table settings allow a turn time of at most 10
   minutes and a time bank of at most one hour (`MAX_TURN_TIME_MS`,
   `MAX_TIME_BANK_MS` in `shared/src/settings.ts`).
