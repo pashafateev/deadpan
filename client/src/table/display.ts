@@ -5,7 +5,7 @@ const STATUS_LABEL: Partial<Record<PlayerStatus, string>> = {
   'all-in': 'All in',
   'sitting-out': 'Sitting out',
   disconnected: 'Offline',
-  out: 'Out for tonight',
+  out: 'Out tonight',
 };
 
 /** Keep important presence/betting status visible even when that seat must act. */

@@ -522,7 +522,7 @@ The definition is in `docs/decisions.md` ("A game night"). In the code:
   "Watching as …" with the table read-only. The room refuses `deal`, `act`,
   `sit-out` and `sit-in` from a watcher (`illegal-action`). Between the bust
   and that deal the seat has `status: 'out'` in `TableSnapshot` (a seat with
-  no chips between hands): every page labels it "Out for tonight", the
+  no chips between hands): every page labels it "Out tonight", the
   player's own page shows the notice with no deal or sit-out, and the room
   refuses those requests already.
 - **The page when a night ends:** the 4410 close stops reconnecting. `/live`

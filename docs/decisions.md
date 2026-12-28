@@ -342,7 +342,7 @@ a shared password.
     blind and has nothing to act on, also after a restart.
   - **Decided here, the seat says so in the meantime.** `PlayerStatus` in
     `TableSnapshot` gained `out`: a seat with no chips between hands. Every
-    page labels it "Out for tonight"; the player's own page shows the
+    page labels it "Out tonight"; the player's own page shows the
     out-of-chips notice and offers no deal or sit-out, and the server refuses
     those requests from the end of the hand, not only once the seat is gone.
     When no deal is possible (heads-up, the winner is alone) the seat simply

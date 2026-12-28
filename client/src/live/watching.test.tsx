@@ -113,17 +113,17 @@ describe('a player who just lost everything is told so while still in the seat (
     });
   });
 
-  test('the seat reads "Out for tonight" to everyone, never "Sitting out" or "In next hand"', () => {
+  test('the seat reads "Out tonight" to everyone, never "Sitting out" or "In next hand"', () => {
     const out = { status: 'out', seatMode: 'playing', stack: 0 } as const;
-    expect(seatLabel(out, false)).toBe('Out for tonight');
-    expect(seatLabel({ ...out, seatMode: 'away' }, false)).toBe('Out for tonight');
+    expect(seatLabel(out, false)).toBe('Out tonight');
+    expect(seatLabel({ ...out, seatMode: 'away' }, false)).toBe('Out tonight');
   });
 
   test('the live screen says they are out, and offers no deal and no sit-out', () => {
     const { connection } = connected(bustedSeated());
     const html = renderToStaticMarkup(<Live connection={connection} />);
     expect(html).toContain('You are out of chips for tonight. You can keep watching; the next night starts with fresh stacks.');
-    expect(html).toContain('Out for tonight');
+    expect(html).toContain('Out tonight');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Deal next hand<\/button>/);
     expect(html).not.toContain('>Sit out</button>');
     expect(html).not.toContain("I&#x27;m back");
@@ -144,7 +144,7 @@ describe('a player who just lost everything is told so while still in the seat (
     const base = bustedSeated();
     const { connection } = connected({ ...base, mySeat: 1 }, undefined);
     const html = renderToStaticMarkup(<Live connection={connection} />);
-    expect(html).toContain('Out for tonight');
+    expect(html).toContain('Out tonight');
     expect(html).not.toContain('You are out of chips for tonight');
     expect(html).toContain('>Sit out</button>');
     connection.dispose();
