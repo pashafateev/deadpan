@@ -240,6 +240,15 @@ describe('saving', () => {
     expect(parseTableState(readTableState(table.db)!).timeBanks).toEqual({ [playerId(0)]: timeBankMs - 7_000 });
   });
 
+  test('a time bank emptied by a turn the room could not act on is saved, though nothing is published', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const table = startTable(2);
+    deal(table);
+    vi.spyOn(table.room, 'missedTurn').mockImplementation(() => { throw new Error('engine fault'); });
+    wait(turnTimeMs + timeBankMs)(table);
+    expect(parseTableState(readTableState(table.db)!).timeBanks).toEqual({ [playerId(0)]: 0 });
+  });
+
   test('a connection coming or going writes nothing when the table itself is unchanged', () => {
     const table = startTable(3);
     for (const step of [deal, call]) step(table);
@@ -281,7 +290,11 @@ describe('saving', () => {
     deal(table);
     table.room.close();
     const writes = vi.spyOn(table.db, 'prepare');
+    const sent = table.clients[0]!.messages.length;
     for (const step of [sitOut(1), leave(1)]) step(table);
     expect(writes.mock.calls.filter(([sql]) => sql.includes('table_state'))).toEqual([]);
+    // Nor does it read the database to tell anyone: at shutdown the sockets close after the database has.
+    expect(writes).not.toHaveBeenCalled();
+    expect(table.clients[0]!.messages).toHaveLength(sent);
   });
 });

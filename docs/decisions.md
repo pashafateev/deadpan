@@ -223,6 +223,27 @@ a shared password.
 - **Time bank is saved without clock times (#42):** the saved turn-clock
   state is each player's remaining time bank and who was on the clock. After
   a restore (#9) the player to act gets a fresh turn clock.
+- **Save and restore the live table (#9):** the table is one versioned JSON
+  document in the single `table_state` row, written synchronously before
+  every snapshot is sent and restored at startup. Seat ownership is rebuilt
+  from the engine save rather than stored a second time.
+  - **Provisional, time bank across a restart:** the interrupted turn starts
+    again with the full turn time and the time bank the player had when that
+    turn began, so time bank drawn during that turn is refunded. A crash
+    cannot know how long the turn had run, and this keeps a crash and a clean
+    stop the same. To keep it spent instead, save the charged banks
+    (`room.turnClockState.timeBanks`) in `TableRoom.tableState`.
+  - **Provisional, a saved table that cannot be restored:** it is moved to
+    `table_state_rejected` with the reason, the error is logged, and the
+    server starts an empty table rather than failing to start or dealing on
+    a damaged one. This includes a table saved under different blinds or seat
+    count than the current settings: until nights exist (#10) a deploy that
+    changes those resets the table. Once #10 passes the open night's own
+    settings to `openTable`, they always match.
+  - **Provisional, a failed write:** it is logged and play continues from
+    memory; the next change tries again.
+  - A document from another `version` is set aside, not upgraded. Write an
+    upgrade when the first shape change ships after launch.
 - **Connection resilience (#11):** the server sends a WebSocket ping every 25
   seconds and drops a connection that leaves two unanswered, which also bounds
   how long a dead tab holds its player. The client reconnects with backoff

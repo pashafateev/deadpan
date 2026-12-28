@@ -129,6 +129,7 @@ test('a server killed mid-hand comes back with the same hand, and a stopped one 
     const stopped = await server.stop('SIGTERM');
     expect(stopped.code).toBe(0);
     expect(stopped.ms).toBeLessThan(5_000);
+    expect(servers.at(-1)!.output()).not.toMatch(/Could not|Error/);
     server = await start();
     players = await rejoin(server.port, ids);
     after = players.map((who) => who.snapshot());

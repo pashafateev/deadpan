@@ -468,6 +468,8 @@ export class TableRoom {
 
   /** Every change to the table ends here, so this is where it is saved: first the database, then the players. */
   private publish(receipt?: { connection: Connection; requestId: number }): void {
+    // A closed room is being discarded: its sockets drop one by one, and the database may already be shut.
+    if (this.closed) return;
     this.save();
     while (this.controllers.size > 0) {
       const failed: Connection[] = [];

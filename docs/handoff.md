@@ -1,6 +1,6 @@
 # Handoff
 
-Implementation state after turn timers (#42), the moving button (#43) and seat modes (#8), which follow the Docker image
+Implementation state after saving and restoring the live table (#9), turn timers (#42), the moving button (#43) and seat modes (#8), which follow the Docker image
 (#12), connection resilience (#11) and table settings (#7), stable player IDs
 behind lobby names (#6), the password gate and session tokens (#5), SQLite storage (#4), the
 server skeleton (#3), and `local-playable-hand` from
@@ -50,11 +50,15 @@ in the same PR as the change.
   then the player's time bank, then a check or fold and the seat sits out.
   Snapshots carry the time left, and the live table draws it with `TimerRing`
   and a time-bank readout. See [Turn timers](#turn-timers-42) below.
-- **Not built:** live table save/restore (#9),
+- **Save and restore (#9):** the whole table is written to SQLite before
+  every snapshot goes out and read back at startup, so a crash, deploy or stop
+  mid-hand resumes at the last action with the same cards, stacks, button,
+  seat modes and time banks. See [Save and restore](#save-and-restore-9) below.
+- **Not built:**
   end of night (#10), pre-actions, pauses between streets, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 819 tests in 40 files
-  (351 client, 468 server);
+- **Checks in this worktree:** `pnpm test` passes 893 tests in 45 files
+  (351 client, 542 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -153,10 +157,10 @@ database/authentication/worker architecture.
   (`seatModes.test.ts`): who may set or clear what, what a missed turn does,
   and what happens at deal time. A player can sit out only from `playing`, and
   can clear only modes whose reason is `self` or `timeout`.
-- **State, for #9:** the room keeps one plain object,
+- **State:** the room keeps one plain object,
   `SeatModes = Record<playerId, { mode, reason }>`, holding only seats that are
-  not `playing`. `room.seatModes` returns a copy to save, and
-  `new TableRoom({ seatModes })` starts from a saved one. The library's own
+  not `playing`. It is saved in the table document (#9); `room.seatModes`
+  returns a copy. The library's own
   sit-out flags are rewritten from this object at every deal, so this object is
   the only thing to save.
 - **Away:** the adapter's `deal(sittingOut)` writes the library's
@@ -178,8 +182,8 @@ database/authentication/worker architecture.
   changes the hand in progress, so it cannot be stale and cannot invalidate
   another player's in-flight action. A refused one answers `illegal-action`.
   `seq` advances only when the hand itself changed (a fold made for an
-  `auto-fold` seat, or the check-or-fold of a missed turn). #9 must therefore
-  save on seat-mode changes too, not only when `seq` moves.
+  `auto-fold` seat, or the check-or-fold of a missed turn). The table is
+  saved on seat-mode changes too (#9), not only when `seq` moves.
 - **Status against mode:** the mode applies from the next deal. A seat dealt
   into a hand keeps its real per-hand status until the next deal even if it is
   now `away` (a winner is not shown as sitting out); a seat not dealt in is
@@ -225,12 +229,12 @@ database/authentication/worker architecture.
   `view` shows them as `sitting-out` with their stack; they go back in at the
   next deal they are not away for. `room.ts` is unchanged: it still passes the
   away seats to `deal`.
-- **For #9:** `adapter.save()` returns everything needed to rebuild the
+- **Saving:** `adapter.save()` returns everything needed to rebuild the
   adapter (`EngineSave`: the library's snapshot, the bench, the small blind
   seat and the last betting street) and `EngineAdapter.restore(save)` rebuilds
-  it. Both work in memory only: the snapshot holds `Map`s and the injected
-  random function, so #9 still has to choose the stored format. Tests restore
-  between hands and mid-hand and check the rotation continues.
+  it. The save survives JSON and is stored inside the table document (#9);
+  only an injected random function is lost, which `restore` takes again as an
+  option for tests. `adapter.seated()` lists who owns which seat.
 - **Tests:** `button.test.ts` (the rule), `rotation.test.ts` (the issue's
   nine-hand acceptance test, one of four away, joins, busts, away and back,
   three to two players and back, restore, and 300 seeded random tables), and
@@ -274,14 +278,12 @@ database/authentication/worker architecture.
   time bank at an hour, and `timerDelayMs` keeps any scheduled delay within
   what a Node timer can hold (a longer `setTimeout` fires after 1 ms), so an
   oversized deadline is waited out in pieces.
-- **For #9 (save and restore):** `room.turnClockState` is plain JSON:
-  `{ timeBanks: Record<playerId, ms>, running: { playerId, seat } | null }`.
-  `timeBanks` holds only players who have used some of theirs, charged up to
-  the moment it is read. Restore with `new TableRoom({ turnClock })` (only
-  `timeBanks` is read back), restore the hand, then call
-  `room.rearmTurnClock()`: the player to act gets a fresh turn clock and
-  their time bank is not charged. Time banks change when a turn ends, which
-  always advances `seq`.
+- **Saved state:** the table document (#9) holds each player's time bank as
+  it stood when the turn in progress began, and no clock times. After a
+  restore `room.rearmTurnClock()` gives the player to act a fresh turn clock
+  without charging their time bank. `room.turnClockState` still returns the
+  clocks as they are now (`{ timeBanks, running }`, charged up to the moment
+  it is read); nothing saves it.
 - **Client:** `client/src/table/turnClock.ts` has the pure `readClock`
   (phase `turn`, `bank` or `out`, and the share left) and `clockReceivedAt`,
   which remembers when each clock object arrived; `live/messages.ts` records
@@ -315,6 +317,77 @@ database/authentication/worker architecture.
   partly drained ring matching the other screens.
 - **Not done:** pre-action buttons, pauses between streets, and dealing the
   next hand automatically.
+
+## Save and restore (#9)
+
+- **What is saved:** one JSON document, `TableStateDocument` in
+  `server/src/tableState.ts`, in the single row of `table_state`:
+  `version` (1), `seq`, the `settings` in force, the adapter's `EngineSave`
+  (the library's snapshot with hands, remaining deck, pots and action
+  history; benched away players; the button and blind seats), `seatModes`
+  with reasons, `timeBanks`, and two seams that are always empty for now:
+  `nightId` (#10) and `preActions`. About 4.5 KB with nine players. Who is
+  connected and each player's view are not saved; they are rebuilt.
+- **Seat ownership is rebuilt, not saved:** on restore the room fills `seats`
+  and `seatOwners` from the engine save (`adapter.seated()`), which already
+  holds each seat's player id, so there is no second copy to keep in step.
+- **When:** `TableRoom.publish` is the one place every change ends, and it
+  calls `room.save()` before sending anything. So nothing a player has seen
+  can be lost, and a crash loses at most the action being processed. That
+  covers changes that do not move `seq`: sit-out, sit-in, admin seat modes,
+  sitting down. The one change that reaches no `publish` (a time bank charged
+  when acting for a timed-out player failed) saves directly. `save` skips the
+  write when the document's text is unchanged, so presence changes write
+  nothing. A write takes about 0.03 ms, so it is synchronous.
+- **A failed write** is logged (`Could not save the table:`) and play
+  continues from memory; the next change, or `room.close()`, tries again.
+- **Startup:** `main.ts` calls `openTable({ db, settings })`
+  (`server/src/restoreTable.ts`). With a saved row it builds
+  `new TableRoom({ restore: document })`, which continues `seq`, then calls
+  `rearmTurnClock()`. It logs `Continuing the saved table at revision N.`
+  Clients reconnect by themselves (#11) and the reply to their `hello`
+  replaces what they had.
+- **Turn clock after a restart:** the player to act gets the full turn time,
+  and their time bank as it was when that turn began. Time bank drawn during
+  the interrupted turn is refunded; time bank spent on finished turns stays
+  spent. See `docs/decisions.md`.
+- **A saved table that cannot be restored** (not JSON, unknown `version`,
+  blinds or seat count different from the current settings, a seated player
+  missing from `players`, a hand the library or the adapter cannot read, a
+  negative stack) is moved to the new `table_state_rejected` table (migration
+  2) with the reason, one error is logged without the document's contents,
+  and the server starts an empty table. The next start finds nothing to
+  restore, so it cannot crash-loop. Players keep their names and ids and sit
+  down again with fresh stacks. Turn time, time bank and starting stack may
+  change between runs without rejecting the table. The library's snapshot has
+  no validator, so the check is that it restores and renders for every seat;
+  a document damaged in a way that still renders is not detected.
+- **Shutdown:** on SIGTERM or SIGINT `main.ts` calls `room.close()` first,
+  which saves once more (it matters only if an earlier write failed) and
+  stops the clock, then closes sockets and the database. A closed room
+  publishes and writes nothing. Measured exit: under 0.1 s with two sockets
+  open; if closing ever hangs the process exits after 5 seconds, inside Fly's
+  10 second `kill_timeout`.
+- **Seams:** #10 passes the open night's settings to `openTable` and fills
+  `nightId`; ending a night should clear the `table_state` row. Pre-actions
+  fill `preActions` and read it back in the `TableRoom` constructor (marked
+  there). Changing the document's shape means raising
+  `TABLE_STATE_VERSION`; there is no upgrade path yet, so an old version is
+  set aside like any other unreadable table.
+- **Development:** the dev table now survives `pnpm dev` restarts too.
+  Delete `.data/deadpan.db` to start from an empty table.
+- **Tests:** `tableState.test.ts` (parsing and storage),
+  `room.persistence.test.ts` (restart after every step of scripted hands:
+  heads-up, a three-way all-in with side pots, the bench and button, an
+  auto-fold seat, a timed-out player, a disconnected player, between hands;
+  time banks; save-before-send; failed writes), `restoreTable.test.ts`
+  (13 kinds of bad document), `room.persistence.fuzz.test.ts` (100 random
+  tables restarted about 850 times, compared with twins that kept running,
+  chips conserved), and `restart.test.ts` (the real process: `kill -9`
+  mid-hand, then SIGTERM, over real sockets; about a second, runs in CI).
+  `persistence.test-support.ts` holds the shared helpers.
+- **Not checked:** a restart on Fly with its volume (#13), and a phone
+  browser across a real deploy.
 
 ## Picking up
 
@@ -373,7 +446,9 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
   - `db.ts`: `openDb` using Node 26's built-in `node:sqlite`, WAL mode, foreign
     keys, transactional numbered migrations (`PRAGMA user_version`), and the
     initial five-table schema (`players`, `nights`, `night_results`, `buy_ins`,
-    `table_state`).
+    `table_state`), plus `table_state_rejected` (migration 2, #9).
+  - `tableState.ts`, `restoreTable.ts`: the saved table document and
+    `openTable`, which restores it at startup (#9).
   - `server.ts`: `startServer`, one `node:http` server (`127.0.0.1` in
     development, `0.0.0.0` in production) with the WebSocket at `/ws`,
     `GET /healthz` (runs `SELECT 1` against the database when provided and
@@ -386,9 +461,9 @@ Vite 8.3.5, Vitest 5.0.5, Motion 14.5.0.
     `SESSION_SECRET` and `ALLOWED_ORIGINS`. All five are required when
     `NODE_ENV=production`; none is required in development.
   - `main.ts`: reads config (exits on invalid values), creates `DATA_DIR`
-    (default `.data/`, gitignored), opens `deadpan.db`, starts the server, and
-    closes both on SIGINT/SIGTERM. #9 hooks table saving into that handler. It
-    builds to `server/dist/index.js`.
+    (default `.data/`, gitignored), opens `deadpan.db`, restores the saved table
+    (`openTable`), starts the server, and on SIGINT/SIGTERM saves the table
+    and closes both. It builds to `server/dist/index.js`.
   - Tests cover deterministic edge hands, 200 generated sample hands, JSON
     recovery feasibility, privacy, rejection behavior, and actual sockets.
 - **`client/src/table/`**
@@ -487,11 +562,10 @@ states its priority in its first line.
 
 Dependencies stated in the issues:
 
-- #9 depends on #4 and on the rules-library pick.
 - #19 depends on #16 and #18.
 - #20 depends on #16.
 
-#3, #4, #5, #6, #7, #8, #11, #12, #42 (turn timers) and #43 are done. A workable order: #9 and #10, then #13 and #14.
+#3, #4, #5, #6, #7, #8, #9, #11, #12, #42 (turn timers) and #43 are done. A workable order: #10, then #13 and #14.
 
 **The core local game shipped in PR #24; its `local-playable-hand` OpenSpec
 change is archived.** It implements the adapter, local room, and live client.
