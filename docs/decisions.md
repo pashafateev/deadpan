@@ -193,7 +193,8 @@ a shared password.
     so the time bank is shown as a readout and not the brief's button
     (`timeBankOnTurn` in `server/src/turnClock.ts`).
   - The time bank is one pool per player that does not refill during the
-    night. Until nights exist (#10) that means until the server restarts
+    night. Time banks are saved with the table (#9), so a restart does not
+    refill them; until nights exist (#10) only resetting the table does
     (`timeBankAtDeal` in `server/src/turnClock.ts`).
   - One missed turn sets the player `away` (`modeAfterMissedTurn` in
     `server/src/seatModes.ts`). A player timed out with a free check stays in
@@ -223,6 +224,37 @@ a shared password.
 - **Time bank is saved without clock times (#42):** the saved turn-clock
   state is each player's remaining time bank and who was on the clock. After
   a restore (#9) the player to act gets a fresh turn clock.
+- **Save and restore the live table (#9):** the table is one versioned JSON
+  document in the single `table_state` row, written synchronously before
+  every snapshot is sent and restored at startup. Seat ownership is rebuilt
+  from the engine save rather than stored a second time.
+  - **Provisional, time bank across a restart:** the interrupted turn starts
+    again with the full turn time and the time bank the player had when that
+    turn began, so time bank drawn during that turn is refunded. A crash
+    cannot know how long the turn had run, and this keeps a crash and a clean
+    stop the same. To keep it spent instead, save the charged banks
+    (`room.turnClockState.timeBanks`) in `TableRoom.tableState`.
+  - **Provisional, a saved table that cannot be restored:** it is moved to
+    `table_state_rejected` with the reason, the error is logged, and the
+    server starts an empty table rather than failing to start or dealing on
+    a damaged one. This includes a table saved under different blinds or seat
+    count than the current settings: until nights exist (#10) a deploy that
+    changes those resets the table. Once #10 passes the open night's own
+    settings to `openTable`, they always match.
+  - **Provisional, a failed write:** the game keeps running from memory and
+    the action is still acknowledged; stopping a friends' game because the
+    disk hiccupped is worse than the risk. It is deliberate and visible: the
+    next change retries, the room tracks since when the table is unsaved and
+    how many writes failed, the server logs once when it starts and once when
+    it recovers, and `GET /healthz` stays 200 (a failing check would restart
+    the machine and lose the unsaved play) with `status: "degraded"` in its
+    body. A restart during that time replays from the last saved revision.
+    Telling players is #50.
+  - **When the room acts for a seat and a fold is refused, the seat checks.**
+    The library refuses a fold that would leave a side pot with no one to win
+    it. This is a fallback between two legal actions, not a poker rule of ours.
+  - A document from another `version` is set aside, not upgraded. Write an
+    upgrade when the first shape change ships after launch.
 - **Connection resilience (#11):** the server sends a WebSocket ping every 25
   seconds and drops a connection that leaves two unanswered, which also bounds
   how long a dead tab holds its player. The client reconnects with backoff

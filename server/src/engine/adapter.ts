@@ -1,4 +1,6 @@
-import { ActionType, PlayerStatus as EngineStatus, PokerEngine, Street as EngineStreet } from '@pokertools/engine';
+import {
+  ActionType, auditChipConservation, calculateTotalChips, PlayerStatus as EngineStatus, PokerEngine, Street as EngineStreet,
+} from '@pokertools/engine';
 import type { Action, Player, Snapshot } from '@pokertools/engine';
 import { RANKS, SUITS } from '@deadpan/shared';
 import type { Card, LegalActions, PlayerAction, PlayerView, Street, TableSettings, TableSnapshot, Winner } from '@deadpan/shared';
@@ -24,7 +26,8 @@ export type EngineView = Omit<TableSnapshot, 'seq' | 'seats' | 'preAction' | 'pr
 
 /**
  * Everything needed to rebuild the adapter. The contents belong to the adapter
- * and the rules library; #9 decides how this is written to disk.
+ * and the rules library. It survives JSON, except for an injected random
+ * function; the room stores it inside the saved table document (#9).
  */
 export interface EngineSave {
   engine: Snapshot;
@@ -90,14 +93,43 @@ export class EngineAdapter {
     };
   }
 
-  static restore(save: EngineSave): EngineAdapter {
+  /**
+   * Rebuilds an adapter from a save, which may have been through JSON (#9).
+   * JSON drops the random function, so tests that need known cards after a
+   * restore pass theirs again; the running server leaves it out and gets the
+   * library's secure randomness.
+   */
+  static restore(save: EngineSave, options: Pick<EngineOptions, 'randomProvider'> = {}): EngineAdapter {
     const { smallBlind, bigBlind, maxPlayers } = save.engine;
     const adapter = new EngineAdapter([], { smallBlind, bigBlind, maxSeats: maxPlayers });
-    adapter.engine = PokerEngine.restore(save.engine);
+    const randomProvider = options.randomProvider ?? save.engine.config.randomProvider;
+    adapter.engine = PokerEngine.restore({ ...save.engine, config: { ...save.engine.config, randomProvider } });
     adapter.benched = new Map(save.benched.map((player) => [player.seat, player]));
     adapter.smallBlindSeat = save.smallBlindSeat;
     adapter.lastBettingStreet = save.lastBettingStreet;
     return adapter;
+  }
+
+  /** Every chip at the table: stacks, bets and pots in the library, and the stacks of benched players. */
+  totalChips(): number {
+    return calculateTotalChips(this.engine.state)
+      + [...this.benched.values()].reduce((sum, player) => sum + player.stack, 0);
+  }
+
+  /**
+   * Throws when the hand's chips do not add up to what the library recorded
+   * at the deal. The library runs this same check after every action, so a
+   * restored hand that fails it could never be played on.
+   */
+  audit(): void {
+    const state = this.engine.state;
+    if (typeof state.initialChips === 'number') auditChipConservation(state, state.initialChips);
+  }
+
+  /** Every seated player, benched ones included: who owns which seat, for a room rebuilding itself from a save. */
+  seated(): { id: string; seat: number }[] {
+    return [...this.engine.state.players, ...this.benched.values()]
+      .flatMap((player) => (player ? [{ id: player.id, seat: player.seat }] : []));
   }
 
   /**

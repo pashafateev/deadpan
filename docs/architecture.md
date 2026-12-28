@@ -65,10 +65,13 @@ preserves the current hand's remaining deck and restores map-backed fields.
 Exact current-hand restoration does not mean every process detail is saved:
 JSON drops custom RNG functions, a restored engine uses a new clock provider,
 and undo history is bounded. A later new deal uses secure randomness by default.
-Snapshots have no schema version or comprehensive public validation gate.
-Future [#9](https://github.com/pashafateev/deadpan/issues/9) must add a
-versioned/validated envelope, room metadata, and storage. None is implemented
-in this in-memory milestone.
+Snapshots have no schema version or comprehensive public validation gate, so
+[#9](https://github.com/pashafateev/deadpan/issues/9) wraps the adapter's save
+in a versioned document (`server/src/tableState.ts`) with the room's own
+state, validates what this project owns, and checks the library's part by
+restoring it. The document is the single row of `table_state`, written before
+every snapshot is sent and read by `openTable` at startup; one that cannot be
+restored is moved to `table_state_rejected` and the table starts empty.
 
 Do not forward the library's full view or snapshot to clients. Its public-view
 masker clears the deck and undo states, but includes config and action history;
@@ -128,7 +131,8 @@ payouts from there. `decisions.md` has the rule and the reasons.
 - A manual deal needs two funded players who are connected and not sitting
   out; an absent player sits out as `away` (seat modes, #8). Completed hands
   remain visible until another deal, which preserves stacks and moves the button.
-  A bust stops further dealing; restart the development server to reset.
+  A bust stops further dealing. The table is saved (#9), so restarting the
+  server does not reset it; see `docs/handoff.md` for resetting by hand.
 - All-in runouts and settlement happen through the engine without artificial
   delays. Paid-out snapshots clear live bets/pots and aggregate each winner's
   awards, preventing chips from being displayed twice.
@@ -154,8 +158,8 @@ payouts from there. `decisions.md` has the rule and the reasons.
   screen, even at a lower revision after a restart. Close codes 4401
   (unauthorized), 4410 (night over) and 4426 (build version mismatch) tell the
   client to stop reconnecting; see `CLOSE_CODES` in `shared/src/messages.ts`.
-- Restarting the server resets the table and version. Persistent recovery
-  and animation events remain separate changes.
+- Restarting the server resumes the saved table at the saved revision (#9).
+  Animation events remain a separate change.
 
 ## How a hand flows (proposed)
 

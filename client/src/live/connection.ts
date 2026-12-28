@@ -426,7 +426,8 @@ export function createConnection(options: {
       const acknowledged = state.pending !== null && message.replyTo === state.pending.requestId;
       if (acknowledged) clearRequestTimer();
       // The reply to hello replaces whatever is on screen, even with a lower
-      // revision: a restarted server starts counting again. Missed revisions are
+      // revision: a restarted server resumes at the revision it saved, and one
+      // whose table was reset starts counting again. Missed revisions are
       // skipped, not replayed.
       if (!initial && state.snapshot && view.seq < state.snapshot.seq) {
         if (acknowledged) update({ pending: null });

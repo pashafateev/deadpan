@@ -10,6 +10,7 @@ import {
   adminSetMode, isDealtIn, modeAfterMissedTurn, modeAfterReconnect, modeAtDeal, PLAYING, seatModeOf, sitIn, sitOut,
   type SeatModes, type SeatModeState,
 } from './seatModes';
+import { RejectedTableState, TABLE_STATE_VERSION, writeTableState, type TableStateDocument } from './tableState';
 import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
 import {
   chargedTimeBanks, systemTurnTimer, timeBankAtDeal, timeBankOf, timerDelayMs, turnBudgetMs, turnClockView,
@@ -22,7 +23,7 @@ export interface Connection {
   close(): void;
 }
 
-interface RoomOptions {
+export interface RoomOptions {
   db?: DatabaseSync;
   /** The rules this table plays under; #10 passes the open night's settings here. Defaults when omitted. */
   settings?: TableSettings;
@@ -35,6 +36,13 @@ interface RoomOptions {
   turnClock?: TurnClockState;
   /** Time for the turn clock. Replaceable so tests run on fake time. */
   turnTimer?: TurnTimer;
+  /**
+   * A saved table to continue from (#9); `openTable` passes it at startup. It
+   * replaces `seatModes` and `turnClock`. The constructor throws
+   * `RejectedTableState` when the document does not fit `settings` or the
+   * players in `db`, or cannot be restored. Call `rearmTurnClock` afterwards.
+   */
+  restore?: TableStateDocument;
 }
 
 export class TableRoom {
@@ -59,6 +67,12 @@ export class TableRoom {
   /** Identifies the deadline scheduled last, so a callback from any earlier one does nothing. */
   private armed = 0;
   private closed = false;
+  /** The document last written to the database, as text, so an unchanged table is not written again. */
+  private lastSaved: string | null = null;
+  /** The revision of that document; null until this room has written one. */
+  private savedSeq: number | null = null;
+  /** Set while writes are failing: when the first one failed (time of day) and how many have. */
+  private failing: { since: number; failedWrites: number } | null = null;
 
   constructor(options: RoomOptions = {}) {
     this.db = options.db ?? openDb(':memory:');
@@ -70,7 +84,133 @@ export class TableRoom {
     this.modes = structuredClone(options.seatModes ?? {});
     this.timer = options.turnTimer ?? systemTurnTimer;
     this.timeBanks = { ...(options.turnClock?.timeBanks ?? {}) };
-    this.engine = new EngineAdapter([], { ...this.settings, randomProvider: options.randomProvider });
+    if (!options.restore) {
+      this.engine = new EngineAdapter([], { ...this.settings, randomProvider: options.randomProvider });
+      return;
+    }
+    const saved = options.restore;
+    this.engine = this.restoredEngine(saved, options.randomProvider);
+    this.seq = saved.seq;
+    // The database holds this revision already, whatever happens to the first write of this run.
+    this.savedSeq = saved.seq;
+    this.modes = structuredClone(saved.seatModes);
+    this.timeBanks = { ...saved.timeBanks };
+    // Seam for #10 and pre-actions: `saved.nightId` and `saved.preActions` are read here once they exist.
+  }
+
+  /**
+   * The saved hand, checked against this table: the rules library has no
+   * validator for its snapshot, so the check is that it restores, agrees with
+   * the settings, seats only known players, and renders for every seat.
+   * Rebuilds `seats` and `seatOwners` from the save rather than storing them twice.
+   */
+  private restoredEngine(saved: TableStateDocument, randomProvider?: () => number): EngineAdapter {
+    const library = saved.engine.engine;
+    for (const [name, was, engineValue] of [
+      ['smallBlind', saved.settings.smallBlind, library.smallBlind],
+      ['bigBlind', saved.settings.bigBlind, library.bigBlind],
+      ['maxSeats', saved.settings.maxSeats, library.maxPlayers],
+    ] as const) {
+      if (was !== this.settings[name]) {
+        throw new RejectedTableState(`The saved table was played with ${name} ${was}; this table's settings say ${this.settings[name]}.`);
+      }
+      if (engineValue !== was) throw new RejectedTableState(`The saved hand has ${name} ${String(engineValue)}, not the ${was} saved with it.`);
+    }
+    if (library.players.length !== this.settings.maxSeats) throw new RejectedTableState('The saved hand has the wrong number of seats.');
+    let engine: EngineAdapter;
+    try {
+      engine = EngineAdapter.restore(saved.engine, { randomProvider });
+      for (const { id, seat } of engine.seated()) {
+        if (!Number.isSafeInteger(seat) || seat < 0 || seat >= this.settings.maxSeats) throw new Error(`Seat ${String(seat)} is not at this table.`);
+        if (this.seatOwners.has(seat)) throw new Error(`Seat ${seat} is saved twice.`);
+        if (this.seats.has(id)) throw new Error(`Player ${id} is saved in two seats.`);
+        if (!getPlayerById(this.db, id)) throw new Error(`Player ${id} in seat ${seat} is not in the players table.`);
+        this.seats.set(id, seat);
+        this.seatOwners.set(seat, id);
+      }
+      engine.audit();
+      if (engine.totalChips() !== saved.chips) {
+        throw new Error(`It holds ${engine.totalChips()} chips; ${saved.chips} were on the table when it was saved.`);
+      }
+      for (const viewer of [null, ...this.seatOwners.keys()]) {
+        for (const seat of engine.view(viewer).seats) {
+          if (seat.player && !(Number.isSafeInteger(seat.player.stack) && seat.player.stack >= 0)) {
+            throw new Error(`Seat ${seat.index} has a stack of ${String(seat.player.stack)}.`);
+          }
+        }
+      }
+    } catch (error) {
+      throw new RejectedTableState(`The saved hand could not be restored: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    return engine;
+  }
+
+  /**
+   * The whole table as one document, a copy (#9). Time banks are saved as
+   * they stood when the turn in progress began, so a restart refunds what
+   * that turn had drawn and the document does not change as a clock runs.
+   */
+  get tableState(): TableStateDocument {
+    return {
+      version: TABLE_STATE_VERSION,
+      seq: this.seq,
+      chips: this.engine.totalChips(),
+      settings: { ...this.settings },
+      engine: this.engine.save(),
+      seatModes: structuredClone(this.modes),
+      timeBanks: { ...this.timeBanks },
+      nightId: null,
+      preActions: {},
+    };
+  }
+
+  /**
+   * Writes the table to the database if it changed since the last write.
+   * `publish` calls this before any snapshot is sent, so no player ever sees
+   * a table that a restart would not bring back. Synchronous on purpose: one
+   * small row, and nothing else happens in between.
+   *
+   * Provisional (docs/decisions.md): when a write fails the game is not
+   * stopped. Play continues from memory, the action is still acknowledged,
+   * and the next change, or `close`, tries again. `unsaved` reports it, and
+   * one error is logged when writes start failing and one line when they work again.
+   */
+  save(): void {
+    if (this.closed) return;
+    try {
+      const document = this.tableState;
+      const text = JSON.stringify(document);
+      // An unchanged table is not written again, but it does count as saved: a change whose
+      // write failed and that was then undone leaves the database holding the table as it is.
+      if (text !== this.lastSaved) {
+        writeTableState(this.db, document.seq, text);
+        this.lastSaved = text;
+        this.savedSeq = document.seq;
+      }
+    } catch (error) {
+      if (this.failing) this.failing.failedWrites++;
+      else {
+        this.failing = { since: Date.now(), failedWrites: 1 };
+        const kept = this.savedSeq === null ? 'no table at all' : `revision ${this.savedSeq}`;
+        console.error(`The table is not being saved. Play continues from memory, but a restart now would bring back ${kept}.`, error);
+      }
+      return;
+    }
+    if (this.failing) {
+      const { since, failedWrites } = this.failing;
+      this.failing = null;
+      console.log(`The table is saved again at revision ${this.seq}, after ${failedWrites} failed writes since ${new Date(since).toISOString()}.`);
+    }
+  }
+
+  /**
+   * Null while the database holds the table as it is. Otherwise: since when
+   * (milliseconds, time of day) writes have failed, how many failed, and the
+   * revision a restart would bring back (null if nothing was ever saved).
+   * `GET /healthz` reports it.
+   */
+  get unsaved(): { since: number; failedWrites: number; savedSeq: number | null } | null {
+    return this.failing && { ...this.failing, savedSeq: this.savedSeq };
   }
 
   receive(connection: Connection, message: ClientMessage): void {
@@ -127,22 +267,23 @@ export class TableRoom {
         if (seat === undefined) return this.error(connection, 'not-identified', 'Join the table first.', message.requestId);
         this.engine.act(seat, message.action);
       }
-      this.foldAutoFoldSeats();
     } catch (error) {
       if (!(error instanceof RejectedRequest)) throw error;
       this.error(connection, error.code, error.message, message.requestId);
       return;
     }
-    // Once applied, publication cannot turn the accepted action into a reported
-    // rejection. Failed viewers are closed independently; healthy peers advance.
+    // Once applied, nothing can turn the accepted request into a reported
+    // rejection: not what the room then does for auto-fold seats (which never
+    // throws), nor publication. Failed viewers are closed independently; healthy peers advance.
+    this.foldAutoFoldSeats();
     this.handChanged();
     this.publish({ connection, requestId: message.requestId });
   }
 
   /**
-   * Everything about turn clocks worth saving (#9), as a copy: each player's
-   * time bank, with the turn in progress charged up to now, and who is on the
-   * clock. Restore with `new TableRoom({ turnClock })`, then `rearmTurnClock()`.
+   * The turn clocks as they are now, as a copy: each player's time bank, with
+   * the turn in progress charged up to now, and who is on the clock. The saved
+   * table (`tableState`) keeps time banks uncharged for the turn in progress instead.
    */
   get turnClockState(): TurnClockState {
     const running = this.running;
@@ -163,8 +304,18 @@ export class TableRoom {
     this.publish();
   }
 
-  /** Stops the turn clock for good. Call when the room is discarded, so no timer outlives it. */
+  /**
+   * Saves the table one last time and stops the turn clock for good. Call
+   * when the room is discarded, so no timer outlives it; nothing is written afterwards.
+   */
   close(): void {
+    if (this.closed) return;
+    this.save();
+    if (this.failing) {
+      const kept = this.savedSeq === null ? 'no table at all' : `revision ${this.savedSeq}`;
+      console.error(`The table stopped unsaved: the database holds ${kept}, and play had reached revision ${this.seq}. `
+        + `${this.failing.failedWrites} writes failed since ${new Date(this.failing.since).toISOString()}.`);
+    }
     this.closed = true;
     this.stopTurnClock(false);
   }
@@ -227,7 +378,11 @@ export class TableRoom {
       console.error('Could not act for a player whose time ran out:', error);
     }
     // Acting for the player moves the clock on; if it could not, do not leave an expired clock running.
-    if (this.running === running) this.stopTurnClock(true);
+    if (this.running === running) {
+      this.stopTurnClock(true);
+      // The one change that reaches no `publish`: the time bank just charged.
+      this.save();
+    }
   }
 
   /** A copy of every seat mode, keyed by player id, for saving (#9). */
@@ -253,8 +408,8 @@ export class TableRoom {
     if (seat === undefined) throw new Error('That player is not seated.');
     const view = this.engine.view(seat);
     const onTurn = view.handStatus === 'playing' && view.turn?.seat === seat && view.legalActions !== null;
-    if (onTurn) this.engine.act(seat, { kind: view.legalActions!.canCheck ? 'check' : 'fold' });
-    this.changeMode(playerId, modeAfterMissedTurn(seatModeOf(this.modes, playerId)), onTurn);
+    const acted = onTurn && this.actFor(seat, view.legalActions!.canCheck ? ['check', 'fold'] : ['fold', 'check']);
+    this.changeMode(playerId, modeAfterMissedTurn(seatModeOf(this.modes, playerId)), acted);
   }
 
   /** The revision advances only if the hand itself changed; a mode alone is published at the same revision. */
@@ -268,14 +423,44 @@ export class TableRoom {
     this.publish();
   }
 
-  /** An `auto-fold` seat folds the moment the action reaches it, even when a check is free. Returns whether any did. */
+  /**
+   * An `auto-fold` seat folds the moment the action reaches it, even when a
+   * check is free. Returns whether any acted. It runs after a request has
+   * already been applied, so it never throws: a failure is logged and the
+   * seat is left to its turn clock.
+   */
   private foldAutoFoldSeats(): boolean {
-    for (let folded = false; ; folded = true) {
-      const { handStatus, turn } = this.engine.view(null);
-      if (handStatus !== 'playing' || !turn) return folded;
-      if (seatModeOf(this.modes, this.seatOwners.get(turn.seat)!).mode !== 'auto-fold') return folded;
-      this.engine.act(turn.seat, { kind: 'fold' });
+    let acted = false;
+    try {
+      for (;;) {
+        const { handStatus, turn } = this.engine.view(null);
+        if (handStatus !== 'playing' || !turn) return acted;
+        if (seatModeOf(this.modes, this.seatOwners.get(turn.seat)!).mode !== 'auto-fold') return acted;
+        if (!this.actFor(turn.seat, ['fold', 'check'])) return acted;
+        acted = true;
+      }
+    } catch (error) {
+      console.error('Could not act for an auto-fold seat:', error);
+      return acted;
     }
+  }
+
+  /**
+   * The room acts for a seat: the first of `kinds` the rules library accepts.
+   * Returns false when it accepts none. The second choice matters because the
+   * library refuses a fold that would leave a side pot with nobody to win it
+   * (the last player who can act, with the rest all in); that player checks.
+   */
+  private actFor(seat: number, kinds: readonly ('fold' | 'check')[]): boolean {
+    for (const kind of kinds) {
+      try {
+        this.engine.act(seat, { kind });
+        return true;
+      } catch (error) {
+        if (!(error instanceof RejectedRequest)) throw error;
+      }
+    }
+    return false;
   }
 
   disconnect(connection: Connection): void {
@@ -358,7 +543,11 @@ export class TableRoom {
     };
   }
 
+  /** Every change to the table ends here, so this is where it is saved: first the database, then the players. */
   private publish(receipt?: { connection: Connection; requestId: number }): void {
+    // A closed room is being discarded: its sockets drop one by one, and the database may already be shut.
+    if (this.closed) return;
+    this.save();
     while (this.controllers.size > 0) {
       const failed: Connection[] = [];
       for (const [id, controller] of this.controllers) {

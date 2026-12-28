@@ -58,19 +58,19 @@ describe('openDb', () => {
   });
 });
 
-describe('initial schema (migration 1)', () => {
-  test('creates all five tables and is safe to reopen', () => {
+describe('schema', () => {
+  test('creates every table and is safe to reopen', () => {
     const db = openDb(path);
-    expect(userVersion(db)).toBe(1);
+    expect(userVersion(db)).toBe(2);
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[])
       .map((row) => row.name);
-    expect(tables).toEqual(['buy_ins', 'night_results', 'nights', 'players', 'table_state']);
+    expect(tables).toEqual(['buy_ins', 'night_results', 'nights', 'players', 'sqlite_sequence', 'table_state', 'table_state_rejected']);
     db.prepare('INSERT INTO players (id, name, name_key, avatar, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run('p1', 'Mike', 'mike', '🦊', 1000, 1000);
     db.close();
 
     const reopened = openDb(path);
-    expect(userVersion(reopened)).toBe(1);
+    expect(userVersion(reopened)).toBe(2);
     expect(reopened.prepare('SELECT id, name FROM players').all()).toEqual([{ id: 'p1', name: 'Mike' }]);
     reopened.close();
   });
