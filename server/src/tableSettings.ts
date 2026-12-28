@@ -16,8 +16,8 @@ export const DEFAULT_TABLE_SETTINGS: Readonly<TableSettings> = Object.freeze({
 });
 
 /**
- * A night ends once this long passes with no hand finished (#10): three
- * hours. Measured from the end of the night's last hand, or from its start if
- * it has none. `NIGHT_IDLE_SECONDS` shortens it in development only.
+ * A night ends once this long passes with no play (#10): three hours.
+ * Measured from the latest of the night's start, the last deal or move in a
+ * hand, and the end of its last hand. `NIGHT_IDLE_SECONDS` shortens it in development only.
  */
 export const NIGHT_IDLE_MS = 3 * 60 * 60_000;

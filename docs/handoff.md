@@ -198,10 +198,12 @@ database/authentication/worker architecture.
   changed (a fold made for an `auto-fold` seat, or the check-or-fold made
   for an away seat). The table is
   saved on seat-mode changes too (#9), not only when `seq` moves.
-- **Status against mode:** the mode applies from the next deal. A seat dealt
-  into a hand keeps its real per-hand status until the next deal even if it is
-  now `away` (a winner is not shown as sitting out); a seat not dealt in is
-  `sitting-out`.
+- **Status against mode:** a seat dealt into a hand keeps its real per-hand
+  status until the next deal even if it is now `away` (a winner is not shown
+  as sitting out); a seat not dealt in is `sitting-out`. That is about what
+  the seat shows, not about who plays it: a seat away by `self` plays the
+  hand it holds, while one away by `timeout` or `admin` is acted for in this
+  hand (#49).
 - **Not reachable yet:** nothing in the protocol sets `auto-fold` or reason
   `admin`; `room.setSeatMode(playerId, mode)` is the entry point for #19.
 - **Missed turns:** the turn clock (#42) calls `room.missedTurn(playerId)`

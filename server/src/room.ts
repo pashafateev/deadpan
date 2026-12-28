@@ -55,7 +55,7 @@ export interface RoomOptions {
   restore?: TableStateDocument;
   /** Time of day and the repeating check for nights (#10). Replaceable so tests run on fake time. */
   nightClock?: NightClock;
-  /** How long a night lasts with no hand finished; `NIGHT_IDLE_MS` when omitted. */
+  /** How long a night lasts with no play (no deal, no move in a hand); `NIGHT_IDLE_MS` when omitted. */
   nightIdleMs?: number;
 }
 
@@ -489,7 +489,7 @@ export class TableRoom {
         console.error('Could not close a connection at the end of the night:', error);
       }
     }
-    console.log(`Night ${nightId} is over: no hand finished in ${Math.round(this.idleMs / 60_000)} minutes. Closed ${connections.length} connections.`);
+    console.log(`Night ${nightId} is over: no deal or move in a hand for ${Math.round(this.idleMs / 60_000)} minutes. Closed ${connections.length} connections.`);
   }
 
   /** Empties a seat between hands, after the rules adapter has let the player go. */

@@ -170,7 +170,7 @@ describe('a night ends after three hours with no hand', () => {
     expect(table.room.tableState).toMatchObject({ seq: 0, chips: 0, nightId: null, seatModes: {}, timeBanks: {} });
     expect(table.room.tableState.engine.engine.players.every((player) => player === null)).toBe(true);
     expect(vi.mocked(console.log).mock.calls.map(([line]) => line)).toEqual([
-      `Night ${night} is over: no hand finished in 180 minutes. Closed 2 connections.`,
+      `Night ${night} is over: no deal or move in a hand for 180 minutes. Closed 2 connections.`,
     ]);
     // Nothing is left scheduled, and an empty table writes nothing.
     expect([...table.time.live(), ...table.time.nightChecks()]).toEqual([]);
