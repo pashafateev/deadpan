@@ -41,11 +41,14 @@ pnpm dev
    turn; the other tab receives the resulting private snapshot automatically.
 4. After a fold or showdown, deal another hand manually. Stacks carry forward
    and the button moves. The table is saved after every change, so restarting
-   `pnpm dev` resumes it where it stopped. To start again from an empty table
-   (for example after someone busts), stop the server, delete
-   `.data/deadpan.db` (or run
-   `sqlite3 .data/deadpan.db "DELETE FROM table_state"` to keep the players),
-   and start it again.
+   `pnpm dev` resumes it where it stopped.
+5. A night starts when the first player sits down and ends after three hours
+   with no hand; then every page is told the night is over and shows Rejoin,
+   and the next player to sit down starts a new night with fresh stacks. A
+   player who loses all their chips is out until then and watches. To see a
+   night end without waiting, run `NIGHT_IDLE_SECONDS=120 pnpm dev`
+   (development only). To start again from an empty table at once, stop the
+   server, delete `.data/deadpan.db`, and start it again.
 
 A deal needs at least two players with chips who are connected and not sitting
 out. A player can tap "Sit out" and later "I'm back"; a player who is not

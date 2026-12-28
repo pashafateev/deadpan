@@ -26,7 +26,9 @@ It builds to `server/dist/index.js`. Its modules are:
 - **Gate** (later): checks the shared password when someone connects, then gives their
   browser a session token so a refresh or reconnect doesn't ask again.
 - **Table room:** the one live table. It owns connections and the game revision;
-  it also times every turn (#42). Pre-actions, pacing, and saved nightly results are later work. Everything
+  it also times every turn (#42) and keeps the night (#10): it opens one at the first sit-down,
+  records buy-ins and each hand's results in `server/src/nights.ts`, and ends it after three idle
+  hours. Pre-actions and pacing are later work. Everything
   a player does arrives as a request, like "I raise to 60", which the table
   room checks before applying.
 - **Engine adapter:** a thin wrapper around the rules library with four
@@ -131,8 +133,12 @@ payouts from there. `decisions.md` has the rule and the reasons.
 - A manual deal needs two funded players who are connected and not sitting
   out; an absent player sits out as `away` (seat modes, #8). Completed hands
   remain visible until another deal, which preserves stacks and moves the button.
-  A bust stops further dealing. The table is saved (#9), so restarting the
-  server does not reset it; see `docs/handoff.md` for resetting by hand.
+  A player who loses all their chips is out for the night (#10): their seat is emptied at the
+  next deal and they watch, with `mySeat` null and a `watching` field on the `snapshot` message
+  (provisional). The table is saved (#9), so restarting the
+  server does not reset it. The table resets when the night ends: three hours with no hand
+  finished, checked at startup, on every `hello` and once a minute; every socket is then closed
+  with 4410. See `docs/decisions.md` for the definition of a night.
 - All-in runouts and settlement happen through the engine without artificial
   delays. Paid-out snapshots clear live bets/pots and aggregate each winner's
   awards, preventing chips from being displayed twice.

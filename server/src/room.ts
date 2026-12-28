@@ -474,6 +474,7 @@ export class TableRoom {
         console.error('Could not close a connection at the end of the night:', error);
       }
     }
+    console.log(`Night ${nightId} is over: no hand finished in ${Math.round(this.idleMs / 60_000)} minutes. Closed ${connections.length} connections.`);
   }
 
   /** Empties a seat between hands, after the rules adapter has let the player go. */

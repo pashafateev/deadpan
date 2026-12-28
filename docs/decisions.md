@@ -205,8 +205,9 @@ a shared password.
   and 9 seats, written once in `server/src/tableSettings.ts`. They are game
   rules changed by pull request, not environment variables. The table room is
   handed its settings when it is created (`new TableRoom({ settings })`) and
-  never reads the defaults directly once #10 passes it the open night's copy
-  from `nights.settings_json`. One pure `validateTableSettings` in `shared/`
+  never reads the defaults directly: it plays under the open night's copy in
+  `nights.settings_json` (#10), and takes the settings it is handed only when
+  the next night opens. One pure `validateTableSettings` in `shared/`
   checks them: whole numbers, big blind above small blind, a starting stack of
   at least 10 big blinds, and 2 to 9 seats. Rebuy settings arrive with #18.
 - **Turn timers (#42):** the server gives every turn a deadline, and clients
@@ -222,7 +223,7 @@ a shared password.
     (`timeBankOnTurn` in `server/src/turnClock.ts`).
   - The time bank is one pool per player that does not refill during the
     night. Time banks are saved with the table (#9), so a restart does not
-    refill them; until nights exist (#10) only resetting the table does
+    refill them; a new night starts with full ones (#10)
     (`timeBankAtDeal` in `server/src/turnClock.ts`).
   - One missed turn sets the player `away` (`modeAfterMissedTurn` in
     `server/src/seatModes.ts`). A player timed out with a free check stays in
@@ -265,10 +266,11 @@ a shared password.
   - **Provisional, a saved table that cannot be restored:** it is moved to
     `table_state_rejected` with the reason, the error is logged, and the
     server starts an empty table rather than failing to start or dealing on
-    a damaged one. This includes a table saved under different blinds or seat
-    count than the current settings: until nights exist (#10) a deploy that
-    changes those resets the table. Once #10 passes the open night's own
-    settings to `openTable`, they always match.
+    a damaged one. The night stays open (#10): players sit down again with the
+    stacks they had after the last finished hand. A deploy that changes the
+    default blinds or seat count does not reset the table, because the open
+    night keeps the settings it started with. A table saved before nights
+    existed belongs to no night and is set aside the same way.
   - **Provisional, a failed write:** the game keeps running from memory and
     the action is still acknowledged; stopping a friends' game because the
     disk hiccupped is worse than the risk. It is deliberate and visible: the
@@ -283,6 +285,64 @@ a shared password.
     it. This is a fallback between two legal actions, not a poker rule of ours.
   - A document from another `version` is set aside, not upgraded. Write an
     upgrade when the first shape change ships after launch.
+- **A game night (#10):** a night is the unit stacks and results belong to.
+  - It **opens** when someone sits down at a table with no open night. The
+    table's settings are copied into `nights.settings_json` at that moment, and
+    the night is played under that copy until it ends, whatever the defaults
+    become; changed defaults apply from the next night.
+  - It **ends** once 3 hours pass with no hand finished (`NIGHT_IDLE_MS` in
+    `server/src/tableSettings.ts`, a rule changed by pull request). The window
+    runs from the end of the last finished hand (`nights.last_hand_ended_at`),
+    or from `started_at` if no hand has finished: 2:59:59 is still open, 3:00:00
+    is over. Seats do not hold a night open, and nobody can end one by hand.
+  - **Stopping the server does not end a night.** Expiry is checked at
+    startup, on every `hello`, and once a minute while a night is open. A
+    night that ran out while the machine was stopped ends at the next start.
+  - **Ending** sets `ended_at` to the end of the last hand, deletes the saved
+    table, empties the table, and closes every connection with close code 4410
+    (`nightOver`); clients do not reconnect on their own after that. A night
+    in which no hand finished is deleted, buy-ins included. The next `hello`
+    opens a new night: fresh stacks, full time banks, revision 0.
+  - **The books are kept as the night goes.** A player's first sit-down in a
+    night writes one `buy_ins` row and their first `night_results` row. Every
+    finished hand upserts `night_results` for everyone seated and advances
+    `hands_played` and `last_hand_ended_at`, in the same transaction as the
+    saved table that shows the hand complete: a crash keeps all of it or none,
+    and a hand replayed after a restart is counted once. So between hands a
+    night's results always add up to its buy-ins, and ending a night records
+    nothing new.
+  - **Sitting back down** in the same night gives a player the stack
+    `night_results` holds for them, found by player id, with no new buy-in.
+    Today this happens only when a saved table could not be restored (there is
+    no "leave the table" yet); the night stays open and everyone sits down
+    again with what they had after the last finished hand.
+  - **When you're out, you're out:** a player who loses all their chips is
+    recorded with 0 as the hand ends and cannot sit down again that night.
+    There are no rebuys until #18.
+  - **Decided here, a hand in progress when the window runs out is
+    abandoned.** Results stand as of the last finished hand, so the chips in
+    the unfinished pot go back to who held them when it was dealt. While the
+    server runs this cannot happen at 3 hours, because the turn clock ends
+    every hand within minutes; it happens when the machine stopped mid-hand
+    and came back after the window. One rule for both, so a suspended machine
+    that wakes days later does not finish last week's hand and extend the
+    night.
+  - **Decided here, a busted seat is emptied when the next hand is dealt,**
+    not the moment the hand ends, so the showdown still shows the hand that
+    lost. The player is out from the end of the hand either way.
+  - **Provisional, awaiting the architect: a busted player watches.** They
+    stay connected, and can reconnect, with a view that has no seat
+    (`mySeat` null). `TableSnapshot` is unchanged; the `snapshot` message
+    carries `watching: { id, name, avatar }` for a viewer without a seat,
+    because a page otherwise reads who it is from its seat. A watcher can ask
+    for the table and nothing else. The alternative is to disconnect a busted
+    player with an error until the next night; see the PR for #10.
+  - **Provisional, the time of day comes from the server's clock**
+    (`Date.now()`), since it must mean the same after a restart; the turn
+    clock stays on the monotonic clock. A clock set backwards only delays the
+    end of a night.
+  - **Development only:** `NIGHT_IDLE_SECONDS` shortens the window to try the
+    end of a night locally. It is refused in production.
 - **Connection resilience (#11):** the server sends a WebSocket ping every 25
   seconds and drops a connection that leaves two unanswered, which also bounds
   how long a dead tab holds its player. The client reconnects with backoff
@@ -292,7 +352,7 @@ a shared password.
   established connection reconnects by itself, and a reconnect that does not
   last 5 seconds does not reset the backoff. Three close codes stop the loop
   (`CLOSE_CODES` in `shared/src/messages.ts`): 4401 unauthorized (password
-  prompt), 4410 night over (Rejoin button; #10 sends it), 4426 version mismatch
+  prompt), 4410 night over (Rejoin button; sent when a night ends, #10), 4426 version mismatch
   (reload prompt, shown rather than reloading automatically so a cached old page
   cannot loop). A second connection for a player is still refused, not swapped
   in; a reconnecting client retries `player-in-use` for 90 seconds.

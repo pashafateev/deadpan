@@ -1,6 +1,6 @@
 # Handoff
 
-Implementation state after saving and restoring the live table (#9), turn timers (#42), the moving button (#43) and seat modes (#8), which follow the Docker image
+Implementation state after nights (#10), saving and restoring the live table (#9), turn timers (#42), the moving button (#43) and seat modes (#8), which follow the Docker image
 (#12), connection resilience (#11) and table settings (#7), stable player IDs
 behind lobby names (#6), the password gate and session tokens (#5), SQLite storage (#4), the
 server skeleton (#3), and `local-playable-hand` from
@@ -27,8 +27,9 @@ in the same PR as the change.
 - **Table settings (#7):** blinds, starting stack and seat count come from one
   `TableSettings` object (`shared/src/settings.ts`). The defaults are in
   `server/src/tableSettings.ts`, and the room receives its settings through
-  the `settings` option of `new TableRoom({ settings })`, the seam #10 will
-  feed from the open night. Nothing writes `nights.settings_json` yet.
+  the `settings` option of `new TableRoom({ settings })`. They are copied into
+  `nights.settings_json` when a night opens, and the room plays under the open
+  night's copy (#10).
 - **Rules:** the user approved `@pokertools/engine@2.1.0`, engine only, after
   `poker-ts@1.5.0` failed short-all-in and side-pot tests. No rules fork and no
   upstream API/authentication/database/worker application was adopted.
@@ -38,7 +39,7 @@ in the same PR as the change.
   network returns), resuming the remembered player in one `hello` and jumping to
   the server's latest snapshot. A build-version mismatch asks for a reload; an
   `unauthorized` / `4401` close shows the password prompt; a night-over close
-  (`4410`, to be sent by #10) shows Rejoin. See
+  (`4410`, sent when a night ends, #10) shows Rejoin. See
   [Connection resilience](#connection-resilience-11) below.
 - **Seat modes (#8):** every seated player has a `seatMode` (`playing`,
   `away`, `auto-fold`) and a `seatModeReason` (`self`, `timeout`, `admin`),
@@ -54,11 +55,16 @@ in the same PR as the change.
   every snapshot goes out and read back at startup, so a crash, deploy or stop
   mid-hand resumes at the last action with the same cards, stacks, button,
   seat modes and time banks. See [Save and restore](#save-and-restore-9) below.
+- **Nights (#10):** a night opens at the first sit-down and ends after three
+  hours with no hand finished. Buy-ins and every hand's results are recorded
+  as it goes; a player who loses everything is out for the night and watches;
+  ending a night resets the table and closes every connection with 4410. See
+  [Nights](#nights-10) below.
 - **Not built:**
-  end of night (#10), pre-actions, pauses between streets, event playback, hosting (#13), and
+  pre-actions, pauses between streets, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 907 tests in 45 files
-  (351 client, 556 server);
+- **Checks in this worktree:** `pnpm test` passes 956 tests in 48 files
+  (360 client, 596 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -80,12 +86,13 @@ Players sit down by name in seats 0–8 with 1,000 chips and 5/10 blinds, the
 default table settings. Dealing
 is manual and needs at least two players with chips who are connected and not
 sitting out; a seated player who is not connected at the deal sits out as
-`away` instead of blocking it (#8). Seats are never released, and survive a
-restart. Stacks carry forward and the button rotates. All-ins run out
-automatically; a busted player is skipped, and the table stops when only one
-player has chips.
-Restarting the server resumes the saved table (#9); to reset it see
-[Save and restore](#save-and-restore-9). See
+`away` instead of blocking it (#8). A seat is released only when its player
+loses all their chips (at the next deal) or the night ends (#10); seats
+survive a restart. Stacks carry forward within a night and the button rotates.
+All-ins run out automatically; a busted player is out for the night, and the
+table stops when only one player has chips, until someone new sits down or the
+night ends.
+Restarting the server resumes the saved table (#9) and the same night (#10). See
 [the archived tasks](../openspec/changes/archive/2026-10-24-local-playable-hand/tasks.md)
 for the completed milestone, [the gameplay spec](../openspec/specs/table-gameplay/spec.md)
 for current requirements, and [the recovery boundary](architecture.md#selected-engine-and-recovery-boundary)
@@ -102,8 +109,8 @@ database/authentication/worker architecture.
 - **Close codes** live in `CLOSE_CODES` in `shared/src/messages.ts`:
   `unauthorized` 4401, `nightOver` 4410, `versionMismatch` 4426. The client
   stops reconnecting on these three and retries after any other close.
-  **#10 only has to close sockets with `CLOSE_CODES.nightOver`**; the client
-  already stops and shows a Rejoin button, with tests.
+  The room closes every socket with `CLOSE_CODES.nightOver` when a night ends
+  (#10); the client stops and shows a Rejoin button.
 - **Client:** `client/src/live/reconnect.ts` holds the pure parts: the backoff
   schedule, the classification of a lost connection, and the reconnect state
   machine (`reconnectStep`). `connection.ts` owns the socket and the timer and
@@ -376,8 +383,8 @@ database/authentication/worker architecture.
   `version` (1), `seq`, the `settings` in force, the adapter's `EngineSave`
   (the library's snapshot with hands, remaining deck, pots and action
   history; benched away players; the button and blind seats), `seatModes`
-  with reasons, `timeBanks`, and two seams that are always empty for now:
-  `nightId` (#10) and `preActions`. About 4.5 KB with nine players. Who is
+  with reasons, `timeBanks`, `nightId` (the open night, #10; a table is saved
+  only while a night is open) and `preActions`, a seam that is always empty for now. About 4.5 KB with nine players. Who is
   connected and each player's view are not saved; they are rebuilt.
 - **Seat ownership is rebuilt, not saved:** on restore the room fills `seats`
   and `seatOwners` from the engine save (`adapter.seated()`), which already
@@ -420,21 +427,25 @@ database/authentication/worker architecture.
   the interrupted turn is refunded; time bank spent on finished turns stays
   spent. See `docs/decisions.md`.
 - **A saved table that cannot be restored** (not JSON, unknown `version`,
-  blinds or seat count different from the current settings, a seated player
+  blinds or seat count different from the open night's settings, a table saved for another night or for none, a seated player
   missing from `players`, a hand the library or the adapter cannot read,
   chips that fail the library's own conservation check, or a total that
   differs from the `chips` saved in the document) is moved to the new `table_state_rejected` table (migration
   2) with the reason, one error is logged without the document's contents,
   and the server starts an empty table. The next start finds nothing to
-  restore, so it cannot crash-loop. Players keep their names and ids and sit
-  down again with fresh stacks. Turn time, time bank and starting stack may
-  change between runs without rejecting the table. The library has
+  restore, so it cannot crash-loop. Players keep their names and ids, the
+  night stays open, and each player sits down again with the stack they had
+  after the last finished hand (#10). Changed default settings never reject a
+  table: the open night keeps its own. The library has
   no validator for a whole snapshot, so the check is that it restores,
   renders for every seat and its chips add up; a document altered in a way
   that keeps all of that (cards swapped, say) is not detected.
 - **Resetting the table by hand:** there is no admin reset. Stop the server,
   then `sqlite3 "$DATA_DIR/deadpan.db" "DELETE FROM table_state"` and start it
-  again: the table is empty and players keep their names. To put a rejected
+  again: the table is empty, players keep their names, and the night is still
+  open, so each player who sits down gets the stack they had after the last
+  finished hand (#10). To end the night as well, also run
+  `UPDATE nights SET ended_at = COALESCE(last_hand_ended_at, started_at) WHERE ended_at IS NULL`. To put a rejected
   table back after repairing it, copy its `state_json` from
   `table_state_rejected` into `table_state` (`id` 1) while the server is
   stopped.
@@ -454,8 +465,7 @@ database/authentication/worker architecture.
 - **Revision after a restart:** a restored table continues at exactly the
   saved `seq`, not above it. The client replaces its snapshot with the reply
   to `hello` whatever the revision, so nothing depends on a gap.
-- **Seams:** #10 passes the open night's settings to `openTable` and fills
-  `nightId`; ending a night should clear the `table_state` row. Pre-actions
+- **Seams:** pre-actions
   fill `preActions` and read it back in the `TableRoom` constructor (marked
   there). Changing the document's shape means raising
   `TABLE_STATE_VERSION`; there is no upgrade path yet, so an old version is
@@ -474,6 +484,59 @@ database/authentication/worker architecture.
   `persistence.test-support.ts` holds the shared helpers.
 - **Not checked:** a restart on Fly with its volume (#13), and a phone
   browser across a real deploy.
+
+## Nights (#10)
+
+The definition is in `docs/decisions.md` ("A game night"). In the code:
+
+- **`server/src/nights.ts`** holds everything that touches `nights`,
+  `night_results` and `buy_ins`: `openNight`, `startNight`, `nightExpired`,
+  `takeSeat` (buy in once, then get your stack back), `recordHands`,
+  `endNight`, `endExpiredNight` (the startup check), and `NightClock` (time of
+  day plus a repeating check; `systemNightClock` uses an unref'd interval).
+  `NIGHT_IDLE_MS` (3 hours) is in `server/src/tableSettings.ts`.
+- **`TableRoom`** keeps the open night in memory as well as in the database.
+  `hello` runs `checkNight()` first, opens a night at the first sit-down and
+  buys the player in, in one transaction. `handChanged` notices the change
+  that finishes a hand and queues its results; `save()` writes them with the
+  table in one transaction (`inTransaction` in `db.ts`). `checkNight()` ends
+  an expired night: one transaction for the books and the saved table, then
+  the table is emptied and every connection closed with
+  `CLOSE_CODES.nightOver`. While a night is open the room checks once a
+  minute; `close()` stops that for good.
+- **Startup:** `openTable` ends an expired night before it looks for a saved
+  table. `main.ts` logs which of the three happened: the saved table
+  continues, the night is open with nobody seated, or nothing.
+- **Out for the night:** at a successful deal the room empties every seat
+  with no chips (`EngineAdapter.deal(sittingOut, leaving)`). A `hello` from a
+  player whose result in the open night is 0 gets no seat. **Provisional,
+  waiting on the architect:** that player watches. The `snapshot` message
+  carries `watching: { id, name, avatar }` when `mySeat` is null,
+  `ConnectionState.watching` holds it on the client, and `/live` shows
+  "Watching as …" with the table read-only. The room refuses `deal`, `act`,
+  `sit-out` and `sit-in` from a watcher (`illegal-action`).
+- **The page when a night ends:** the 4410 close stops reconnecting. `/live`
+  keeps the final table read-only, says the night is over, and offers Rejoin;
+  Rejoin sends a normal `hello`, which opens the next night.
+- **Development:** `NIGHT_IDLE_SECONDS=120 pnpm dev` makes a night last two
+  minutes without a hand; refused in production. Pick a value longer than a
+  hand takes, since a hand in progress at expiry is abandoned.
+- **Reading a night's books:**
+  `sqlite3 "$DATA_DIR/deadpan.db" "SELECT p.name, b.amount, r.stack FROM night_results r JOIN players p ON p.id = r.player_id JOIN buy_ins b ON b.night_id = r.night_id AND b.player_id = r.player_id WHERE r.night_id = (SELECT id FROM nights ORDER BY started_at DESC LIMIT 1)"`.
+- **Tests:** `room.nights.test.ts` (fake clock: 3:00 and not 2:59, startup
+  after downtime, a night with no hands deleted, stacks restored on sitting
+  back down, out for the night, time banks, results after every hand, a
+  failed hand-end write, the repeating check), `room.nights.fuzz.test.ts`
+  (40 worlds of several nights each with busts, leaves, restarts and clock
+  jumps; the books balance after every step), a socket-level night end in
+  `server.test.ts`, `watching.test.tsx` on the client.
+- **Not built, by design:** ending a night by hand, rebuys (#18), a "leave the
+  table" request, any screen that shows past nights.
+- **Known limits:** a busted player's seat stays taken until the next deal,
+  so a full table with busted seats turns a newcomer away until then. After a
+  saved table is rejected, time banks and seat modes start afresh (they lived
+  in the lost table). If the server's clock jumps forward by hours, the night
+  ends.
 
 ## Picking up
 
@@ -651,7 +714,7 @@ Dependencies stated in the issues:
 - #19 depends on #16 and #18.
 - #20 depends on #16.
 
-#3, #4, #5, #6, #7, #8, #9, #11, #12, #42 (turn timers) and #43 are done. A workable order: #10, then #13 and #14.
+#3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #42 (turn timers) and #43 are done. A workable order: #13 and #14.
 
 **The core local game shipped in PR #24; its `local-playable-hand` OpenSpec
 change is archived.** It implements the adapter, local room, and live client.
@@ -664,9 +727,6 @@ still need later work. Several launch issues assume those features; see
 The issues make choices the docs don't record yet. Before treating these as
 settled, ask the user whether to update `docs/decisions.md` to match.
 
-- **Game night:** #10 defines a night as ending after 3 hours with no hand
-  dealt. At launch, a player who busts is out for the night: no rebuys until
-  #18.
 - **Hosting:** #13 picks Fly.io: exactly one machine in `sjc` that stops
   between nights, plus a volume with daily snapshots. The docs still list
   hosting as open.

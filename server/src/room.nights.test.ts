@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { CLOSE_CODES } from '@deadpan/shared';
 import { NIGHT_CHECK_INTERVAL_MS, systemNightClock } from './nights';
 import {
@@ -9,6 +9,8 @@ import { openTable } from './restoreTable';
 import { NIGHT_IDLE_MS } from './tableSettings';
 import { readTableState } from './tableState';
 
+// A night that ends says so in the log; keep the test output quiet.
+beforeEach(() => { vi.spyOn(console, 'log').mockImplementation(() => {}); });
 afterEach(() => vi.restoreAllMocks());
 
 const HOUR = 60 * 60_000;
@@ -167,6 +169,9 @@ describe('a night ends after three hours with no hand', () => {
     expect(table.room.nightId).toBeNull();
     expect(table.room.tableState).toMatchObject({ seq: 0, chips: 0, nightId: null, seatModes: {}, timeBanks: {} });
     expect(table.room.tableState.engine.engine.players.every((player) => player === null)).toBe(true);
+    expect(vi.mocked(console.log).mock.calls.map(([line]) => line)).toEqual([
+      `Night ${night} is over: no hand finished in 180 minutes. Closed 2 connections.`,
+    ]);
     // Nothing is left scheduled, and an empty table writes nothing.
     expect(table.time.live()).toEqual([]);
     table.room.save();
