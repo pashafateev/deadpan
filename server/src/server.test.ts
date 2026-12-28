@@ -162,8 +162,12 @@ describe('local WebSocket transport', () => {
     expect(av).toMatchObject({ seq: 3, handStatus: 'complete', turn: null, board: expect.any(Array) });
     expect(av.board).toHaveLength(5);
     expect(av.seats.map((seat) => seat.player?.stack)).toEqual([200, 0]);
+    expect(av.seats.map((seat) => seat.player?.status)).toEqual(['active', 'out']);
+    // The player with no chips is out for the night (#10); the one with chips has nobody to deal to.
     b.send({ kind: 'deal', expectedSeq: bv.seq });
-    expect(await b.next()).toMatchObject({ kind: 'error', code: 'cannot-deal' });
+    expect(await b.next()).toMatchObject({ kind: 'error', code: 'illegal-action' });
+    a.send({ kind: 'deal', expectedSeq: av.seq });
+    expect(await a.next()).toMatchObject({ kind: 'error', code: 'cannot-deal' });
   });
 
   test('a turn that runs out is acted on by the server and published to every socket, on fake time', async () => {

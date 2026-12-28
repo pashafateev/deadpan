@@ -6,7 +6,7 @@ import type {
 import { inTransaction, openDb } from './db';
 import { EngineAdapter, RejectedRequest } from './engine/adapter';
 import {
-  endNight, NIGHT_CHECK_INTERVAL_MS, nightExpired, nightStack, openNight, recordHands, startNight, systemNightClock, takeSeat,
+  endNight, NIGHT_CHECK_INTERVAL_MS, nightExpired, nightStack, openNight, recordActivity, recordHands, startNight, systemNightClock, takeSeat,
   type FinishedHands, type Night, type NightClock,
 } from './nights';
 import { findPlayer, getPlayerById, savePlayer } from './players';
@@ -75,7 +75,7 @@ export class TableRoom {
    * ended. Kept here as well as in the database so the idle check still works
    * while writes are failing. With no night the table is empty.
    */
-  private night: Pick<Night, 'id' | 'startedAt' | 'lastHandEndedAt'> | null = null;
+  private night: Pick<Night, 'id' | 'startedAt' | 'lastHandEndedAt' | 'lastActivityAt'> | null = null;
   /** Stops the repeating night check; null while no night is open. */
   private stopNightCheck: (() => void) | null = null;
   /** Whether a hand is being played, so the change that finishes it is seen once. */
@@ -123,7 +123,7 @@ export class TableRoom {
     const night = openNight(this.db);
     if (night && !night.settings) throw new Error(`Night ${night.id} has settings that cannot be read.`);
     this.settings = night?.settings ? Object.freeze({ ...night.settings }) : this.tableSettings;
-    this.night = night && { id: night.id, startedAt: night.startedAt, lastHandEndedAt: night.lastHandEndedAt };
+    this.night = night && { id: night.id, startedAt: night.startedAt, lastHandEndedAt: night.lastHandEndedAt, lastActivityAt: night.lastActivityAt };
     const saved = options.restore;
     if (!saved) this.engine = this.emptyTable();
     else {
@@ -242,6 +242,7 @@ export class TableRoom {
       if (text !== this.lastSaved || finished) {
         inTransaction(this.db, () => {
           if (finished) recordHands(this.db, night.id, finished);
+          if (night.lastActivityAt !== null) recordActivity(this.db, night.id, night.lastActivityAt);
           writeTableState(this.db, document.seq, text);
         });
         this.finished = null;
@@ -296,7 +297,8 @@ export class TableRoom {
     // it must not finish a hand and make the night look fresh. The connection was just closed with "night over".
     if (this.checkNight()) return;
     // A player who is out for the night watches: they can ask for the table, nothing else.
-    if (!this.seats.has(playerId)) {
+    // That holds from the end of the hand they lost in, while their seat still shows the showdown.
+    if (!this.seats.has(playerId) || this.bustedSeat(playerId)) {
       return this.error(connection, 'illegal-action', OUT_FOR_THE_NIGHT, message.requestId);
     }
     if (message.kind === 'sit-out' || message.kind === 'sit-in') {
@@ -402,28 +404,35 @@ export class TableRoom {
     this.stopTurnClock(true);
     this.startTurnClock();
     const { handStatus, seats } = this.engine.view(null);
-    // A hand that finishes after the window ran out is not recorded and does not renew the night: every way in
-    // checks first, and if that check could not end the night, the next one still finds it expired.
-    if (this.handOpen && handStatus === 'complete' && this.night
-      && !nightExpired(this.night, this.clock.now(), this.idleMs)) {
-      // Every seated player's stack as the hand ended; a player who lost everything is recorded with 0.
-      const stacks = { ...this.finished?.stacks };
-      for (const seat of seats) if (seat.player) stacks[this.seatOwners.get(seat.index)!] = seat.player.stack;
-      const endedAt = this.clock.now();
-      this.finished = { hands: (this.finished?.hands ?? 0) + 1, endedAt, stacks };
-      this.night = { ...this.night, lastHandEndedAt: endedAt };
+    const now = this.clock.now();
+    // A move made after the window ran out does not renew the night, and a hand it finishes is not recorded:
+    // every way in checks first, and if that check could not end the night, the next one still finds it expired.
+    if (this.night && !nightExpired(this.night, now, this.idleMs)) {
+      // A deal and every move in a hand are play: the idle window starts again, so a night never runs out
+      // under a hand that is moving. One that cannot move (#51) is the only hand a night can close on.
+      this.night = { ...this.night, lastActivityAt: now };
+      if (this.handOpen && handStatus === 'complete') {
+        // Every seated player's stack as the hand ended; a player who lost everything is recorded with 0.
+        const stacks = { ...this.finished?.stacks };
+        for (const seat of seats) if (seat.player) stacks[this.seatOwners.get(seat.index)!] = seat.player.stack;
+        this.finished = { hands: (this.finished?.hands ?? 0) + 1, endedAt: now, stacks };
+        this.night = { ...this.night, lastHandEndedAt: now };
+      }
     }
     this.handOpen = handStatus === 'playing';
   }
 
   /**
-   * Ends the open night if its idle window has run out: no hand finished for
-   * `nightIdleMs`. Called on every hello, by the repeating check while a night
-   * is open, and (through `openTable`) at startup. Returns whether a night ended.
+   * Ends the open night if its idle window has run out: no hand dealt, moved
+   * on or finished for `nightIdleMs`. Called on every hello, before anything
+   * changes the table, by the repeating check while a night is open, and
+   * (through `openTable`) at startup. Returns whether a night ended.
    *
-   * A hand still in progress is abandoned with the table: by then the turn
-   * clock has long since acted for everyone, so this only happens when the
-   * server was stopped mid-hand. Results stand as of the last finished hand.
+   * A hand still in progress then has not moved for the whole window: the
+   * server was stopped or suspended mid-hand, or could not advance it (#51).
+   * It is abandoned with the table. Results stand as of the last finished
+   * hand, which is every player's stack as that hand began, so chips in its
+   * pot go back to who put them in and the books balance.
    */
   checkNight(): boolean {
     if (this.closed || !this.night || !nightExpired(this.night, this.clock.now(), this.idleMs)) return false;
@@ -687,7 +696,7 @@ export class TableRoom {
     });
     if (openSeat !== undefined) {
       if (!this.night && night) {
-        this.night = { id: night.id, startedAt: night.startedAt, lastHandEndedAt: night.lastHandEndedAt };
+        this.night = { id: night.id, startedAt: night.startedAt, lastHandEndedAt: night.lastHandEndedAt, lastActivityAt: night.lastActivityAt };
         this.watchNight();
       }
       this.engine.sit({ id: player.id, name: player.name, seat: openSeat, stack });
@@ -705,6 +714,14 @@ export class TableRoom {
    * if they have not sat down in it. Hands not yet written count: a player who
    * just lost everything is out even while the database is behind.
    */
+  /** Whether this seated player has no chips between hands: out for the night, the seat waiting to be emptied. */
+  private bustedSeat(playerId: string): boolean {
+    const seat = this.seats.get(playerId);
+    if (seat === undefined) return false;
+    const game = this.engine.view(null);
+    return game.handStatus !== 'playing' && game.seats[seat]?.player?.stack === 0;
+  }
+
   private heldStack(playerId: string): number | null {
     if (!this.night) return null;
     return this.finished?.stacks[playerId] ?? nightStack(this.db, this.night.id, playerId);
@@ -745,7 +762,9 @@ export class TableRoom {
             name: metadata.name,
             avatar: metadata.avatar,
             ...seat.player,
-            status: sittingOut ? 'sitting-out' : this.controllers.has(metadata.id) ? seat.player.status : 'disconnected',
+            // No chips between hands is out for the night (#10), whatever the seat's mode or connection.
+            status: game.handStatus !== 'playing' && seat.player.stack === 0 ? 'out'
+              : sittingOut ? 'sitting-out' : this.controllers.has(metadata.id) ? seat.player.status : 'disconnected',
             seatMode: mode.mode,
             seatModeReason: mode.reason,
           } : null,

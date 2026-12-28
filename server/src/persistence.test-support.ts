@@ -159,9 +159,12 @@ export type Step = (table: Table) => void;
 
 const last = (who: Client) => who.messages.at(-1);
 
-/** The first connected player who has a seat asks for a deal; a player who is out for the night cannot. */
+/** The first connected player who has a seat and chips asks for a deal; a player who is out for the night cannot. */
 export const deal: Step = (table) => {
-  const seated = views(table).findIndex((snapshot) => snapshot !== null && snapshot.mySeat !== null);
+  const all = views(table);
+  const withChips = all.findIndex((snapshot) => snapshot !== null && snapshot.mySeat !== null
+    && snapshot.seats[snapshot.mySeat]!.player!.status !== 'out');
+  const seated = withChips >= 0 ? withChips : all.findIndex((snapshot) => snapshot !== null && snapshot.mySeat !== null);
   const who = table.clients[seated]!;
   table.room.receive(who.connection, { kind: 'deal', expectedSeq: view(table).seq, requestId: ++table.requestId });
 };

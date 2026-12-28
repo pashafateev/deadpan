@@ -290,11 +290,14 @@ a shared password.
     table's settings are copied into `nights.settings_json` at that moment, and
     the night is played under that copy until it ends, whatever the defaults
     become; changed defaults apply from the next night.
-  - It **ends** once 3 hours pass with no hand finished (`NIGHT_IDLE_MS` in
+  - It **ends** once 3 hours pass with no play (`NIGHT_IDLE_MS` in
     `server/src/tableSettings.ts`, a rule changed by pull request). The window
-    runs from the end of the last finished hand (`nights.last_hand_ended_at`),
-    or from `started_at` if no hand has finished: 2:59:59 is still open, 3:00:00
-    is over. Seats do not hold a night open, and nobody can end one by hand.
+    runs from the latest of the night's start (`started_at`), the last deal or
+    move in a hand (`nights.last_activity_at`) and the end of the last
+    finished hand (`last_hand_ended_at`): 2:59:59 is still open, 3:00:00 is
+    over. So a hand dealt just inside the window is played out, and a night
+    never closes under a hand that is moving. Seats do not hold a night open,
+    and nobody can end one by hand.
   - **Stopping the server does not end a night.** Expiry is checked at
     startup, on every `hello`, before any request that changes the table,
     before an overdue turn timeout acts, and once a minute while a night is
@@ -322,19 +325,30 @@ a shared password.
   - **When you're out, you're out:** a player who loses all their chips is
     recorded with 0 as the hand ends and cannot sit down again that night.
     There are no rebuys until #18.
-  - **Decided here, a hand in progress when the window runs out is
-    abandoned.** Results stand as of the last finished hand, so the chips in
-    the unfinished pot go back to who held them when it was dealt. While the
-    server runs this cannot happen at 3 hours, because the turn clock ends
-    every hand within minutes; it happens when the machine stopped mid-hand
-    and came back after the window. One rule for both, so a suspended machine
-    that wakes days later does not finish last week's hand and extend the
-    night.
+  - **Provisional, a hand that has not moved for the whole window is
+    abandoned when the night closes.** That is the only hand a night can
+    close on: the machine stopped or slept mid-hand and came back after the
+    window, or the server could not advance the hand (#51). Results stand as
+    of the last finished hand, which is every player's stack as the stuck
+    hand began, so the chips in its pot go back to who put them in and the
+    night's results still add up to its buy-ins. If it was the night's first
+    hand, the night is deleted like any night with no finished hand. One rule
+    for every case, so a suspended machine that wakes days later does not
+    finish last week's hand and extend the night.
   - **A busted seat is emptied when the next hand is dealt** (accepted by
     the architect), not the moment the hand ends, so the showdown still
     shows the hand that lost. The player is out from the end of the hand
     either way: in between, the seat holds no chips, is not dealt in, pays no
     blind and has nothing to act on, also after a restart.
+  - **Decided here, the seat says so in the meantime.** `PlayerStatus` in
+    `TableSnapshot` gained `out`: a seat with no chips between hands. Every
+    page labels it "Out for tonight"; the player's own page shows the
+    out-of-chips notice and offers no deal or sit-out, and the server refuses
+    those requests from the end of the hand, not only once the seat is gone.
+    When no deal is possible (heads-up, the winner is alone) the seat simply
+    stays, marked out, until someone else sits and deals or the night ends.
+    Emptying it on a timer was considered and left out: it adds a clock and
+    hides the losing hand for nothing a label does not already say.
   - **Decided by the architect: a busted player watches.** Only a player
     whose result in the open night is 0 can be a watcher. They
     stay connected, and can reconnect, with a view that has no seat

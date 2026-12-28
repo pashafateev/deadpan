@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { connected, playing, setup, snapshot } from './connection.test-support';
 import { Live } from './Live';
 import { readServerMessage } from './messages';
+import { seatLabel } from '../table/display';
 
 const ALEX = { id: 'player-alex', name: 'Alex', avatar: '🦊' };
 /** The table as Alex sees it once out of chips: Sam alone is seated. */
@@ -95,6 +96,57 @@ describe('a player who is out for the night watches (#10)', () => {
     const { connection, socket } = connected(snapshot({ seq: 4, handStatus: 'complete' }));
     socket.message({ kind: 'snapshot', snapshot: seatless({ seq: 5, handStatus: 'complete' }), watching: ALEX });
     expect(renderToStaticMarkup(<Live connection={connection} />)).toMatch(/<button[^>]*disabled=""[^>]*>Deal next hand<\/button>/);
+    connection.dispose();
+  });
+});
+
+describe('a player who just lost everything is told so while still in the seat (#10)', () => {
+  /** The table after a hand that took all of Alex's chips: the seat stays until the next deal. */
+  const bustedSeated = (patch: Parameters<typeof snapshot>[0] = {}) => {
+    const base = snapshot({ seq: 5, handStatus: 'complete', ...patch });
+    return { ...base, seats: base.seats.map((seat) => (seat.index === 0 ? { ...seat, player: { ...seat.player!, stack: 0, status: 'out' as const } } : seat)) };
+  };
+
+  test('the wire accepts the out status', () => {
+    expect(readServerMessage(JSON.stringify({ kind: 'snapshot', snapshot: bustedSeated() }))).toMatchObject({
+      snapshot: { mySeat: 0, seats: [{ player: { status: 'out' } }, {}] },
+    });
+  });
+
+  test('the seat reads "Out for tonight" to everyone, never "Sitting out" or "In next hand"', () => {
+    const out = { status: 'out', seatMode: 'playing', stack: 0 } as const;
+    expect(seatLabel(out, false)).toBe('Out for tonight');
+    expect(seatLabel({ ...out, seatMode: 'away' }, false)).toBe('Out for tonight');
+  });
+
+  test('the live screen says they are out, and offers no deal and no sit-out', () => {
+    const { connection } = connected(bustedSeated());
+    const html = renderToStaticMarkup(<Live connection={connection} />);
+    expect(html).toContain('You are out of chips for tonight. You can keep watching; the next night starts with fresh stacks.');
+    expect(html).toContain('Out for tonight');
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Deal next hand<\/button>/);
+    expect(html).not.toContain('>Sit out</button>');
+    expect(html).not.toContain("I&#x27;m back");
+    expect(html).not.toContain('Sitting out');
+    connection.dispose();
+  });
+
+  test('they send no deal or seat mode request', () => {
+    const { connection, socket } = connected(bustedSeated());
+    const sent = socket.sent.length;
+    expect(connection.deal(5)).toBe(false);
+    expect(connection.sitOut()).toBe(false);
+    expect(connection.sitIn()).toBe(false);
+    expect(socket.sent).toHaveLength(sent);
+  });
+
+  test('the player who won sees the other seat as out and keeps their own controls', () => {
+    const base = bustedSeated();
+    const { connection } = connected({ ...base, mySeat: 1 }, undefined);
+    const html = renderToStaticMarkup(<Live connection={connection} />);
+    expect(html).toContain('Out for tonight');
+    expect(html).not.toContain('You are out of chips for tonight');
+    expect(html).toContain('>Sit out</button>');
     connection.dispose();
   });
 });

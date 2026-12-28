@@ -5,7 +5,8 @@ import { inTransaction } from './db';
 
 /**
  * A game night (#10, docs/decisions.md). It opens when someone sits down at a
- * table with no open night and ends once `idleMs` pass with no hand finished.
+ * table with no open night and ends once `idleMs` pass with no play: no hand
+ * dealt, no move made in a hand, no hand finished.
  * At most one night is open: the row of `nights` whose `ended_at` is null.
  *
  * The books are kept as the night goes: `buy_ins` gets a row when a player
@@ -19,6 +20,8 @@ export interface Night {
   startedAt: number;
   /** When the last finished hand ended; null until one has. */
   lastHandEndedAt: number | null;
+  /** When a hand was last dealt or moved on; null until one has. A night does not run out under a hand that is being played. */
+  lastActivityAt: number | null;
   handsPlayed: number;
   /** The rules this night is played under, copied from the defaults as it opened; null if the stored copy is unusable. */
   settings: TableSettings | null;
@@ -50,6 +53,7 @@ interface NightRow {
   id: string;
   started_at: number;
   last_hand_ended_at: number | null;
+  last_activity_at: number | null;
   hands_played: number;
   settings_json: string;
 }
@@ -65,10 +69,10 @@ function settingsFrom(text: string): TableSettings | null {
 
 /** The open night, or null. Were there ever two, the newest is the open one. */
 export function openNight(db: DatabaseSync): Night | null {
-  const row = db.prepare(`SELECT id, started_at, last_hand_ended_at, hands_played, settings_json FROM nights
+  const row = db.prepare(`SELECT id, started_at, last_hand_ended_at, last_activity_at, hands_played, settings_json FROM nights
     WHERE ended_at IS NULL ORDER BY started_at DESC, rowid DESC LIMIT 1`).get() as NightRow | undefined;
   return row ? {
-    id: row.id, startedAt: row.started_at, lastHandEndedAt: row.last_hand_ended_at, handsPlayed: row.hands_played,
+    id: row.id, startedAt: row.started_at, lastHandEndedAt: row.last_hand_ended_at, lastActivityAt: row.last_activity_at, handsPlayed: row.hands_played,
     settings: settingsFrom(row.settings_json),
   } : null;
 }
@@ -76,12 +80,23 @@ export function openNight(db: DatabaseSync): Night | null {
 export function startNight(db: DatabaseSync, settings: TableSettings, now: number): Night {
   const id = randomUUID();
   db.prepare('INSERT INTO nights (id, started_at, settings_json) VALUES (?, ?, ?)').run(id, now, JSON.stringify(settings));
-  return { id, startedAt: now, lastHandEndedAt: null, handsPlayed: 0, settings: { ...settings } };
+  return { id, startedAt: now, lastHandEndedAt: null, lastActivityAt: null, handsPlayed: 0, settings: { ...settings } };
 }
 
-/** The idle window runs from the last finished hand, or from the start of a night that has none. */
-export function nightExpired(night: Pick<Night, 'startedAt' | 'lastHandEndedAt'>, now: number, idleMs: number): boolean {
-  return now - (night.lastHandEndedAt ?? night.startedAt) >= idleMs;
+/** A night as far as its idle window goes. */
+export type NightActivity = Pick<Night, 'startedAt' | 'lastHandEndedAt' | 'lastActivityAt'>;
+
+/**
+ * The idle window runs from the last sign of play: the latest of the night's
+ * start, the last deal or move in a hand, and the end of the last hand.
+ */
+export function nightExpired(night: NightActivity, now: number, idleMs: number): boolean {
+  return now - Math.max(night.startedAt, night.lastHandEndedAt ?? 0, night.lastActivityAt ?? 0) >= idleMs;
+}
+
+/** Notes that a hand was dealt or moved on. Call inside the transaction that saves the table. */
+export function recordActivity(db: DatabaseSync, nightId: string, at: number): void {
+  db.prepare('UPDATE nights SET last_activity_at = ? WHERE id = ?').run(at, nightId);
 }
 
 /**

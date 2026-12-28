@@ -581,8 +581,8 @@ export function createConnection(options: {
     if (disposed || state.status !== 'connected' || !view || state.pending || message.expectedSeq !== view.seq) {
       return false;
     }
-    // Only a seated player deals or acts; one who is out for the night watches.
-    if (view.mySeat === null) return false;
+    // Only a seated player with chips deals or acts; one who is out for the night watches.
+    if (view.mySeat === null || view.seats[view.mySeat]?.player?.status === 'out') return false;
     if (message.kind === 'deal' ? view.handStatus === 'playing' : tableControls(view) !== 'actions') {
       return false;
     }
@@ -597,6 +597,7 @@ export function createConnection(options: {
   const submitSeatMode = (kind: 'sit-out' | 'sit-in'): boolean => {
     const view = state.snapshot;
     if (disposed || state.status !== 'connected' || !view || state.pending || view.mySeat === null) return false;
+    if (view.seats[view.mySeat]?.player?.status === 'out') return false;
     return dispatch(kind, view.seq, (requestId) => ({ kind, requestId }));
   };
 

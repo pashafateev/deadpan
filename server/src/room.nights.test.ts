@@ -272,6 +272,76 @@ describe('a night ends after three hours with no hand', () => {
     expect([...table.time.live(), ...table.time.nightChecks()]).toEqual([]);
   });
 
+  /** Plays the hand in progress to its end, `pauseMs` before every action. */
+  function playSlowly(table: Table, pauseMs: number): void {
+    for (let now = view(table); now.handStatus === 'playing'; now = view(table)) {
+      table.time.advance(pauseMs);
+      (views(table)[actor(view(table))!]!.legalActions!.canCheck ? check : call)(table);
+    }
+  }
+
+  test('a deal just inside the window keeps the night open: it does not close under people who are playing', () => {
+    const table = startTable(3);
+    const night = openNightId(table);
+    playHand(table);
+    table.time.advance(3 * HOUR - 30_000);
+    deal(table);
+    // The three-hour mark since the last finished hand passes during this hand, with the minute check running.
+    playSlowly(table, 20_000);
+    expect(table.closes).toEqual([]);
+    expect(openNightId(table)).toBe(night);
+    expect(nights(table.db)).toMatchObject([{ ended_at: null, hands_played: 2, last_hand_ended_at: table.time.wallNow() }]);
+    expect(sum(results(table.db, night))).toBe(3000);
+    // From here the window is counted from the end of that hand.
+    table.time.advance(3 * HOUR - MINUTE);
+    expect(table.closes).toEqual([]);
+    table.time.advance(MINUTE + NIGHT_CHECK_INTERVAL_MS);
+    expect(table.closes.length).toBe(3);
+  });
+
+  test('the first hand of a night, dealt just before three hours after the first sit-down, is played and recorded', () => {
+    const table = startTable(2);
+    const night = openNightId(table);
+    table.time.advance(3 * HOUR - 10_000);
+    deal(table);
+    playSlowly(table, 20_000);
+    expect(table.closes).toEqual([]);
+    expect(nights(table.db)).toMatchObject([{ id: night, ended_at: null, hands_played: 1 }]);
+    expect(buyIns(table.db, night)).toEqual({ [playerId(0)]: { amount: 1000, times: 1 }, [playerId(1)]: { amount: 1000, times: 1 } });
+  });
+
+  test('a restart does not forget that a hand was dealt', () => {
+    const table = startTable(2);
+    const night = openNightId(table);
+    playHand(table);
+    table.time.advance(3 * HOUR - 30_000);
+    deal(table);
+    const restarted = restartTable(table, table.settings, MINUTE);
+    expect(openNightId(restarted)).toBe(night);
+    expect(view(restarted).handStatus).toBe('playing');
+    playSlowly(restarted, 20_000);
+    expect(nights(restarted.db)).toMatchObject([{ ended_at: null, hands_played: 2 }]);
+  });
+
+  test('when a night closes on a hand nobody could advance, the books stand as of the start of that hand', () => {
+    const table = startTable(3);
+    const night = openNightId(table);
+    playHand(table);
+    const endedAt = table.time.wallNow();
+    const atStart = stacks(table);
+    table.time.advance(MINUTE);
+    deal(table);
+    call(table);
+    expect(view(table).pots.length + view(table).seats.filter((seat) => (seat.player?.bet ?? 0) > 0).length).toBeGreaterThan(0);
+    // Three hours pass in which the hand does not move: the turn clock cannot act (#51), the time is skipped.
+    table.time.skip(3 * HOUR);
+    expect(table.room.checkNight()).toBe(true);
+    expect(nights(table.db)).toMatchObject([{ ended_at: endedAt, hands_played: 1 }]);
+    expect(results(table.db, night)).toEqual(atStart);
+    expect(sum(results(table.db, night))).toBe(3000);
+    expect(Object.values(buyIns(table.db, night)).reduce((total, row) => total + row.amount, 0)).toBe(3000);
+  });
+
   test('an overdue turn timeout cannot finish a hand in an expired night and keep it open', () => {
     const table = startTable(2);
     const night = openNightId(table);
@@ -474,9 +544,57 @@ describe("when you're out, you're out", () => {
   test('a player who loses everything is recorded with 0 at the end of the hand and keeps their seat through the showdown', () => {
     const { table, loser, night } = busted();
     expect(results(table.db, night)[playerId(loser)]).toBe(0);
-    expect(view(table).seats[loser]!.player).toMatchObject({ id: playerId(loser), stack: 0, status: 'sitting-out' });
+    // Everyone, the loser included, sees the seat as out for the night, not as sitting out.
+    for (const seen of views(table)) expect(seen!.seats[loser]!.player).toMatchObject({ id: playerId(loser), stack: 0, status: 'out' });
     expect(views(table)[loser]).toMatchObject({ mySeat: loser, handStatus: 'complete' });
     expect(sum(results(table.db, night))).toBe(3000);
+  });
+
+  test('from the end of that hand they can ask for the table and nothing else, seated or not, online or not, also after a restart', () => {
+    const first = busted();
+    const { loser } = first;
+    for (const table of [first.table, restartTable(first.table, first.table.settings, MINUTE)]) {
+      const who = table.clients[loser]!;
+      const seq = view(table).seq;
+      for (const message of [
+        { kind: 'deal', expectedSeq: seq, requestId: 91 } as const,
+        { kind: 'sit-out', requestId: 93 } as const,
+        { kind: 'sit-in', requestId: 94 } as const,
+      ]) {
+        table.room.receive(who.connection, message);
+        expect(who.messages.at(-1)).toEqual({
+          kind: 'error', code: 'illegal-action', message: 'You are out of chips for tonight. You can keep watching.', replyTo: message.requestId,
+        });
+      }
+      expect(view(table)).toMatchObject({ seq, handStatus: 'complete' });
+      expect(views(table)[loser]!.seats[loser]!.player).toMatchObject({ status: 'out', seatMode: 'playing' });
+      // Out wins over offline: the seat is not waiting for anyone to come back.
+      leave(loser)(table);
+      expect(view(table).seats[loser]!.player).toMatchObject({ status: 'out' });
+      join(loser)(table);
+      expect(views(table)[loser]).toMatchObject({ mySeat: loser });
+    }
+  });
+
+  test('heads-up, the loser stays in the seat as out for the night: no deal is possible, and they are told all the same', () => {
+    const table = startTable(2, { seed: 3 });
+    const loser = bustSomeone(table);
+    const winner = 1 - loser;
+    expect(views(table)[loser]!.seats[loser]!.player).toMatchObject({ status: 'out', stack: 0 });
+    expect(views(table)[winner]!.seats[loser]!.player).toMatchObject({ status: 'out' });
+    expect(views(table)[winner]!.seats[winner]!.player).toMatchObject({ status: 'active', stack: 2000 });
+    const who = table.clients[winner]!;
+    table.room.receive(who.connection, { kind: 'deal', expectedSeq: view(table).seq, requestId: 8 });
+    expect(who.messages.at(-1)).toMatchObject({ kind: 'error', code: 'cannot-deal', replyTo: 8 });
+    // The seat stays, with the hand that lost, until a deal can empty it or the night ends.
+    expect(views(table)[loser]).toMatchObject({ mySeat: loser, handStatus: 'complete' });
+  });
+
+  test('a seat with no chips during a hand is all in, not out', () => {
+    const table = startTable(2, { seed: 3 });
+    deal(table);
+    turn({ kind: 'raise', to: views(table)[actor(view(table))!]!.legalActions!.maxRaiseTo! })(table);
+    expect(view(table).seats.map((seat) => seat.player!.status)).not.toContain('out');
   });
 
   test('their seat is emptied when the next hand is dealt, and they keep watching without a seat', () => {
@@ -612,8 +730,8 @@ describe("when you're out, you're out", () => {
       const before = stacks(table);
       expect(before[playerId(loser)]).toBe(0);
       expect(views(table)[loser]).toMatchObject({ mySeat: loser, legalActions: null });
-      // The busted player may ask for the deal; it empties their own seat.
-      const who = table.clients[loser]!;
+      // Someone with chips deals; that empties the busted seat.
+      const who = table.clients[[0, 1, 2].find((index) => index !== loser)!]!;
       table.room.receive(who.connection, { kind: 'deal', expectedSeq: view(table).seq, requestId: 6 });
       const dealt = views(table)[loser]!;
       expect(dealt).toMatchObject({ mySeat: null, handStatus: 'playing' });

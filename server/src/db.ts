@@ -51,6 +51,8 @@ const MIGRATIONS: readonly string[] = [
     saved_at INTEGER,
     rejected_at INTEGER NOT NULL
   );`,
+  // When the open night last saw play: a deal or any move in a hand (#10). The idle window is counted from it.
+  'ALTER TABLE nights ADD COLUMN last_activity_at INTEGER;',
 ];
 
 /**

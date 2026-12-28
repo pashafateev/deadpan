@@ -56,15 +56,15 @@ in the same PR as the change.
   mid-hand resumes at the last action with the same cards, stacks, button,
   seat modes and time banks. See [Save and restore](#save-and-restore-9) below.
 - **Nights (#10):** a night opens at the first sit-down and ends after three
-  hours with no hand finished. Buy-ins and every hand's results are recorded
+  hours with no play (no deal, no move in a hand). Buy-ins and every hand's results are recorded
   as it goes; a player who loses everything is out for the night and watches;
   ending a night resets the table and closes every connection with 4410. See
   [Nights](#nights-10) below.
 - **Not built:**
   pre-actions, pauses between streets, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 996 tests in 50 files
-  (363 client, 633 server);
+- **Checks in this worktree:** `pnpm test` passes 1009 tests in 50 files
+  (369 client, 640 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -189,11 +189,14 @@ database/authentication/worker architecture.
   and changes nothing, including seat modes.
 - **Requests:** `sit-out` and `sit-in` (`shared/src/messages.ts`, validated in
   `server/src/protocol.ts`) carry only a `requestId`. They have no
-  `expectedSeq` and do not advance `seq`: like presence, a seat mode never
-  changes the hand in progress, so it cannot be stale and cannot invalidate
-  another player's in-flight action. A refused one answers `illegal-action`.
-  `seq` advances only when the hand itself changed (a fold made for an
-  `auto-fold` seat, or the check-or-fold of a missed turn). The table is
+  `expectedSeq`, so they cannot be stale and cannot invalidate another
+  player's in-flight action. A player's own "Sit out" does not change the
+  hand in progress: they finish the hand they hold. A mode is not only for
+  the next deal, though: since #49 a seat away by `timeout` or `admin` is
+  acted for inside the current hand, and so is an `auto-fold` seat. A refused
+  request answers `illegal-action`. `seq` advances only when the hand itself
+  changed (a fold made for an `auto-fold` seat, or the check-or-fold made
+  for an away seat). The table is
   saved on seat-mode changes too (#9), not only when `seq` moves.
 - **Status against mode:** the mode applies from the next deal. A seat dealt
   into a hand keeps its real per-hand status until the next deal even if it is
@@ -494,7 +497,10 @@ The definition is in `docs/decisions.md` ("A game night"). In the code:
   `takeSeat` (buy in once, then get your stack back), `recordHands`,
   `endNight`, `endExpiredNight` (the startup check), and `NightClock` (time of
   day plus a repeating check; `systemNightClock` uses an unref'd interval).
-  `NIGHT_IDLE_MS` (3 hours) is in `server/src/tableSettings.ts`.
+  `NIGHT_IDLE_MS` (3 hours) is in `server/src/tableSettings.ts`. The window
+  is counted from the last deal or move in a hand (`nights.last_activity_at`,
+  added by migration 3 and written with the saved table), so a night never
+  closes under a hand that is being played.
 - **`TableRoom`** keeps the open night in memory as well as in the database.
   `hello` runs `checkNight()` first, opens a night at the first sit-down and
   buys the player in, in one transaction. `handChanged` notices the change
@@ -514,7 +520,11 @@ The definition is in `docs/decisions.md` ("A game night"). In the code:
   carries `watching: { id, name, avatar }` when `mySeat` is null,
   `ConnectionState.watching` holds it on the client, and `/live` shows
   "Watching as …" with the table read-only. The room refuses `deal`, `act`,
-  `sit-out` and `sit-in` from a watcher (`illegal-action`).
+  `sit-out` and `sit-in` from a watcher (`illegal-action`). Between the bust
+  and that deal the seat has `status: 'out'` in `TableSnapshot` (a seat with
+  no chips between hands): every page labels it "Out for tonight", the
+  player's own page shows the notice with no deal or sit-out, and the room
+  refuses those requests already.
 - **The page when a night ends:** the 4410 close stops reconnecting. `/live`
   keeps the final table read-only, says the night is over, and offers Rejoin;
   Rejoin sends a normal `hello`, which opens the next night.
