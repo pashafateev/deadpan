@@ -24,7 +24,8 @@ export type EngineView = Omit<TableSnapshot, 'seq' | 'seats' | 'preAction' | 'pr
 
 /**
  * Everything needed to rebuild the adapter. The contents belong to the adapter
- * and the rules library; #9 decides how this is written to disk.
+ * and the rules library. It survives JSON, except for an injected random
+ * function; the room stores it inside the saved table document (#9).
  */
 export interface EngineSave {
   engine: Snapshot;
@@ -90,14 +91,27 @@ export class EngineAdapter {
     };
   }
 
-  static restore(save: EngineSave): EngineAdapter {
+  /**
+   * Rebuilds an adapter from a save, which may have been through JSON (#9).
+   * JSON drops the random function, so tests that need known cards after a
+   * restore pass theirs again; the running server leaves it out and gets the
+   * library's secure randomness.
+   */
+  static restore(save: EngineSave, options: Pick<EngineOptions, 'randomProvider'> = {}): EngineAdapter {
     const { smallBlind, bigBlind, maxPlayers } = save.engine;
     const adapter = new EngineAdapter([], { smallBlind, bigBlind, maxSeats: maxPlayers });
-    adapter.engine = PokerEngine.restore(save.engine);
+    const randomProvider = options.randomProvider ?? save.engine.config.randomProvider;
+    adapter.engine = PokerEngine.restore({ ...save.engine, config: { ...save.engine.config, randomProvider } });
     adapter.benched = new Map(save.benched.map((player) => [player.seat, player]));
     adapter.smallBlindSeat = save.smallBlindSeat;
     adapter.lastBettingStreet = save.lastBettingStreet;
     return adapter;
+  }
+
+  /** Every seated player, benched ones included: who owns which seat, for a room rebuilding itself from a save. */
+  seated(): { id: string; seat: number }[] {
+    return [...this.engine.state.players, ...this.benched.values()]
+      .flatMap((player) => (player ? [{ id: player.id, seat: player.seat }] : []));
   }
 
   /**

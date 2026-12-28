@@ -42,6 +42,15 @@ const MIGRATIONS: readonly string[] = [
     state_json TEXT NOT NULL,
     updated_at INTEGER NOT NULL
   );`,
+  // A saved table that could not be restored at startup (#9), kept for a person to look at.
+  `CREATE TABLE table_state_rejected (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    seq INTEGER,
+    state_json TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    saved_at INTEGER,
+    rejected_at INTEGER NOT NULL
+  );`,
 ];
 
 /**
