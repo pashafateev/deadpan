@@ -319,6 +319,8 @@ export async function startServer({
     port: address.port,
     close: () => closing ??= new Promise<void>((resolve, reject) => {
       stopHeartbeat();
+      // Stops the turn clock, so no deadline fires into a server that is gone.
+      room.close();
       for (const socket of server.clients) socket.terminate();
       server.close();
       http.close((error) => error ? reject(error) : resolve());

@@ -10,8 +10,7 @@ export const DEFAULT_TABLE_SETTINGS: Readonly<TableSettings> = Object.freeze({
   bigBlind: 10,
   startingStack: 1000,
   maxSeats: 9,
-  // PLACEHOLDER: timer lengths are still a deferred decision (docs/decisions.md).
-  // Nothing reads these two values until turn timers are built.
+  // Provisional (docs/decisions.md): the turn clock (server/src/turnClock.ts) reads these two.
   turnTimeMs: 30_000,
   timeBankMs: 60_000,
 });

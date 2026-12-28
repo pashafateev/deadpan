@@ -10,6 +10,7 @@ describe('parseClientMessage', () => {
     { kind: 'deal', expectedSeq: 0, requestId: 1 },
     { kind: 'sit-out', requestId: 4 },
     { kind: 'sit-in', requestId: 5 },
+    { kind: 'sync', requestId: 6 },
     ...['fold', 'check', 'call'].map((kind) => ({ kind: 'act', expectedSeq: 12, requestId: 2, action: { kind } })),
     { kind: 'act', expectedSeq: 12, requestId: 3, action: { kind: 'raise', to: 60 } },
   ])('accepts a supported message: %j', (message) => {
@@ -35,6 +36,10 @@ describe('parseClientMessage', () => {
     JSON.stringify({ kind: 'hello', playerId: 'p1', avatar: '🦊', lastSeq: -1 }),
     JSON.stringify({ kind: 'hello', playerId: 'p1', avatar: '🦊', buildVersion: '' }),
     JSON.stringify({ kind: 'deal' }),
+    JSON.stringify({ kind: 'sync' }),
+    JSON.stringify({ kind: 'sync', requestId: 0 }),
+    JSON.stringify({ kind: 'sync', requestId: 1, expectedSeq: 1 }),
+    JSON.stringify({ kind: 'sync', requestId: 1, playerId: 'someone-else' }),
     ...['sit-out', 'sit-in'].flatMap((kind) => [
       JSON.stringify({ kind }),
       JSON.stringify({ kind, requestId: 0 }),

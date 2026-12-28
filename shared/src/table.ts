@@ -59,12 +59,20 @@ export interface Pot {
   eligibleSeats: number[];
 }
 
+/**
+ * The acting seat's clock, as time left when the server sent this snapshot.
+ * It carries no wall-clock time, so a client whose clock is wrong still draws
+ * it correctly: count down from the moment the snapshot arrived.
+ */
 export interface TurnClock {
-  /** Epoch milliseconds when this turn started. */
-  startedAt: number;
-  durationMs: number;
-  /** Extra time the acting player can still use. */
-  timeBankMs: number;
+  /** A full turn's length, so a ring can show what share is left. */
+  turnTimeMs: number;
+  /** A full time bank's length. */
+  timeBankFullMs: number;
+  /** Turn time left at send. 0 once the turn time has run out. */
+  turnRemainingMs: number;
+  /** The acting player's time bank left at send. It drains once `turnRemainingMs` is 0. */
+  timeBankRemainingMs: number;
 }
 
 export interface TableTurn {

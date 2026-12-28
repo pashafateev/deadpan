@@ -6,6 +6,7 @@ import { card } from './cards';
 
 export const SCENARIOS = {
   'my-turn': 'My turn',
+  'time-bank': 'My turn, time bank running',
   waiting: 'Waiting',
   'all-in': 'All-in run-out',
   showdown: 'Showdown',
@@ -17,6 +18,7 @@ const MAX_SEATS = 9;
 const ME = 4;
 const BLINDS = { small: 10, big: 20 };
 const TURN_MS = 20_000;
+const TIME_BANK_MS = 30_000;
 
 const FRIENDS = [
   { name: 'You', avatar: '🦊', stack: 1460 },
@@ -36,7 +38,7 @@ const cards = (...codes: string[]): Card[] => codes.map(card);
 const shown = (a: string, b: string): HoleCards => ({ kind: 'shown', cards: [card(a), card(b)] });
 const NO_CARDS: HoleCards = { kind: 'none' };
 
-export function makeSnapshot(scenario: Scenario, playerCount: number, seq: number, now: number): TableSnapshot {
+export function makeSnapshot(scenario: Scenario, playerCount: number, seq: number): TableSnapshot {
   const seated = scenario !== 'not-seated';
   const taken = seated
     ? FILL_ORDER.slice(0, playerCount)
@@ -129,7 +131,7 @@ export function makeSnapshot(scenario: Scenario, playerCount: number, seq: numbe
     board = cards('Kc', '7d', '2h');
     street = 'flop';
 
-    if (scenario === 'my-turn') {
+    if (scenario === 'my-turn' || scenario === 'time-bank') {
       turnSeat = ME;
       legalActions = { canFold: true, canCheck: false, callAmount: 60, minRaiseTo: 120, maxRaiseTo: stackOf(ME) };
     } else if (!villainBets) {
@@ -156,7 +158,10 @@ export function makeSnapshot(scenario: Scenario, playerCount: number, seq: numbe
     currentBet,
     turn: turnSeat === null ? null : {
       seat: turnSeat,
-      clock: { startedAt: now, durationMs: TURN_MS, timeBankMs: 30_000 },
+      // Time left, as the server sends it; the ring counts down from when this snapshot was made.
+      clock: scenario === 'time-bank'
+        ? { turnTimeMs: TURN_MS, timeBankFullMs: TIME_BANK_MS, turnRemainingMs: 0, timeBankRemainingMs: TIME_BANK_MS / 2 }
+        : { turnTimeMs: TURN_MS, timeBankFullMs: TIME_BANK_MS, turnRemainingMs: TURN_MS, timeBankRemainingMs: TIME_BANK_MS },
     },
     legalActions,
     preActionsEnabled: true,

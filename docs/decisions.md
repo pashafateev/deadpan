@@ -126,15 +126,15 @@ a shared password.
   because they never change the hand in progress.
 - **Missed turns (#8):** `room.missedTurn` is the single call the turn timer
   (#42) makes: the room checks if checking is free, otherwise folds, then sets
-  a `playing` seat `away` by `timeout`. One missed turn is enough for now;
-  #42 decides whether it should take several.
+  a `playing` seat `away` by `timeout`. One missed turn is enough
+  (provisional, see turn timers below).
 - **Dealing with absent players (#8):** a player who is not connected when a
   hand is dealt becomes `away` with reason `timeout` and is not dealt in. A
   deal needs at least two players with chips who are not `away`; otherwise it
   is refused and nothing changes.
 - **Coming back needs a tap (#8, provisional):** reconnecting does not clear
   `away`; the player taps "I'm back", whether they sat out themselves, were
-  absent at a deal, or (later) missed a turn. It is one rule for every way of
+  absent at a deal, or missed a turn (#42). It is one rule for every way of
   becoming away, and the architect may change it: with automatic reconnect
   (#11) a short network drop at the moment of a deal leaves a player sitting
   out until they notice. The rule is one function, `modeAfterReconnect` in
@@ -181,9 +181,48 @@ a shared password.
   from `nights.settings_json`. One pure `validateTableSettings` in `shared/`
   checks them: whole numbers, big blind above small blind, a starting stack of
   at least 10 big blinds, and 2 to 9 seats. Rebuy settings arrive with #18.
-- **Placeholder timer values (#7):** `turnTimeMs` (30 seconds) and `timeBankMs`
-  (60 seconds) in the defaults are placeholders so the settings shape is
-  complete. Nothing reads them, and the real lengths are still deferred below.
+- **Turn timers (#42):** the server gives every turn a deadline, and clients
+  only draw it. When time is up the room checks if checking is free, otherwise
+  folds, and the hand goes on. A disconnected player's clock keeps running. A
+  timeout advances the table revision like any action.
+- **Turn timer rules (#42), all provisional** until the architect confirms
+  them; each is one constant or function:
+  - Turn time 30 seconds and time bank 60 seconds (`turnTimeMs`, `timeBankMs`
+    in `server/src/tableSettings.ts`).
+  - The time bank starts by itself when the turn time runs out, with no tap,
+    so the time bank is shown as a readout and not the brief's button
+    (`timeBankOnTurn` in `server/src/turnClock.ts`).
+  - The time bank is one pool per player that does not refill during the
+    night. Until nights exist (#10) that means until the server restarts
+    (`timeBankAtDeal` in `server/src/turnClock.ts`).
+  - One missed turn sets the player `away` (`modeAfterMissedTurn` in
+    `server/src/seatModes.ts`). A player timed out with a free check stays in
+    the hand and gets the turn time, but no time bank, each time the action
+    returns to them.
+- **Timer limits (#42):** table settings allow a turn time of at most 10
+  minutes and a time bank of at most one hour (`MAX_TURN_TIME_MS`,
+  `MAX_TIME_BANK_MS` in `shared/src/settings.ts`).
+- **Clock on the wire (#42):** a snapshot carries the time left when it was
+  sent, not a deadline as a time of day, so clients need no clock in step
+  with the server. The cost is that a client counts from when the snapshot
+  arrived, so its ring runs behind the server by the network delay; the
+  server alone decides when time is up.
+- **A page asks again when it is shown (#42):** a frozen page (locked phone,
+  background tab) handles the snapshots it was sent only when it runs again,
+  and would count a turn clock from that moment, showing more time than is
+  left. The device's clocks cannot tell a snapshot handled late from one that
+  arrived late. So on every return to visible the client sends
+  `sync { requestId }` on the open socket and the server answers that
+  connection alone with a snapshot at the current revision. It was chosen
+  over reconnecting with `hello`: no new socket, no "reconnecting" state, no
+  presence change for the others on a quick tab switch. Only the answer to
+  the latest `sync` counts, and none within 10 seconds means a dead socket
+  and a reconnect. A page hidden for 30 seconds or more still reconnects
+  (#11). The sleep correction from the device's clocks stays as the reading
+  until the answer arrives.
+- **Time bank is saved without clock times (#42):** the saved turn-clock
+  state is each player's remaining time bank and who was on the clock. After
+  a restore (#9) the player to act gets a fresh turn clock.
 - **Connection resilience (#11):** the server sends a WebSocket ping every 25
   seconds and drops a connection that leaves two unanswered, which also bounds
   how long a dead tab holds its player. The client reconnects with backoff
@@ -247,8 +286,8 @@ a shared password.
 
 ## Deferred
 
-- Timer lengths, timeout behavior, and pauses between streets. The turn time
-  and time bank in the default table settings are placeholders until then.
+- Confirming the provisional turn timer rules above, and pauses between
+  streets.
 - Showdown rules (proposed: everyone still in shows their cards) and whether the
   next hand starts automatically (proposed: yes).
 - How long a disconnected player keeps their seat, and hosting.

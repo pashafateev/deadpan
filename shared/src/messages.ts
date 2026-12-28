@@ -25,7 +25,14 @@ export type ClientMessage =
    */
   | { kind: 'sit-out'; requestId: number }
   /** "I'm back": return to `playing` from the next hand. */
-  | { kind: 'sit-in'; requestId: number };
+  | { kind: 'sit-in'; requestId: number }
+  /**
+   * Asks for the table as it is now. Only the asker is answered, with a
+   * snapshot at the current revision; nothing changes. A page sends it when it
+   * is shown again: a snapshot it handled late would otherwise show a turn
+   * clock with more time than is left (#42).
+   */
+  | { kind: 'sync'; requestId: number };
 
 export const REQUEST_ERROR_CODES = [
   'unauthorized', 'invalid-message', 'not-identified', 'player-in-use', 'table-full',

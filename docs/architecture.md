@@ -26,7 +26,7 @@ It builds to `server/dist/index.js`. Its modules are:
 - **Gate** (later): checks the shared password when someone connects, then gives their
   browser a session token so a refresh or reconnect doesn't ask again.
 - **Table room:** the one live table. It owns connections and the game revision;
-  timers, pre-actions, pacing, and saved nightly results are later work. Everything
+  it also times every turn (#42). Pre-actions, pacing, and saved nightly results are later work. Everything
   a player does arrives as a request, like "I raise to 60", which the table
   room checks before applying.
 - **Engine adapter:** a thin wrapper around the rules library with four
@@ -117,8 +117,11 @@ payouts from there. `decisions.md` has the rule and the reasons.
 - Each snapshot explicitly reports `handStatus` as waiting, playing, or
   complete. A fold can finish a hand on its existing betting street.
 - `turn` is either absent (`null`) or an acting seat plus an optional `clock`.
-  A null clock means no time limit, not no actor. The live table has no clock;
-  timed playground fixtures still do.
+  The clock holds the time left when the snapshot was sent (turn time, then
+  the acting player's time bank), never a time of day. The room times every
+  turn and acts for a player whose time is spent (#42). A page shown again
+  sends `sync { requestId }` and is answered, alone, with the current
+  snapshot, so its clock is never counted from a snapshot handled late.
 - Only the acting viewer gets `legalActions`. Street-total raises and stack-capped
   calls come from the engine. `preActionsEnabled` is false on the live table and
   `preAction` is null; the playground retains its advance-action controls.
@@ -151,8 +154,8 @@ payouts from there. `decisions.md` has the rule and the reasons.
   screen, even at a lower revision after a restart. Close codes 4401
   (unauthorized), 4410 (night over) and 4426 (build version mismatch) tell the
   client to stop reconnecting; see `CLOSE_CODES` in `shared/src/messages.ts`.
-- Restarting the server resets the table and version. Persistent recovery,
-  timers, and animation events remain separate changes.
+- Restarting the server resets the table and version. Persistent recovery
+  and animation events remain separate changes.
 
 ## How a hand flows (proposed)
 
@@ -197,9 +200,10 @@ within a moment.
 
 ## Timers and auto-actions (proposed)
 
-- A visible turn timer, plus a time bank for hard decisions.
-- On timeout: check if possible, otherwise fold. Sit a player out after a
-  couple of missed turns.
+- A visible turn timer, plus a time bank for hard decisions. Built in #42
+  with provisional rules; see `docs/decisions.md`.
+- On timeout: check if possible, otherwise fold. Built: one missed turn sits
+  the player out (provisional).
 - Pre-action buttons while waiting: check/fold, check, call X, call any.
   "Call 20" clears if someone raises to 60; "call any" stays selected.
 - Pacing: short pauses between streets and a slower reveal when players are all
@@ -209,7 +213,8 @@ within a moment.
 
 - Does everyone still in at showdown have to show their cards? Proposed: yes.
 - Does the next hand start automatically? Proposed: yes.
-- Timer and time-bank lengths, and how long to wait before sitting someone out.
+- Timer and time-bank lengths, and how long to wait before sitting someone out
+  (provisional answers are in `docs/decisions.md`).
 - How long a disconnected player keeps their seat.
 - Hosting provider. Direction: one small Node server that sleeps when unused; Cloudflare
   Durable Objects was the alternative mentioned.

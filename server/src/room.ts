@@ -11,6 +11,10 @@ import {
   type SeatModes, type SeatModeState,
 } from './seatModes';
 import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
+import {
+  chargedTimeBanks, systemTurnTimer, timeBankAtDeal, timeBankOf, timerDelayMs, turnBudgetMs, turnClockView,
+  type TimeBanks, type TurnClockState, type TurnTimer,
+} from './turnClock';
 
 export interface Connection {
   send(message: ServerMessage): void;
@@ -27,6 +31,10 @@ interface RoomOptions {
   randomProvider?: () => number;
   /** Seat modes to start from, keyed by player id; #9 passes the saved ones. */
   seatModes?: SeatModes;
+  /** Saved turn-clock state (#9). Only its time banks are read; call `rearmTurnClock` once the hand is restored. */
+  turnClock?: TurnClockState;
+  /** Time for the turn clock. Replaceable so tests run on fake time. */
+  turnTimer?: TurnTimer;
 }
 
 export class TableRoom {
@@ -41,6 +49,16 @@ export class TableRoom {
   /** Plain JSON keyed by player id; only non-`playing` seats have an entry. Saved with the table by #9. */
   private modes: SeatModes;
   private seq = 0;
+  private readonly timer: TurnTimer;
+  /** Plain JSON keyed by player id; only players who have used some of their time bank have an entry. */
+  private timeBanks: TimeBanks;
+  /** The one clock: who is being timed and when their turn began, in the timer's own milliseconds. */
+  private running: { playerId: string; seat: number; startedAt: number } | null = null;
+  /** Cancels the one scheduled deadline; null when none is scheduled. */
+  private cancelDeadline: (() => void) | null = null;
+  /** Identifies the deadline scheduled last, so a callback from any earlier one does nothing. */
+  private armed = 0;
+  private closed = false;
 
   constructor(options: RoomOptions = {}) {
     this.db = options.db ?? openDb(':memory:');
@@ -50,6 +68,8 @@ export class TableRoom {
     if (problems.length > 0) throw new Error(`Invalid table settings: ${problems.join(' ')}`);
     this.stacks = options.stacks;
     this.modes = structuredClone(options.seatModes ?? {});
+    this.timer = options.turnTimer ?? systemTurnTimer;
+    this.timeBanks = { ...(options.turnClock?.timeBanks ?? {}) };
     this.engine = new EngineAdapter([], { ...this.settings, randomProvider: options.randomProvider });
   }
 
@@ -60,6 +80,17 @@ export class TableRoom {
     }
     const playerId = this.identities.get(connection);
     if (!playerId) return this.error(connection, 'not-identified', 'Join the table first.', message.requestId);
+    if (message.kind === 'sync') {
+      // The table as it is now, for the asker alone: nothing changes, so no revision and no word to the others.
+      try {
+        connection.send({ kind: 'snapshot', snapshot: this.snapshot(playerId), replyTo: message.requestId });
+      } catch (error) {
+        console.error('Could not send local table view:', error);
+        this.drop(connection);
+        this.publish();
+      }
+      return;
+    }
     if (message.kind === 'sit-out' || message.kind === 'sit-in') {
       // Like presence, a seat mode never changes the hand in progress: no revision to match, none advanced.
       const change = (message.kind === 'sit-out' ? sitOut : sitIn)(seatModeOf(this.modes, playerId));
@@ -89,6 +120,8 @@ export class TableRoom {
         }
         this.engine.deal(away.map((seat) => seat.index));
         this.modes = modes;
+        this.timeBanks = Object.fromEntries(Object.keys(this.timeBanks).map((id) =>
+          [id, timeBankAtDeal(timeBankOf(this.timeBanks, id, this.settings), this.settings)]));
       } else {
         const seat = this.seats.get(playerId);
         if (seat === undefined) return this.error(connection, 'not-identified', 'Join the table first.', message.requestId);
@@ -102,8 +135,99 @@ export class TableRoom {
     }
     // Once applied, publication cannot turn the accepted action into a reported
     // rejection. Failed viewers are closed independently; healthy peers advance.
-    this.seq++;
+    this.handChanged();
     this.publish({ connection, requestId: message.requestId });
+  }
+
+  /**
+   * Everything about turn clocks worth saving (#9), as a copy: each player's
+   * time bank, with the turn in progress charged up to now, and who is on the
+   * clock. Restore with `new TableRoom({ turnClock })`, then `rearmTurnClock()`.
+   */
+  get turnClockState(): TurnClockState {
+    const running = this.running;
+    return {
+      timeBanks: { ...(running ? this.chargedBanks(running) : this.timeBanks) },
+      running: running && { playerId: running.playerId, seat: running.seat },
+    };
+  }
+
+  /**
+   * Gives whoever is to act a fresh turn clock, without charging their time
+   * bank for a clock that was running. #9 calls this once after restoring a
+   * table mid-hand; between hands it starts nothing.
+   */
+  rearmTurnClock(): void {
+    this.stopTurnClock(false);
+    this.startTurnClock();
+    this.publish();
+  }
+
+  /** Stops the turn clock for good. Call when the room is discarded, so no timer outlives it. */
+  close(): void {
+    this.closed = true;
+    this.stopTurnClock(false);
+  }
+
+  /** The hand changed: one new revision, and the clock moves to whoever acts next. */
+  private handChanged(): void {
+    this.seq++;
+    this.stopTurnClock(true);
+    this.startTurnClock();
+  }
+
+  private chargedBanks(running: NonNullable<TableRoom['running']>): TimeBanks {
+    return chargedTimeBanks(this.timeBanks, running.playerId, this.elapsedMs(running), this.settings);
+  }
+
+  /** Whole milliseconds, so time banks and the clocks sent to clients stay whole numbers. */
+  private elapsedMs(running: NonNullable<TableRoom['running']>): number {
+    return Math.floor(this.timer.now() - running.startedAt);
+  }
+
+  private stopTurnClock(charge: boolean): void {
+    this.cancelDeadline?.();
+    this.cancelDeadline = null;
+    this.armed++;
+    if (this.running && charge) this.timeBanks = this.chargedBanks(this.running);
+    this.running = null;
+  }
+
+  /** Only a player with a decision is timed: run-outs, showdowns and the time between hands have no actor. */
+  private startTurnClock(): void {
+    if (this.closed) return;
+    const { handStatus, turn } = this.engine.view(null);
+    if (handStatus !== 'playing' || !turn) return;
+    const playerId = this.seatOwners.get(turn.seat)!;
+    this.running = { playerId, seat: turn.seat, startedAt: this.timer.now() };
+    this.armDeadline(turnBudgetMs(timeBankOf(this.timeBanks, playerId, this.settings), this.settings));
+  }
+
+  private armDeadline(delayMs: number): void {
+    const armed = ++this.armed;
+    this.cancelDeadline = this.timer.schedule(() => {
+      if (armed === this.armed) this.deadline();
+    // Never more than a timer can hold, whatever the settings say: `deadline` waits out the rest.
+    }, timerDelayMs(delayMs));
+  }
+
+  /** The scheduled deadline arrived for the clock that is still running. */
+  private deadline(): void {
+    this.cancelDeadline = null;
+    const running = this.running;
+    if (!running) return;
+    const bank = timeBankOf(this.timeBanks, running.playerId, this.settings);
+    const left = turnBudgetMs(bank, this.settings) - (this.timer.now() - running.startedAt);
+    // A scheduler may run a little early; the player keeps every millisecond.
+    if (left > 0) return this.armDeadline(left);
+    try {
+      this.missedTurn(running.playerId);
+    } catch (error) {
+      // Thrown into a timer callback this would take the process down.
+      console.error('Could not act for a player whose time ran out:', error);
+    }
+    // Acting for the player moves the clock on; if it could not, do not leave an expired clock running.
+    if (this.running === running) this.stopTurnClock(true);
   }
 
   /** A copy of every seat mode, keyed by player id, for saving (#9). */
@@ -117,12 +241,12 @@ export class TableRoom {
   }
 
   /**
-   * The player let a turn run out. Nothing calls this yet: the turn timer (#42)
-   * will, and this is all it needs to call. If it is that player's turn, the
+   * The player let a turn run out; the turn clock calls this when the turn
+   * time and the time bank are both spent. If it is that player's turn, the
    * room acts for them (a check when checking is free, otherwise a fold) so the
    * hand moves on; then a `playing` seat becomes `away` by `timeout`. A seat
-   * that checked is still in the hand, so the timer calls this again each time
-   * the action comes back to it.
+   * that checked is still in the hand, and is timed again each time the action
+   * comes back to it.
    */
   missedTurn(playerId: string): void {
     const seat = this.seats.get(playerId);
@@ -140,7 +264,7 @@ export class TableRoom {
     const modeChanged = current.mode !== next.mode || current.reason !== next.reason;
     if (!modeChanged && !handChanged) return;
     this.modes = withMode(this.modes, playerId, next);
-    if (this.foldAutoFoldSeats() || handChanged) this.seq++;
+    if (this.foldAutoFoldSeats() || handChanged) this.handChanged();
     this.publish();
   }
 
@@ -198,9 +322,17 @@ export class TableRoom {
   private snapshot(id: string): TableSnapshot {
     const viewerSeat = this.seats.get(id) ?? null;
     const game = this.engine.view(viewerSeat);
+    const running = this.running;
     return {
       ...game,
       seq: this.seq,
+      // Time left as of now, so every snapshot of the same turn, a reconnect's included, is current when sent.
+      turn: game.turn && running?.seat === game.turn.seat ? {
+        seat: game.turn.seat,
+        clock: turnClockView(
+          timeBankOf(this.timeBanks, running.playerId, this.settings), this.elapsedMs(running), this.settings,
+        ),
+      } : game.turn,
       seats: game.seats.map((seat) => {
         const ownerId = this.seatOwners.get(seat.index);
         const metadata = ownerId ? getPlayerById(this.db, ownerId) : null;

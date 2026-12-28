@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { MIN_STARTING_STACK_BIG_BLINDS, validateTableSettings, type TableSettings } from '@deadpan/shared';
+import {
+  MAX_TIME_BANK_MS, MAX_TURN_TIME_MS, MIN_STARTING_STACK_BIG_BLINDS, validateTableSettings, type TableSettings,
+} from '@deadpan/shared';
 import { DEFAULT_TABLE_SETTINGS } from './tableSettings';
 
 const valid: TableSettings = {
@@ -63,6 +65,14 @@ describe('validateTableSettings', () => {
     expect(problems({ turnTimeMs: 0 })).toEqual(['turnTimeMs must be at least 1.']);
     expect(problems({ timeBankMs: 0 })).toEqual([]);
     expect(problems({ timeBankMs: -1 })).toEqual(['timeBankMs must be at least 0.']);
+  });
+
+  test('turn time and time bank have maximums, far below what a timer can hold', () => {
+    expect(problems({ turnTimeMs: MAX_TURN_TIME_MS, timeBankMs: MAX_TIME_BANK_MS })).toEqual([]);
+    expect(problems({ turnTimeMs: MAX_TURN_TIME_MS + 1 })).toEqual([`turnTimeMs must be at most ${MAX_TURN_TIME_MS}.`]);
+    expect(problems({ timeBankMs: MAX_TIME_BANK_MS + 1 })).toEqual([`timeBankMs must be at most ${MAX_TIME_BANK_MS}.`]);
+    expect(problems({ turnTimeMs: 3_000_000_000 })).toHaveLength(1);
+    expect(MAX_TURN_TIME_MS + MAX_TIME_BANK_MS).toBeLessThan(2 ** 31 - 1);
   });
 
   test('reports every problem together', () => {

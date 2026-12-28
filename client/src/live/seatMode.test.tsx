@@ -36,7 +36,7 @@ describe('seat mode decoding', () => {
   });
 
   test('the playground mocks carry a seat mode on every player, and one away seat', () => {
-    const players = makeSnapshot('waiting', 9, 1, 1000).seats.flatMap((seat) => seat.player ?? []);
+    const players = makeSnapshot('waiting', 9, 1).seats.flatMap((seat) => seat.player ?? []);
     expect(players.every((player) => (player.seatMode === 'playing') === (player.seatModeReason === null))).toBe(true);
     expect(players.filter((player) => player.status === 'sitting-out'))
       .toEqual([expect.objectContaining({ seatMode: 'away', seatModeReason: 'self' })]);
@@ -45,7 +45,7 @@ describe('seat mode decoding', () => {
 
 describe('the seat mode control', () => {
   test('a viewer without a seat has no control', () => {
-    expect(seatModeControl(makeSnapshot('not-seated', 4, 1, 1000))).toBeNull();
+    expect(seatModeControl(makeSnapshot('not-seated', 4, 1))).toBeNull();
   });
 
   test('a playing seat can sit out, from the next hand or after the hand it holds', () => {

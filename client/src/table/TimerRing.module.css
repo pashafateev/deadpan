@@ -17,5 +17,34 @@
   fill: none;
   stroke: var(--accent);
   stroke-width: 6;
-  stroke-linecap: round;
+  /* Matches the redraw interval, so the ring moves evenly between redraws. */
+  transition: stroke-dashoffset 0.1s linear;
+}
+
+.ring[data-phase='bank'] .progress {
+  stroke: var(--danger);
+}
+
+.ring[data-phase='out'] .progress {
+  opacity: 0;
+}
+
+/* Placeholder look for the time bank until the mockups cover it. It sits under the stack, inside the seat's plate. */
+.timeBank {
+  align-self: center;
+  margin-top: 2px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 50%);
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.5;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.timeBank[data-running='true'] {
+  background: var(--danger);
+  color: var(--text);
 }

@@ -519,7 +519,7 @@ describe('unexpected network responses', () => {
     '{"kind":"error","code":"unknown","message":"not a known error"}',
     '{"kind":"snapshot","snapshot":{"seq":2}}',
     JSON.stringify({ kind: 'snapshot', snapshot: playing({ seq: -1 }) }),
-    JSON.stringify({ kind: 'snapshot', snapshot: playing({ turn: { seat: 0, clock: { startedAt: 0, durationMs: 0, timeBankMs: 0 } } }) }),
+    JSON.stringify({ kind: 'snapshot', snapshot: playing({ turn: { seat: 0, clock: { turnTimeMs: 0, timeBankFullMs: 0, turnRemainingMs: 0, timeBankRemainingMs: 0 } } }) }),
   ])('fails closed on malformed input without replacing the previous snapshot: %s', (data) => {
     const { connection, socket } = connected(playing());
     const before = connection.getState().snapshot;

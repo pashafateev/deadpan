@@ -25,7 +25,7 @@ export function Playground() {
   const [boardShown, setBoardShown] = useState(5);
 
   const snapshot = useMemo(
-    () => makeSnapshot(scenario, playerCount, deal, Date.now()),
+    () => makeSnapshot(scenario, playerCount, deal),
     [scenario, playerCount, deal],
   );
 

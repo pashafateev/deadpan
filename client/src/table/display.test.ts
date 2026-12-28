@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { makeSnapshot, SCENARIOS } from '../playground/mocks';
 import { seatStatusLabel, tableControls, turnForSeat } from './display';
 
-const myTurn = () => makeSnapshot('my-turn', 6, 1, 1000);
+const myTurn = () => makeSnapshot('my-turn', 6, 1);
 
 describe('seat status labels', () => {
   test('an offline acting seat shows its connection status without losing the turn highlight', () => {
@@ -34,7 +34,7 @@ describe('turnForSeat', () => {
     const snapshot = myTurn();
     expect(turnForSeat(snapshot, snapshot.mySeat!)).toEqual({
       seat: snapshot.mySeat,
-      clock: { startedAt: 1000, durationMs: 20_000, timeBankMs: 30_000 },
+      clock: { turnTimeMs: 20_000, timeBankFullMs: 30_000, turnRemainingMs: 20_000, timeBankRemainingMs: 30_000 },
     });
   });
 
@@ -64,7 +64,7 @@ describe('tableControls', () => {
   });
 
   test('keeps pre-actions in timed playground waiting views, but not live waiting views', () => {
-    const snapshot = makeSnapshot('waiting', 2, 1, 1000);
+    const snapshot = makeSnapshot('waiting', 2, 1);
     expect(tableControls(snapshot)).toBe('pre-actions');
     snapshot.preActionsEnabled = false;
     expect(tableControls(snapshot)).toBeNull();
@@ -87,7 +87,7 @@ describe('tableControls', () => {
   });
 
   test('pre-actions are absent outside betting streets', () => {
-    const snapshot = makeSnapshot('waiting', 2, 1, 1000);
+    const snapshot = makeSnapshot('waiting', 2, 1);
     expect(tableControls({ ...snapshot, street: null })).toBeNull();
     expect(tableControls({ ...snapshot, street: 'showdown' })).toBeNull();
   });
@@ -96,17 +96,19 @@ describe('tableControls', () => {
 describe('playground snapshot migration', () => {
   test.each([2, 6, 9])('preserves all scenarios with %i players', (count) => {
     for (const scenario of Object.keys(SCENARIOS) as (keyof typeof SCENARIOS)[]) {
-      const snapshot = makeSnapshot(scenario, count, 7, 2000);
+      const snapshot = makeSnapshot(scenario, count, 7);
       expect(snapshot.handStatus).toBe(scenario === 'showdown' ? 'complete' : 'playing');
       expect(snapshot.preActionsEnabled).toBe(true);
       expect(snapshot.seq).toBe(7);
       if (snapshot.turn) {
         expect(snapshot.turn).toEqual({
           seat: expect.any(Number),
-          clock: { startedAt: 2000, durationMs: 20_000, timeBankMs: 30_000 },
+          clock: scenario === 'time-bank'
+            ? { turnTimeMs: 20_000, timeBankFullMs: 30_000, turnRemainingMs: 0, timeBankRemainingMs: 15_000 }
+            : { turnTimeMs: 20_000, timeBankFullMs: 30_000, turnRemainingMs: 20_000, timeBankRemainingMs: 30_000 },
         } satisfies TableTurn);
       }
-      const expected = scenario === 'my-turn' ? 'actions' : scenario === 'waiting' ? 'pre-actions' : null;
+      const expected = scenario === 'my-turn' || scenario === 'time-bank' ? 'actions' : scenario === 'waiting' ? 'pre-actions' : null;
       expect(tableControls(snapshot)).toBe(expected);
     }
   });

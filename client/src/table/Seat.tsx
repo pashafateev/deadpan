@@ -4,7 +4,7 @@ import { AnimatedChips } from './ChipCount';
 import { seatLabel } from './display';
 import { PlayingCard } from './PlayingCard';
 import styles from './Seat.module.css';
-import { TimerRing } from './TimerRing';
+import { TimeBank, TimerRing } from './TimerRing';
 
 export type SeatSize = 'compact' | 'regular' | 'hero';
 
@@ -66,6 +66,8 @@ export function Seat({ player, size, turn, badges, winner }: Props) {
           <span className={styles.stack}>
             <AnimatedChips amount={player.stack} />
           </span>
+          {/* A table with no time bank has nothing to read out. */}
+          {turn?.clock && turn.clock.timeBankFullMs > 0 && <TimeBank clock={turn.clock} />}
         </div>
         {badges.length > 0 && (
           <div className={styles.badges}>
