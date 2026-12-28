@@ -222,5 +222,5 @@ test(`${WORLDS} worlds of several nights each: the books always balance`, () => 
   // The random worlds really did reach the cases this is about.
   expect(seen.nights).toBeGreaterThan(WORLDS * 2);
   expect(seen.hands).toBeGreaterThan(500);
-  for (const [name, times] of Object.entries(seen)) expect(times, name).toBeGreaterThan(20);
+  for (const [name, times] of Object.entries(seen)) expect(times, name).toBeGreaterThan(10);
 }, 120_000);

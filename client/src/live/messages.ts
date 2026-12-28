@@ -1,5 +1,5 @@
 import {
-  HAND_STATUSES, PLAYER_STATUSES, RANKS, REQUEST_ERROR_CODES, SEAT_MODE_REASONS, SEAT_MODES, STREETS, SUITS,
+  HAND_STATUSES, isValidAvatar, PLAYER_STATUSES, RANKS, REQUEST_ERROR_CODES, SEAT_MODE_REASONS, SEAT_MODES, STREETS, SUITS,
   type Card, type PlayerView, type ServerMessage, type TableSnapshot, type TurnClock,
 } from '@deadpan/shared';
 import { clockReceivedAt } from '../table/turnClock';
@@ -161,7 +161,13 @@ export function readServerMessage(data: unknown): ServerMessage | null {
   if (value.replyTo !== undefined && (!chips(value.replyTo) || value.replyTo === 0)) return null;
   const reply = value.replyTo === undefined ? {} : { replyTo: value.replyTo };
   if (value.kind === 'snapshot' && snapshot(value.snapshot)) {
-    return { kind: 'snapshot', snapshot: copySnapshot(value.snapshot), ...reply };
+    const view = copySnapshot(value.snapshot);
+    if (value.watching === undefined) return { kind: 'snapshot', snapshot: view, ...reply };
+    // Only a viewer without a seat is a watcher (#10).
+    const who = value.watching;
+    if (view.mySeat !== null || !record(who) || typeof who.id !== 'string' || who.id.length === 0 || who.id.length > 128
+      || typeof who.name !== 'string' || who.name.length === 0 || who.name.length > 128 || !isValidAvatar(who.avatar)) return null;
+    return { kind: 'snapshot', snapshot: view, ...reply, watching: { id: who.id, name: who.name, avatar: who.avatar } };
   }
   if (value.kind === 'error' && oneOf(value.code, REQUEST_ERROR_CODES) &&
       typeof value.message === 'string' && value.message.length <= 512) {
