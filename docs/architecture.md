@@ -137,7 +137,7 @@ payouts from there. `decisions.md` has the rule and the reasons.
   next deal and they watch, with `mySeat` null and a `watching` field on the `snapshot` message
   (provisional). The table is saved (#9), so restarting the
   server does not reset it. The table resets when the night ends: three hours with no hand
-  finished, checked at startup, on every `hello` and once a minute; every socket is then closed
+  finished, checked at startup, on every `hello`, before any change to the table and once a minute; every socket is then closed
   with 4410. See `docs/decisions.md` for the definition of a night.
 - All-in runouts and settlement happen through the engine without artificial
   delays. Paid-out snapshots clear live bets/pots and aggregate each winner's

@@ -296,7 +296,10 @@ a shared password.
     or from `started_at` if no hand has finished: 2:59:59 is still open, 3:00:00
     is over. Seats do not hold a night open, and nobody can end one by hand.
   - **Stopping the server does not end a night.** Expiry is checked at
-    startup, on every `hello`, and once a minute while a night is open. A
+    startup, on every `hello`, before any request that changes the table,
+    before an overdue turn timeout acts, and once a minute while a night is
+    open. A hand that finishes after the window ran out is not recorded and
+    does not renew the night. A
     night that ran out while the machine was stopped ends at the next start.
   - **Ending** sets `ended_at` to the end of the last hand, deletes the saved
     table, empties the table, and closes every connection with close code 4410

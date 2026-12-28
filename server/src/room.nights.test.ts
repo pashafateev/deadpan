@@ -272,6 +272,40 @@ describe('a night ends after three hours with no hand', () => {
     expect([...table.time.live(), ...table.time.nightChecks()]).toEqual([]);
   });
 
+  test('an overdue turn timeout cannot finish a hand in an expired night and keep it open', () => {
+    const table = startTable(2);
+    const night = openNightId(table);
+    playHand(table);
+    const endedAt = table.time.wallNow();
+    const afterFirstHand = results(table.db, night);
+    table.time.advance(MINUTE);
+    deal(table);
+    // The process was suspended for three hours: the turn timeout is overdue, and runs before the night check.
+    table.time.skip(3 * HOUR);
+    table.time.fireEarly();
+    expect(table.closes.map((close) => close.code)).toEqual([CLOSE_CODES.nightOver, CLOSE_CODES.nightOver]);
+    expect(table.room.nightId).toBeNull();
+    expect(nights(table.db)).toMatchObject([{ ended_at: endedAt, hands_played: 1 }]);
+    expect(results(table.db, night)).toEqual(afterFirstHand);
+    expect([...table.time.live(), ...table.time.nightChecks()]).toEqual([]);
+  });
+
+  test('a player action cannot finish a hand in an expired night either', () => {
+    const table = startTable(2);
+    const night = openNightId(table);
+    playHand(table);
+    const endedAt = table.time.wallNow();
+    const afterFirstHand = results(table.db, night);
+    table.time.advance(MINUTE);
+    deal(table);
+    table.time.skip(3 * HOUR);
+    turn({ kind: 'fold' })(table);
+    expect(table.closes.map((close) => close.code)).toEqual([CLOSE_CODES.nightOver, CLOSE_CODES.nightOver]);
+    expect(table.room.nightId).toBeNull();
+    expect(nights(table.db)).toMatchObject([{ ended_at: endedAt, hands_played: 1 }]);
+    expect(results(table.db, night)).toEqual(afterFirstHand);
+  });
+
   test('a night that cannot be closed stays open, and the next check tries again', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const table = startTable(2);

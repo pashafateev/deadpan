@@ -292,6 +292,9 @@ export class TableRoom {
       }
       return;
     }
+    // A request to change something that arrives after the window ran out (the process was suspended, say) ends the night instead:
+    // it must not finish a hand and make the night look fresh. The connection was just closed with "night over".
+    if (this.checkNight()) return;
     // A player who is out for the night watches: they can ask for the table, nothing else.
     if (!this.seats.has(playerId)) {
       return this.error(connection, 'illegal-action', OUT_FOR_THE_NIGHT, message.requestId);
@@ -399,7 +402,10 @@ export class TableRoom {
     this.stopTurnClock(true);
     this.startTurnClock();
     const { handStatus, seats } = this.engine.view(null);
-    if (this.handOpen && handStatus === 'complete' && this.night) {
+    // A hand that finishes after the window ran out is not recorded and does not renew the night: every way in
+    // checks first, and if that check could not end the night, the next one still finds it expired.
+    if (this.handOpen && handStatus === 'complete' && this.night
+      && !nightExpired(this.night, this.clock.now(), this.idleMs)) {
       // Every seated player's stack as the hand ended; a player who lost everything is recorded with 0.
       const stacks = { ...this.finished?.stacks };
       for (const seat of seats) if (seat.player) stacks[this.seatOwners.get(seat.index)!] = seat.player.stack;
@@ -526,6 +532,8 @@ export class TableRoom {
     this.cancelDeadline = null;
     const running = this.running;
     if (!running) return;
+    // An overdue timeout can run before an overdue night check; the night ends first, and the hand with it.
+    if (this.checkNight()) return;
     const bank = timeBankOf(this.timeBanks, running.playerId, this.settings);
     const left = turnBudgetMs(bank, this.settings) - (this.timer.now() - running.startedAt);
     // A scheduler may run a little early; the player keeps every millisecond.
