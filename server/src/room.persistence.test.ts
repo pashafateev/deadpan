@@ -288,6 +288,22 @@ describe('saving', () => {
     expect(logs.mock.calls[0]![0]).toMatch(/saved again.*4 failed writes/);
   });
 
+  test('a change that failed to save and was then undone leaves nothing unsaved', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const table = startTable(2);
+    deal(table);
+    table.db.exec('ALTER TABLE table_state RENAME TO table_state_gone');
+    sitOut(1)(table);
+    expect(table.room.unsaved).toMatchObject({ failedWrites: 1 });
+    table.db.exec('ALTER TABLE table_state_gone RENAME TO table_state');
+    // Back to the mode the database already holds: there is nothing to write, and nothing unsaved.
+    sitIn(1)(table);
+    expect(table.room.unsaved).toBeNull();
+    expect(logs).toHaveBeenCalledTimes(1);
+    expect(views(restartTable(table))).toEqual(views(table));
+  });
+
   test('a table that was never saved reports revision null as what a restart would bring back', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const table = startTable(0, { settings: { maxSeats: 2 } });

@@ -178,10 +178,13 @@ export class TableRoom {
     try {
       const document = this.tableState;
       const text = JSON.stringify(document);
-      if (text === this.lastSaved) return;
-      writeTableState(this.db, document.seq, text);
-      this.lastSaved = text;
-      this.savedSeq = document.seq;
+      // An unchanged table is not written again, but it does count as saved: a change whose
+      // write failed and that was then undone leaves the database holding the table as it is.
+      if (text !== this.lastSaved) {
+        writeTableState(this.db, document.seq, text);
+        this.lastSaved = text;
+        this.savedSeq = document.seq;
+      }
     } catch (error) {
       if (this.failing) this.failing.failedWrites++;
       else {
