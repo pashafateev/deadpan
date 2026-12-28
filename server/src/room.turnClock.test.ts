@@ -191,7 +191,7 @@ describe('TableRoom turn clock', () => {
     expect(t.player(first)).toMatchObject({ status: 'folded', seatMode: 'away' });
   });
 
-  test('a timed-out player who could check stays in the hand with an empty bank and is timed again', () => {
+  test('a timed-out player who could check stays in the hand with an empty bank and is never timed again in it', () => {
     const t = table();
     t.deal();
     // Everyone calls; the big blind is left with a free check.
@@ -202,15 +202,17 @@ describe('TableRoom turn clock', () => {
     expect(t.view().seq).toBe(seq + 1);
     expect(t.player(checker)).toMatchObject({ status: 'active', seatMode: 'away', seatModeReason: 'timeout' });
     expect(t.view().street).toBe('flop');
-    // Play round to the same player again: they get the turn time only.
-    while (t.actor() !== checker) t.act(t.actor(), { kind: 'check' });
-    expect(t.clock()).toEqual({ ...FULL, timeBankRemainingMs: 0 });
-    const again = t.view().seq;
-    t.time.advance(TURN - 1);
-    expect(t.view().seq).toBe(again);
-    t.time.advance(1);
-    expect(t.view().seq).toBe(again + 1);
-    expect(t.time.live()).toHaveLength(t.view().handStatus === 'playing' ? 1 : 0);
+    // The others check the hand down: the room checks for the absent player at once, so the clock is only ever theirs.
+    while (t.view().handStatus === 'playing') {
+      expect(t.actor()).not.toBe(checker);
+      expect(t.clock()).toEqual(FULL);
+      expect(t.time.live()).toHaveLength(1);
+      t.act(t.actor(), { kind: 'check' });
+    }
+    expect(t.view().street).toBe('showdown');
+    expect(t.player(checker)).toMatchObject({ status: 'active', seatMode: 'away', seatModeReason: 'timeout' });
+    expect(t.room.turnClockState.timeBanks).toEqual({ [t.ids[checker]!]: 0 });
+    expect(t.time.live()).toHaveLength(0);
   });
 
   test('the same player acting twice in a row gets a fresh turn clock each time', () => {

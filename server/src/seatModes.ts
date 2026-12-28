@@ -43,14 +43,33 @@ export function adminSetMode(mode: SeatMode): SeatModeState {
   return mode === 'playing' ? PLAYING : { mode, reason: 'admin' };
 }
 
-/** A missed turn sits a playing seat out. Modes already set, by anyone, are kept. */
-export function modeAfterMissedTurn(current: SeatModeState): SeatModeState {
-  return current.mode === 'playing' ? { mode: 'away', reason: 'timeout' } : current;
+/**
+ * What the room does for a seat in a hand the moment the action reaches it,
+ * with no turn clock (#49): `fold` for an `auto-fold` seat, even when a check
+ * is free; `check-or-fold` for a seat that is `away` because it timed out or
+ * an admin set it, since that player is gone; null when the player takes
+ * their own turn. A player who tapped "Sit out" still plays the hand they
+ * hold. To act at once for them too, drop the `reason` test here.
+ */
+export function actsAtOnce(current: SeatModeState): 'fold' | 'check-or-fold' | null {
+  if (current.mode === 'auto-fold') return 'fold';
+  if (current.mode === 'away' && current.reason !== 'self') return 'check-or-fold';
+  return null;
 }
 
-/** When a hand is dealt, a playing seat nobody is connected to is treated as a missed turn. */
+/**
+ * A missed turn sits a playing seat out, and a player who sat out by their own
+ * choice and then stopped answering is away by `timeout` from that turn on, so
+ * the hand is not kept waiting for them twice. Other modes are kept.
+ */
+export function modeAfterMissedTurn(current: SeatModeState): SeatModeState {
+  const self = current.mode === 'away' && current.reason === 'self';
+  return current.mode === 'playing' || self ? { mode: 'away', reason: 'timeout' } : current;
+}
+
+/** When a hand is dealt, a playing seat nobody is connected to is sat out as if it had missed a turn. */
 export function modeAtDeal(current: SeatModeState, connected: boolean): SeatModeState {
-  return connected ? current : modeAfterMissedTurn(current);
+  return connected || current.mode !== 'playing' ? current : modeAfterMissedTurn(current);
 }
 
 /**

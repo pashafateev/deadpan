@@ -97,7 +97,7 @@ describe('a table restarted from its database', () => {
 
   test('keeps a player whose time ran out in the hand they checked, and away after it', () => {
     const everything = turnTimeMs + timeBankMs;
-    const steps = [deal, call, call, check, wait(everything), check, check, check, check, check, check, check, check, deal, fold];
+    const steps = [deal, call, call, check, wait(everything), check, check, check, check, check, check, deal, fold];
     const table = startTable(3);
     for (const step of steps.slice(0, 5)) step(table);
     expect(view(table).seats.find((seat) => seat.player!.seatModeReason === 'timeout')?.player)
@@ -431,6 +431,6 @@ describe('an action that was applied is always saved, published and acknowledged
     expect(table.clients[0]!.messages.at(-1)!.kind).toBe('snapshot');
     expect(view(table)).toMatchObject({ seq: 2, turn: { seat: 1 } });
     expect(parseTableState(readTableState(table.db)!).seq).toBe(2);
-    expect(errors).toHaveBeenCalledWith('Could not act for an auto-fold seat:', expect.any(Error));
+    expect(errors).toHaveBeenCalledWith('Could not act for a seat the room plays for:', expect.any(Error));
   });
 });

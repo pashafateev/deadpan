@@ -7,7 +7,7 @@ import { openDb } from './db';
 import { EngineAdapter, RejectedRequest } from './engine/adapter';
 import { findPlayer, getPlayerById, savePlayer } from './players';
 import {
-  adminSetMode, isDealtIn, modeAfterMissedTurn, modeAfterReconnect, modeAtDeal, PLAYING, seatModeOf, sitIn, sitOut,
+  actsAtOnce, adminSetMode, isDealtIn, modeAfterMissedTurn, modeAfterReconnect, modeAtDeal, PLAYING, seatModeOf, sitIn, sitOut,
   type SeatModes, type SeatModeState,
 } from './seatModes';
 import { RejectedTableState, TABLE_STATE_VERSION, writeTableState, type TableStateDocument } from './tableState';
@@ -273,9 +273,9 @@ export class TableRoom {
       return;
     }
     // Once applied, nothing can turn the accepted request into a reported
-    // rejection: not what the room then does for auto-fold seats (which never
+    // rejection: not what the room then does for seats it plays for (which never
     // throws), nor publication. Failed viewers are closed independently; healthy peers advance.
-    this.foldAutoFoldSeats();
+    this.actForAbsentSeats();
     this.handChanged();
     this.publish({ connection, requestId: message.requestId });
   }
@@ -296,11 +296,13 @@ export class TableRoom {
   /**
    * Gives whoever is to act a fresh turn clock, without charging their time
    * bank for a clock that was running. #9 calls this once after restoring a
-   * table mid-hand; between hands it starts nothing.
+   * table mid-hand; between hands it starts nothing. A seat the room plays for
+   * gets no clock: a table saved with one to act is moved on first.
    */
   rearmTurnClock(): void {
     this.stopTurnClock(false);
-    this.startTurnClock();
+    if (this.actForAbsentSeats()) this.handChanged();
+    else this.startTurnClock();
     this.publish();
   }
 
@@ -399,16 +401,16 @@ export class TableRoom {
    * The player let a turn run out; the turn clock calls this when the turn
    * time and the time bank are both spent. If it is that player's turn, the
    * room acts for them (a check when checking is free, otherwise a fold) so the
-   * hand moves on; then a `playing` seat becomes `away` by `timeout`. A seat
-   * that checked is still in the hand, and is timed again each time the action
-   * comes back to it.
+   * hand moves on; then the seat becomes `away` by `timeout`. A seat that
+   * checked is still in the hand, and from then on the room acts for it at
+   * once, with no clock, until the player taps "I'm back" (#49).
    */
   missedTurn(playerId: string): void {
     const seat = this.seats.get(playerId);
     if (seat === undefined) throw new Error('That player is not seated.');
     const view = this.engine.view(seat);
     const onTurn = view.handStatus === 'playing' && view.turn?.seat === seat && view.legalActions !== null;
-    const acted = onTurn && this.actFor(seat, view.legalActions!.canCheck ? ['check', 'fold'] : ['fold', 'check']);
+    const acted = onTurn && this.checkOrFold(seat);
     this.changeMode(playerId, modeAfterMissedTurn(seatModeOf(this.modes, playerId)), acted);
   }
 
@@ -419,30 +421,41 @@ export class TableRoom {
     const modeChanged = current.mode !== next.mode || current.reason !== next.reason;
     if (!modeChanged && !handChanged) return;
     this.modes = withMode(this.modes, playerId, next);
-    if (this.foldAutoFoldSeats() || handChanged) this.handChanged();
+    if (this.actForAbsentSeats() || handChanged) this.handChanged();
     this.publish();
   }
 
   /**
-   * An `auto-fold` seat folds the moment the action reaches it, even when a
-   * check is free. Returns whether any acted. It runs after a request has
-   * already been applied, so it never throws: a failure is logged and the
-   * seat is left to its turn clock.
+   * Nobody waits for a seat the room plays for (`actsAtOnce`): while the
+   * action is on one, the room acts for it right away, so a run of them is
+   * settled in one step, under one revision, with no turn clock. An
+   * `auto-fold` seat folds even when a check is free; a seat away by timeout
+   * or admin checks when checking is free and otherwise folds. Chips are never
+   * put in. Returns whether any acted. It runs after a request has already
+   * been applied, so it never throws: a failure is logged and the seat is left
+   * to its turn clock. It ends because every pass applies an action to a hand
+   * that has finitely many.
    */
-  private foldAutoFoldSeats(): boolean {
+  private actForAbsentSeats(): boolean {
     let acted = false;
     try {
       for (;;) {
         const { handStatus, turn } = this.engine.view(null);
         if (handStatus !== 'playing' || !turn) return acted;
-        if (seatModeOf(this.modes, this.seatOwners.get(turn.seat)!).mode !== 'auto-fold') return acted;
-        if (!this.actFor(turn.seat, ['fold', 'check'])) return acted;
+        const what = actsAtOnce(seatModeOf(this.modes, this.seatOwners.get(turn.seat)!));
+        if (!what) return acted;
+        if (!(what === 'fold' ? this.actFor(turn.seat, ['fold', 'check']) : this.checkOrFold(turn.seat))) return acted;
         acted = true;
       }
     } catch (error) {
-      console.error('Could not act for an auto-fold seat:', error);
+      console.error('Could not act for a seat the room plays for:', error);
       return acted;
     }
+  }
+
+  /** A check when checking is free, otherwise a fold. Returns false when the rules library accepts neither. */
+  private checkOrFold(seat: number): boolean {
+    return this.actFor(seat, this.engine.view(seat).legalActions?.canCheck ? ['check', 'fold'] : ['fold', 'check']);
   }
 
   /**
