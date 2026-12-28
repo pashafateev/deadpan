@@ -63,8 +63,8 @@ in the same PR as the change.
 - **Not built:**
   pre-actions, pauses between streets, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 956 tests in 48 files
-  (360 client, 596 server);
+- **Checks in this worktree:** `pnpm test` passes 990 tests in 50 files
+  (363 client, 627 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
