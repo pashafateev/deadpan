@@ -1,4 +1,6 @@
-import { ActionType, PlayerStatus as EngineStatus, PokerEngine, Street as EngineStreet } from '@pokertools/engine';
+import {
+  ActionType, auditChipConservation, calculateTotalChips, PlayerStatus as EngineStatus, PokerEngine, Street as EngineStreet,
+} from '@pokertools/engine';
 import type { Action, Player, Snapshot } from '@pokertools/engine';
 import { RANKS, SUITS } from '@deadpan/shared';
 import type { Card, LegalActions, PlayerAction, PlayerView, Street, TableSettings, TableSnapshot, Winner } from '@deadpan/shared';
@@ -106,6 +108,22 @@ export class EngineAdapter {
     adapter.smallBlindSeat = save.smallBlindSeat;
     adapter.lastBettingStreet = save.lastBettingStreet;
     return adapter;
+  }
+
+  /** Every chip at the table: stacks, bets and pots in the library, and the stacks of benched players. */
+  totalChips(): number {
+    return calculateTotalChips(this.engine.state)
+      + [...this.benched.values()].reduce((sum, player) => sum + player.stack, 0);
+  }
+
+  /**
+   * Throws when the hand's chips do not add up to what the library recorded
+   * at the deal. The library runs this same check after every action, so a
+   * restored hand that fails it could never be played on.
+   */
+  audit(): void {
+    const state = this.engine.state;
+    if (typeof state.initialChips === 'number') auditChipConservation(state, state.initialChips);
   }
 
   /** Every seated player, benched ones included: who owns which seat, for a room rebuilding itself from a save. */

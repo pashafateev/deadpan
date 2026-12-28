@@ -69,6 +69,10 @@ export class TableRoom {
   private closed = false;
   /** The document last written to the database, as text, so an unchanged table is not written again. */
   private lastSaved: string | null = null;
+  /** The revision of that document; null until this room has written one. */
+  private savedSeq: number | null = null;
+  /** Set while writes are failing: when the first one failed (time of day) and how many have. */
+  private failing: { since: number; failedWrites: number } | null = null;
 
   constructor(options: RoomOptions = {}) {
     this.db = options.db ?? openDb(':memory:');
@@ -122,6 +126,10 @@ export class TableRoom {
         this.seats.set(id, seat);
         this.seatOwners.set(seat, id);
       }
+      engine.audit();
+      if (engine.totalChips() !== saved.chips) {
+        throw new Error(`It holds ${engine.totalChips()} chips; ${saved.chips} were on the table when it was saved.`);
+      }
       for (const viewer of [null, ...this.seatOwners.keys()]) {
         for (const seat of engine.view(viewer).seats) {
           if (seat.player && !(Number.isSafeInteger(seat.player.stack) && seat.player.stack >= 0)) {
@@ -144,6 +152,7 @@ export class TableRoom {
     return {
       version: TABLE_STATE_VERSION,
       seq: this.seq,
+      chips: this.engine.totalChips(),
       settings: { ...this.settings },
       engine: this.engine.save(),
       seatModes: structuredClone(this.modes),
@@ -157,8 +166,12 @@ export class TableRoom {
    * Writes the table to the database if it changed since the last write.
    * `publish` calls this before any snapshot is sent, so no player ever sees
    * a table that a restart would not bring back. Synchronous on purpose: one
-   * small row, and nothing else happens in between. A failed write is logged
-   * and play continues from memory; the next change, or `close`, tries again.
+   * small row, and nothing else happens in between.
+   *
+   * Provisional (docs/decisions.md): when a write fails the game is not
+   * stopped. Play continues from memory, the action is still acknowledged,
+   * and the next change, or `close`, tries again. `unsaved` reports it, and
+   * one error is logged when writes start failing and one line when they work again.
    */
   save(): void {
     if (this.closed) return;
@@ -168,9 +181,31 @@ export class TableRoom {
       if (text === this.lastSaved) return;
       writeTableState(this.db, document.seq, text);
       this.lastSaved = text;
+      this.savedSeq = document.seq;
     } catch (error) {
-      console.error('Could not save the table:', error);
+      if (this.failing) this.failing.failedWrites++;
+      else {
+        this.failing = { since: Date.now(), failedWrites: 1 };
+        const kept = this.savedSeq === null ? 'no table at all' : `revision ${this.savedSeq}`;
+        console.error(`The table is not being saved. Play continues from memory, but a restart now would bring back ${kept}.`, error);
+      }
+      return;
     }
+    if (this.failing) {
+      const { since, failedWrites } = this.failing;
+      this.failing = null;
+      console.log(`The table is saved again at revision ${this.seq}, after ${failedWrites} failed writes since ${new Date(since).toISOString()}.`);
+    }
+  }
+
+  /**
+   * Null while the database holds the table as it is. Otherwise: since when
+   * (milliseconds, time of day) writes have failed, how many failed, and the
+   * revision a restart would bring back (null if nothing was ever saved).
+   * `GET /healthz` reports it.
+   */
+  get unsaved(): { since: number; failedWrites: number; savedSeq: number | null } | null {
+    return this.failing && { ...this.failing, savedSeq: this.savedSeq };
   }
 
   receive(connection: Connection, message: ClientMessage): void {
@@ -227,14 +262,15 @@ export class TableRoom {
         if (seat === undefined) return this.error(connection, 'not-identified', 'Join the table first.', message.requestId);
         this.engine.act(seat, message.action);
       }
-      this.foldAutoFoldSeats();
     } catch (error) {
       if (!(error instanceof RejectedRequest)) throw error;
       this.error(connection, error.code, error.message, message.requestId);
       return;
     }
-    // Once applied, publication cannot turn the accepted action into a reported
-    // rejection. Failed viewers are closed independently; healthy peers advance.
+    // Once applied, nothing can turn the accepted request into a reported
+    // rejection: not what the room then does for auto-fold seats (which never
+    // throws), nor publication. Failed viewers are closed independently; healthy peers advance.
+    this.foldAutoFoldSeats();
     this.handChanged();
     this.publish({ connection, requestId: message.requestId });
   }
@@ -361,8 +397,8 @@ export class TableRoom {
     if (seat === undefined) throw new Error('That player is not seated.');
     const view = this.engine.view(seat);
     const onTurn = view.handStatus === 'playing' && view.turn?.seat === seat && view.legalActions !== null;
-    if (onTurn) this.engine.act(seat, { kind: view.legalActions!.canCheck ? 'check' : 'fold' });
-    this.changeMode(playerId, modeAfterMissedTurn(seatModeOf(this.modes, playerId)), onTurn);
+    const acted = onTurn && this.actFor(seat, view.legalActions!.canCheck ? ['check', 'fold'] : ['fold', 'check']);
+    this.changeMode(playerId, modeAfterMissedTurn(seatModeOf(this.modes, playerId)), acted);
   }
 
   /** The revision advances only if the hand itself changed; a mode alone is published at the same revision. */
@@ -376,14 +412,44 @@ export class TableRoom {
     this.publish();
   }
 
-  /** An `auto-fold` seat folds the moment the action reaches it, even when a check is free. Returns whether any did. */
+  /**
+   * An `auto-fold` seat folds the moment the action reaches it, even when a
+   * check is free. Returns whether any acted. It runs after a request has
+   * already been applied, so it never throws: a failure is logged and the
+   * seat is left to its turn clock.
+   */
   private foldAutoFoldSeats(): boolean {
-    for (let folded = false; ; folded = true) {
-      const { handStatus, turn } = this.engine.view(null);
-      if (handStatus !== 'playing' || !turn) return folded;
-      if (seatModeOf(this.modes, this.seatOwners.get(turn.seat)!).mode !== 'auto-fold') return folded;
-      this.engine.act(turn.seat, { kind: 'fold' });
+    let acted = false;
+    try {
+      for (;;) {
+        const { handStatus, turn } = this.engine.view(null);
+        if (handStatus !== 'playing' || !turn) return acted;
+        if (seatModeOf(this.modes, this.seatOwners.get(turn.seat)!).mode !== 'auto-fold') return acted;
+        if (!this.actFor(turn.seat, ['fold', 'check'])) return acted;
+        acted = true;
+      }
+    } catch (error) {
+      console.error('Could not act for an auto-fold seat:', error);
+      return acted;
     }
+  }
+
+  /**
+   * The room acts for a seat: the first of `kinds` the rules library accepts.
+   * Returns false when it accepts none. The second choice matters because the
+   * library refuses a fold that would leave a side pot with nobody to win it
+   * (the last player who can act, with the rest all in); that player checks.
+   */
+  private actFor(seat: number, kinds: readonly ('fold' | 'check')[]): boolean {
+    for (const kind of kinds) {
+      try {
+        this.engine.act(seat, { kind });
+        return true;
+      } catch (error) {
+        if (!(error instanceof RejectedRequest)) throw error;
+      }
+    }
+    return false;
   }
 
   disconnect(connection: Connection): void {

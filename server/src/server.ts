@@ -192,7 +192,13 @@ export async function startServer({
           console.error('Database health check failed:', error);
         }
       }
-      const body = JSON.stringify({ status: ok ? 'ok' : 'error' });
+      // A table that cannot be saved is reported but still answers 200: failing the check would
+      // have the host restart the machine, which loses exactly the play that is not saved.
+      const unsaved = ok ? room.unsaved : null;
+      const body = JSON.stringify(unsaved ? {
+        status: 'degraded',
+        unsavedTable: { since: new Date(unsaved.since).toISOString(), failedWrites: unsaved.failedWrites, savedSeq: unsaved.savedSeq },
+      } : { status: ok ? 'ok' : 'error' });
       response.writeHead(ok ? 200 : 503, {
         'content-type': 'application/json; charset=utf-8',
         'content-length': Buffer.byteLength(body),

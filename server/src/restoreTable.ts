@@ -12,7 +12,7 @@ import { parseTableState, readTableState, setAsideTableState } from './tableStat
  *
  * A saved table that cannot be restored (not JSON, an unknown version, blinds
  * or seat count that differ from `settings`, a player missing from `players`,
- * a hand the rules library refuses) must not stop the server from starting,
+ * a hand the rules library refuses, chips that do not add up) must not stop the server from starting,
  * and must not be dealt on as if it were sound. It is moved to
  * `table_state_rejected` with the reason, the error is logged, and the server
  * starts an empty table. Players keep their names and ids; stacks start again.

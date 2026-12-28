@@ -131,7 +131,8 @@ payouts from there. `decisions.md` has the rule and the reasons.
 - A manual deal needs two funded players who are connected and not sitting
   out; an absent player sits out as `away` (seat modes, #8). Completed hands
   remain visible until another deal, which preserves stacks and moves the button.
-  A bust stops further dealing; restart the development server to reset.
+  A bust stops further dealing. The table is saved (#9), so restarting the
+  server does not reset it; see `docs/handoff.md` for resetting by hand.
 - All-in runouts and settlement happen through the engine without artificial
   delays. Paid-out snapshots clear live bets/pots and aggregate each winner's
   awards, preventing chips from being displayed twice.
@@ -157,8 +158,8 @@ payouts from there. `decisions.md` has the rule and the reasons.
   screen, even at a lower revision after a restart. Close codes 4401
   (unauthorized), 4410 (night over) and 4426 (build version mismatch) tell the
   client to stop reconnecting; see `CLOSE_CODES` in `shared/src/messages.ts`.
-- Restarting the server resets the table and version. Persistent recovery
-  and animation events remain separate changes.
+- Restarting the server resumes the saved table at the saved revision (#9).
+  Animation events remain a separate change.
 
 ## How a hand flows (proposed)
 

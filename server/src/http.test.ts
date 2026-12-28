@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import WebSocket from 'ws';
 import type { ServerMessage } from '@deadpan/shared';
 import { openDb } from './db';
+import { TableRoom } from './room';
 import { createRateLimiter, verifySessionToken } from './auth';
 import { startServer } from './server';
 
@@ -40,6 +41,20 @@ describe('HTTP on the WebSocket port', () => {
     expect(response.headers.get('content-type')).toMatch(/^application\/json/);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.json()).toEqual({ status: 'ok' });
+    expect((await fetch(`${server.url}/healthz`, { method: 'HEAD' })).status).toBe(200);
+  });
+
+  test('GET /healthz stays 200 while the table cannot be saved, and says so in its body', async () => {
+    // A failing health check would have the host restart the machine, losing exactly the unsaved play.
+    const room = new TableRoom();
+    const server = await start({ room });
+    vi.spyOn(room, 'unsaved', 'get').mockReturnValue({ since: Date.UTC(2026, 11, 27, 20, 0, 0), failedWrites: 6, savedSeq: 1 });
+    const response = await fetch(`${server.url}/healthz`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      status: 'degraded',
+      unsavedTable: { since: '2026-12-27T20:00:00.000Z', failedWrites: 6, savedSeq: 1 },
+    });
     expect((await fetch(`${server.url}/healthz`, { method: 'HEAD' })).status).toBe(200);
   });
 

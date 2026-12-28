@@ -18,6 +18,7 @@ function document(overrides: Partial<TableStateDocument> = {}): TableStateDocume
   return {
     version: TABLE_STATE_VERSION,
     seq: 4,
+    chips: 3000,
     settings,
     engine: engine.save(),
     seatModes: { p2: { mode: 'away', reason: 'self' } },
@@ -52,6 +53,8 @@ describe('parseTableState', () => {
     ['a negative seq', { seq: -1 }],
     ['a fractional seq', { seq: 1.5 }],
     ['a missing seq', { seq: undefined }],
+    ['a missing chip total', { chips: undefined }],
+    ['a negative chip total', { chips: -5 }],
     ['invalid settings', { settings: { ...DEFAULT_TABLE_SETTINGS, bigBlind: 0 } }],
     ['missing settings', { settings: undefined }],
     ['a missing engine save', { engine: undefined }],

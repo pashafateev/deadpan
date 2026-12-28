@@ -14,7 +14,7 @@ in the same PR as the change.
   lobby backed by SQLite `players` rows (NFKC-normalized names, case-insensitive
   `name_key`, stable UUIDs, remembered `playerId` + `avatar` in `localStorage`,
   single-message `hello` WebSocket handshake combining optional auth token and
-  join/resume), server-only rules adapter, in-memory room (2–9 dynamic seats),
+  join/resume), server-only rules adapter, one table room (2–9 dynamic seats) saved to SQLite (#9),
   SQLite storage at `$DATA_DIR/deadpan.db` (`node:sqlite`, WAL mode,
   transactional migrations), password gate (`POST /api/session` with
   constant-time SHA-256 comparison, per-IP rate limiting, stateless HMAC-SHA256
@@ -57,8 +57,8 @@ in the same PR as the change.
 - **Not built:**
   end of night (#10), pre-actions, pauses between streets, event playback, hosting (#13), and
   sleep/wake. The Docker image (#12) is built but not deployed anywhere.
-- **Checks in this worktree:** `pnpm test` passes 893 tests in 45 files
-  (351 client, 542 server);
+- **Checks in this worktree:** `pnpm test` passes 904 tests in 45 files
+  (351 client, 553 server);
   `pnpm typecheck`, `pnpm build` (client and server), and
   `pnpm --filter @deadpan/server build` pass.
 - **CI:** `.github/workflows/checks.yml` (the "Checks" workflow) runs
@@ -80,17 +80,18 @@ Players sit down by name in seats 0–8 with 1,000 chips and 5/10 blinds, the
 default table settings. Dealing
 is manual and needs at least two players with chips who are connected and not
 sitting out; a seated player who is not connected at the deal sits out as
-`away` instead of blocking it (#8). Seats are never released before a
+`away` instead of blocking it (#8). Seats are never released, and survive a
 restart. Stacks carry forward and the button rotates. All-ins run out
 automatically; a busted player is skipped, and the table stops when only one
 player has chips.
-Restart the server to reset, then reconnect manually. See
+Restarting the server resumes the saved table (#9); to reset it see
+[Save and restore](#save-and-restore-9). See
 [the archived tasks](../openspec/changes/archive/2026-10-24-local-playable-hand/tasks.md)
 for the completed milestone, [the gameplay spec](../openspec/specs/table-gameplay/spec.md)
 for current requirements, and [the recovery boundary](architecture.md#selected-engine-and-recovery-boundary)
-for the selected engine's supported APIs and remaining persistence work.
+for the selected engine's supported APIs.
 
-The scope remains in-memory for table state. When `TABLE_PASSWORD` and
+Table state is saved to SQLite after every change (#9). When `TABLE_PASSWORD` and
 `SESSION_SECRET` are set (required in `NODE_ENV=production`), the password gate
 protects `/ws` via `POST /api/session` and first-message token auth; local dev
 without those variables remains unauthenticated. Do not adopt the upstream API's
@@ -339,8 +340,25 @@ database/authentication/worker architecture.
   when acting for a timed-out player failed) saves directly. `save` skips the
   write when the document's text is unchanged, so presence changes write
   nothing. A write takes about 0.03 ms, so it is synchronous.
-- **A failed write** is logged (`Could not save the table:`) and play
-  continues from memory; the next change, or `room.close()`, tries again.
+- **A failed write** does not stop the game (provisional, see
+  `docs/decisions.md`): the action is still applied, acknowledged and sent,
+  and the next change, or `room.close()`, tries again. Until a write
+  succeeds a restart would bring back the last saved revision, which replays
+  the hand from there with the same deck. `room.unsaved` reports it
+  (`{ since, failedWrites, savedSeq }`, null when saved). The server logs one
+  error when writes start failing (`The table is not being saved...`) and one
+  line when they work again, not one per action. `GET /healthz` still answers
+  200, because a failing check would make the host restart the machine and
+  lose exactly the unsaved play, but its body becomes
+  `{ "status": "degraded", "unsavedTable": { since, failedWrites, savedSeq } }`.
+  Players are not told; that needs a snapshot or protocol change (#50).
+- **An applied action is always saved and sent:** in `receive`, what the room
+  does for `auto-fold` seats after a player's action runs outside the
+  request's `try` and never throws, so the player is answered and everyone
+  gets the new revision whatever happens next. When the room acts for a seat
+  (`actFor`: auto-fold, a missed turn) and the library refuses the fold, the
+  seat checks instead. The library refuses a fold that would leave a side pot
+  with nobody to win it: the last player able to act when the rest are all in.
 - **Startup:** `main.ts` calls `openTable({ db, settings })`
   (`server/src/restoreTable.ts`). With a saved row it builds
   `new TableRoom({ restore: document })`, which continues `seq`, then calls
@@ -353,21 +371,32 @@ database/authentication/worker architecture.
   spent. See `docs/decisions.md`.
 - **A saved table that cannot be restored** (not JSON, unknown `version`,
   blinds or seat count different from the current settings, a seated player
-  missing from `players`, a hand the library or the adapter cannot read, a
-  negative stack) is moved to the new `table_state_rejected` table (migration
+  missing from `players`, a hand the library or the adapter cannot read,
+  chips that fail the library's own conservation check, or a total that
+  differs from the `chips` saved in the document) is moved to the new `table_state_rejected` table (migration
   2) with the reason, one error is logged without the document's contents,
   and the server starts an empty table. The next start finds nothing to
   restore, so it cannot crash-loop. Players keep their names and ids and sit
   down again with fresh stacks. Turn time, time bank and starting stack may
-  change between runs without rejecting the table. The library's snapshot has
-  no validator, so the check is that it restores and renders for every seat;
-  a document damaged in a way that still renders is not detected.
+  change between runs without rejecting the table. The library has
+  no validator for a whole snapshot, so the check is that it restores,
+  renders for every seat and its chips add up; a document altered in a way
+  that keeps all of that (cards swapped, say) is not detected.
+- **Resetting the table by hand:** there is no admin reset. Stop the server,
+  then `sqlite3 "$DATA_DIR/deadpan.db" "DELETE FROM table_state"` and start it
+  again: the table is empty and players keep their names. To put a rejected
+  table back after repairing it, copy its `state_json` from
+  `table_state_rejected` into `table_state` (`id` 1) while the server is
+  stopped.
 - **Shutdown:** on SIGTERM or SIGINT `main.ts` calls `room.close()` first,
   which saves once more (it matters only if an earlier write failed) and
   stops the clock, then closes sockets and the database. A closed room
   publishes and writes nothing. Measured exit: under 0.1 s with two sockets
   open; if closing ever hangs the process exits after 5 seconds, inside Fly's
   10 second `kill_timeout`.
+- **Revision after a restart:** a restored table continues at exactly the
+  saved `seq`, not above it. The client replaces its snapshot with the reply
+  to `hello` whatever the revision, so nothing depends on a gap.
 - **Seams:** #10 passes the open night's settings to `openTable` and fills
   `nightId`; ending a night should clear the `table_state` row. Pre-actions
   fill `preActions` and read it back in the `TableRoom` constructor (marked
@@ -381,7 +410,7 @@ database/authentication/worker architecture.
   heads-up, a three-way all-in with side pots, the bench and button, an
   auto-fold seat, a timed-out player, a disconnected player, between hands;
   time banks; save-before-send; failed writes), `restoreTable.test.ts`
-  (13 kinds of bad document), `room.persistence.fuzz.test.ts` (100 random
+  (15 kinds of bad document), `room.persistence.fuzz.test.ts` (100 random
   tables restarted about 850 times, compared with twins that kept running,
   chips conserved), and `restart.test.ts` (the real process: `kill -9`
   mid-hand, then SIGTERM, over real sockets; about a second, runs in CI).

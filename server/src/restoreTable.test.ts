@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { call, copyDb, deal, playerId, restartTable, startTable, view, type Table } from './persistence.test-support';
+import { call, copyDb, deal, playerId, restartTable, sitOut, startTable, view, type Table } from './persistence.test-support';
 import { openTable } from './restoreTable';
 import { parseTableState, readTableState, type TableStateDocument } from './tableState';
 
@@ -49,7 +49,9 @@ describe('openTable', () => {
       ...saved, engine: { ...saved.engine, benched: [{ ...saved.engine.engine.players[0]!, seat: 1 }] },
     }), /two seats|saved twice/],
     ['holds a card that is not a card', (saved) => JSON.stringify(saved).replace(/"hand":\["../, '"hand":["Zz'), /could not be restored/],
-    ['holds a negative stack', (saved) => JSON.stringify(saved).replace('"stack":990', '"stack":-990'), /stack of -990/],
+    ['holds a negative stack', (saved) => JSON.stringify(saved).replace('"stack":990', '"stack":-990'), /could not be restored/],
+    ['holds a stack that was raised by 500', (saved) => JSON.stringify(saved).replace('"stack":990', '"stack":1490'), /chip/i],
+    ['holds a pot that lost chips', (saved) => ({ ...saved, chips: saved.chips + 30 }), /chips/],
     ['holds a hand the rules library cannot read', (saved) => ({
       ...saved, engine: { ...saved.engine, engine: { ...saved.engine.engine, currentBets: null } },
     }), /could not be restored/],
@@ -77,6 +79,19 @@ describe('openTable', () => {
     expect(view(again)).toMatchObject({ handStatus: 'playing', seq: 1 });
     expect(rejected(again)).toHaveLength(1);
     expect(errors).toHaveBeenCalledTimes(1);
+  });
+
+  test('a benched player whose stack changed is caught by the saved chip total', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const table = startTable(3);
+    for (const step of [sitOut(2), deal]) step(table);
+    const saved = parseTableState(readTableState(table.db)!);
+    expect(saved.chips).toBe(3000);
+    saved.engine.benched[0] = { ...saved.engine.benched[0]!, stack: 5000 };
+    table.db.prepare('UPDATE table_state SET state_json = ?').run(JSON.stringify(saved));
+    const restarted = restartTable(table);
+    expect(view(restarted)).toMatchObject({ handStatus: 'waiting', seq: 0 });
+    expect(rejected(restarted)[0]!.reason).toMatch(/7000 chips.*3000/);
   });
 
   test('a rejected table that nobody sits at is still not offered again at the next start', () => {

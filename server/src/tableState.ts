@@ -18,6 +18,12 @@ export interface TableStateDocument {
   version: typeof TABLE_STATE_VERSION;
   /** The table revision; a restored room continues from it. */
   seq: number;
+  /**
+   * Every chip at the table when this was written: stacks, bets, pots and
+   * benched players. Checked against the engine save on restore, so a document
+   * whose amounts were altered is not played on.
+   */
+  chips: number;
   /** The settings the table was playing under when this was written. */
   settings: TableSettings;
   /** The rules adapter's state: the library's snapshot (hands, deck, pots), benched away players, the button. */
@@ -66,6 +72,7 @@ export function parseTableState(text: string): TableStateDocument {
   }
   const problems: string[] = [];
   if (!Number.isSafeInteger(value.seq) || (value.seq as number) < 0) problems.push('seq must be a whole number, zero or more.');
+  if (!Number.isSafeInteger(value.chips) || (value.chips as number) < 0) problems.push('chips must be a whole number, zero or more.');
   problems.push(...validateTableSettings(value.settings).map((problem) => `settings: ${problem}`));
 
   const engine = value.engine;

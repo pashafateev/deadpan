@@ -260,17 +260,40 @@ describe('saving', () => {
     expect(count()).toBe(1);
   });
 
-  test('a write that fails is logged and play goes on; the next change is saved', () => {
+  test('while writes fail play goes on from memory, and the room says how long the table has been unsaved', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
     const table = startTable(2);
     deal(table);
+    expect(table.room.unsaved).toBeNull();
     table.db.exec('ALTER TABLE table_state RENAME TO table_state_gone');
-    call(table);
-    expect(view(table)).toMatchObject({ seq: 2, street: 'preflop' });
-    expect(errors).toHaveBeenCalledWith('Could not save the table:', expect.anything());
+    const before = Date.now();
+    for (const step of [call, check, check, check]) step(table);
+    // Every action was applied and acknowledged; the database still holds the deal.
+    expect(view(table)).toMatchObject({ seq: 5, street: 'turn' });
+    expect(table.room.unsaved).toEqual({ since: expect.any(Number), failedWrites: 4, savedSeq: 1 });
+    expect(table.room.unsaved!.since).toBeGreaterThanOrEqual(before);
+    expect(table.room.unsaved!.since).toBeLessThanOrEqual(Date.now());
+    // One error when it starts, not one per action; it says what a restart would bring back.
+    expect(errors).toHaveBeenCalledTimes(1);
+    expect(errors.mock.calls[0]![0]).toMatch(/not being saved.*revision 1/);
+    expect(logs).not.toHaveBeenCalled();
+
     table.db.exec('ALTER TABLE table_state_gone RENAME TO table_state');
     check(table);
-    expect(parseTableState(readTableState(table.db)!).seq).toBe(3);
+    expect(parseTableState(readTableState(table.db)!).seq).toBe(6);
+    expect(table.room.unsaved).toBeNull();
+    expect(errors).toHaveBeenCalledTimes(1);
+    expect(logs).toHaveBeenCalledTimes(1);
+    expect(logs.mock.calls[0]![0]).toMatch(/saved again.*4 failed writes/);
+  });
+
+  test('a table that was never saved reports revision null as what a restart would bring back', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const table = startTable(0, { settings: { maxSeats: 2 } });
+    table.db.exec('ALTER TABLE table_state RENAME TO table_state_gone');
+    join(0)(table);
+    expect(table.room.unsaved).toMatchObject({ failedWrites: 1, savedSeq: null });
   });
 
   test('closing the room saves once more, so a write that failed earlier is not lost', () => {
@@ -296,5 +319,68 @@ describe('saving', () => {
     // Nor does it read the database to tell anyone: at shutdown the sockets close after the database has.
     expect(writes).not.toHaveBeenCalled();
     expect(table.clients[0]!.messages).toHaveLength(sent);
+  });
+});
+
+describe('an action that was applied is always saved, published and acknowledged', () => {
+  // Seats 2 and 3 are all in for 20; seats 0 and 1 have a side pot between them. Once seat 1 folds,
+  // the rules library refuses a fold from seat 0: the side pot would be left with nobody to win it.
+  const start = () => {
+    const table = startTable(4, { stacks: [1000, 1000, 20, 20] });
+    for (const step of [deal, raise(20), raise(40), call, call]) step(table);
+    expect(view(table)).toMatchObject({ street: 'flop', turn: { seat: 1 } });
+    return table;
+  };
+
+  test('when the fold made for an auto-fold seat is refused, the seat checks instead and the player who acted is answered', () => {
+    const table = start();
+    admin(0, 'auto-fold')(table);
+    const { seq } = view(table);
+    fold(table);
+    const reply = table.clients[1]!.messages.at(-1)!;
+    expect(reply.kind).toBe('snapshot');
+    const now = view(table);
+    expect(now.seq).toBe(seq + 1);
+    expect(now.seats[1]!.player!.status).toBe('folded');
+    // Seat 0 was checked down to the end: nobody is left waiting on a seat that will never act.
+    expect(now).toMatchObject({ handStatus: 'complete', turn: null });
+    expect(parseTableState(readTableState(table.db)!).seq).toBe(now.seq);
+    expect(views(restartTable(table))).toEqual(views(table));
+  });
+
+  test('a seat set to auto-fold while it is the only one left to act checks instead of freezing the hand', () => {
+    const table = start();
+    fold(table);
+    expect(view(table).turn).toMatchObject({ seat: 0 });
+    admin(0, 'auto-fold')(table);
+    expect(view(table)).toMatchObject({ handStatus: 'complete' });
+    expect(views(restartTable(table))).toEqual(views(table));
+  });
+
+  test('a player whose time runs out there is checked, not left on an expired clock', () => {
+    const table = start();
+    fold(table);
+    wait(turnTimeMs + timeBankMs)(table);
+    const now = view(table);
+    expect(now.seats[0]!.player).toMatchObject({ seatMode: 'away', seatModeReason: 'timeout' });
+    expect(now.turn?.clock?.turnRemainingMs ?? turnTimeMs).toBe(turnTimeMs);
+    expect(views(restartTable(table))).toEqual(views(table));
+  });
+
+  test('if the follow-up for an auto-fold seat fails outright, the action that caused it is still saved and answered', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const table = startTable(3);
+    for (const step of [admin(1, 'auto-fold'), deal]) step(table);
+    const engine = (table.room as unknown as { engine: { act: (seat: number, action: { kind: string }) => void } }).engine;
+    const act = engine.act.bind(engine);
+    vi.spyOn(engine, 'act').mockImplementation((seat, action) => {
+      if (seat === 1) throw new Error('engine fault');
+      act(seat, action);
+    });
+    call(table);
+    expect(table.clients[0]!.messages.at(-1)!.kind).toBe('snapshot');
+    expect(view(table)).toMatchObject({ seq: 2, turn: { seat: 1 } });
+    expect(parseTableState(readTableState(table.db)!).seq).toBe(2);
+    expect(errors).toHaveBeenCalledWith('Could not act for an auto-fold seat:', expect.any(Error));
   });
 });

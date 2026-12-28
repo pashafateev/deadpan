@@ -240,8 +240,18 @@ a shared password.
     count than the current settings: until nights exist (#10) a deploy that
     changes those resets the table. Once #10 passes the open night's own
     settings to `openTable`, they always match.
-  - **Provisional, a failed write:** it is logged and play continues from
-    memory; the next change tries again.
+  - **Provisional, a failed write:** the game keeps running from memory and
+    the action is still acknowledged; stopping a friends' game because the
+    disk hiccupped is worse than the risk. It is deliberate and visible: the
+    next change retries, the room tracks since when the table is unsaved and
+    how many writes failed, the server logs once when it starts and once when
+    it recovers, and `GET /healthz` stays 200 (a failing check would restart
+    the machine and lose the unsaved play) with `status: "degraded"` in its
+    body. A restart during that time replays from the last saved revision.
+    Telling players is #50.
+  - **When the room acts for a seat and a fold is refused, the seat checks.**
+    The library refuses a fold that would leave a side pot with no one to win
+    it. This is a fallback between two legal actions, not a poker rule of ours.
   - A document from another `version` is set aside, not upgraded. Write an
     upgrade when the first shape change ships after launch.
 - **Connection resilience (#11):** the server sends a WebSocket ping every 25
