@@ -24,15 +24,19 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
   }));
   const state = useSyncExternalStore(connection.subscribe, connection.getState, connection.getState);
   const { snapshot, pending } = state;
+  // Who this page is: read from its seat, or named by the server while it has none (out for the night, #10).
   const acceptedPlayer = snapshot && snapshot.mySeat !== null
-    ? snapshot.seats[snapshot.mySeat]?.player ?? null : null;
+    ? snapshot.seats[snapshot.mySeat]?.player ?? null : state.watching;
+  const watching = snapshot !== null && state.watching !== null;
+  // Out for the night: watching without a seat, or still in the seat they just lost everything in.
+  const out = watching || (snapshot !== null && snapshot.mySeat !== null && snapshot.seats[snapshot.mySeat]?.player?.status === 'out');
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState(() => state.avatar);
   const [password, setPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const activeConnection = state.status !== 'disconnected';
-  const canRequest = state.status === 'connected' && snapshot !== null && pending === null;
+  const canRequest = state.status === 'connected' && snapshot !== null && pending === null && !out;
   const target: ConnectTarget | null = normalizePlayerName(name) ? { name, avatar }
     : state.playerId ? { playerId: state.playerId, avatar } : null;
   const status = state.status === 'disconnected' ? 'Disconnected'
@@ -40,6 +44,7 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
     : state.status === 'joining' ? 'Joining…'
     : state.status === 'reconnecting' ? 'Connection lost. Reconnecting…'
     : pending ? 'Waiting for server…'
+    : watching ? `Watching as ${acceptedPlayer?.name}`
     : `Connected as ${acceptedPlayer?.name}`;
   const modeControl = snapshot ? seatModeControl(snapshot) : null;
   // "Sit out" turns into "I'm back" in place when the server answers. A second tap
@@ -172,13 +177,18 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
           )}
         </div>
         {modeControl?.notice && <p className={styles.notice} role="note">{modeControl.notice}</p>}
+        {out && state.status === 'connected' && (
+          <p className={styles.notice} role="note">
+            You are out of chips for tonight. You can keep watching; the next night starts with fresh stacks.
+          </p>
+        )}
         <div className={styles.feedback}>
           <span role="status" className={styles.status} data-status={state.status}>{status}</span>
           <span className={styles.server}>Server: <code>{connection.url}</code></span>
         </div>
         {state.stopped && (
           <p className={styles.notice} role="status">
-            {state.stopped === 'night-over' ? 'The night is over. Rejoin to start a new one.'
+            {state.stopped === 'night-over' ? 'The night is over. This is how the table stood. Rejoin to start a new night with fresh stacks.'
               : state.stopped === 'unreachable' ? 'Could not reach the table. Rejoin to try again.'
               : 'A new version of deadpan is available. Reload to keep playing.'}
           </p>
@@ -211,7 +221,7 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
       {snapshot ? (
         <>
           <p className={styles.view}>
-            {state.status === 'connected' ? 'View' : 'Read-only view'}: {acceptedPlayer?.name} · revision {snapshot.seq}
+            {state.status !== 'connected' ? 'Read-only view' : watching ? 'Watching' : 'View'}: {acceptedPlayer?.name} · revision {snapshot.seq}
             {' · '}{snapshot.handStatus === 'complete' ? 'Hand complete' : snapshot.handStatus === 'playing' ? 'Playing' : 'Waiting to deal'}
           </p>
           <fieldset
@@ -224,7 +234,6 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
               snapshot={snapshot}
               onAct={(action) => connection.act(action, snapshot.seq)}
               onPreAction={ignore}
-              onSit={ignore}
             />
           </fieldset>
         </>
@@ -234,6 +243,7 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
           <p>Enter your name, pick an avatar, and sit down. Open a second tab with another name to deal a hand.</p>
           <p>Anyone can deal once at least two players with chips are seated, connected and not sitting out. A player who is not connected when a hand is dealt sits out until they tap “I’m back”. Every turn is timed: when the turn time and then the time bank run out, the player is checked or folded and sits out. If they are still in the hand, they are checked or folded at once on every later turn, so nobody waits for them again, until they tap “I’m back”. There are no pre-actions.</p>
           <p>Losing your connection does not fold a hand. The page reconnects on its own, and the table is saved: a server restart resumes the hand where it stopped.</p>
+          <p>A night starts when the first player sits down and ends after three hours with no hand dealt. Everyone starts a night with the same stack. If you lose all your chips you are out until the next night, and can keep watching.</p>
         </div>
       )}
     </main>

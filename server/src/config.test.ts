@@ -13,6 +13,7 @@ describe('server config from environment variables', () => {
       allowedOrigins: null,
       production: false,
       host: '127.0.0.1',
+      nightIdleMs: null,
     });
   });
 
@@ -23,6 +24,7 @@ describe('server config from environment variables', () => {
       TABLE_PASSWORD: 'river',
       SESSION_SECRET: 's'.repeat(32),
       ALLOWED_ORIGINS: 'https://deadpan.example, http://localhost:5173',
+      NIGHT_IDLE_SECONDS: '120',
     }, defaults)).toEqual({
       port: 8080,
       dataDir: '/var/lib/deadpan',
@@ -31,6 +33,7 @@ describe('server config from environment variables', () => {
       allowedOrigins: ['https://deadpan.example', 'http://localhost:5173'],
       production: false,
       host: '127.0.0.1',
+      nightIdleMs: 120_000,
     });
   });
 
@@ -80,6 +83,20 @@ describe('server config from environment variables', () => {
         expect((error as ConfigError).problems).toHaveLength(2);
       }
     });
+  });
+
+  test('NIGHT_IDLE_SECONDS shortens a night in development only', () => {
+    expect(parseConfig({}, defaults).nightIdleMs).toBeNull();
+    expect(parseConfig({ NIGHT_IDLE_SECONDS: '90' }, defaults).nightIdleMs).toBe(90_000);
+    for (const value of ['0', '', '1.5', '-3', 'soon', '1000000']) {
+      expect(() => parseConfig({ NIGHT_IDLE_SECONDS: value }, defaults), value).toThrow(/NIGHT_IDLE_SECONDS must be a whole number of seconds/);
+    }
+    const production = {
+      NODE_ENV: 'production', PORT: '8080', DATA_DIR: '/data', TABLE_PASSWORD: 'river',
+      SESSION_SECRET: 's'.repeat(32), ALLOWED_ORIGINS: 'https://deadpan.example',
+    };
+    expect(parseConfig(production, defaults).nightIdleMs).toBeNull();
+    expect(() => parseConfig({ ...production, NIGHT_IDLE_SECONDS: '90' }, defaults)).toThrow(/development setting/);
   });
 
   test('PORT 0 asks the OS for a free port', () => {

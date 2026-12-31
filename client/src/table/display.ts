@@ -5,6 +5,7 @@ const STATUS_LABEL: Partial<Record<PlayerStatus, string>> = {
   'all-in': 'All in',
   'sitting-out': 'Sitting out',
   disconnected: 'Offline',
+  out: 'Out tonight',
 };
 
 /** Keep important presence/betting status visible even when that seat must act. */
@@ -18,9 +19,10 @@ export function seatModeLabel(player: Pick<PlayerView, 'seatMode'>): string | nu
 }
 
 /**
- * The one label under a seat. A seat's mode applies from the next deal, so
- * when it disagrees with what the seat is doing in this hand, say what happens
- * next: a returned (or newly seated) player waiting for a deal reads "In next
+ * The one label under a seat. A player's own "Sit out" applies from the next
+ * deal (a seat away by `timeout` or `admin` is acted for in this hand, #49),
+ * so when the mode disagrees with what the seat is doing in this hand, say
+ * what happens next: a returned (or newly seated) player waiting for a deal reads "In next
  * hand", and a player finishing a hand before sitting out reads "Out next hand".
  */
 export function seatLabel(
@@ -51,7 +53,7 @@ const ADMIN_ONLY = 'An admin set this; only an admin can change it.';
 /** The viewer's own "Sit out" / "I'm back" button; null when they have no seat or no chips to play with. */
 export function seatModeControl(snapshot: TableSnapshot): SeatModeControl | null {
   const me = snapshot.mySeat === null ? null : snapshot.seats[snapshot.mySeat]?.player;
-  if (!me) return null;
+  if (!me || me.status === 'out') return null;
   if (me.seatMode === 'playing') {
     // A busted seat is out already; there is nothing to sit out of.
     if (me.stack === 0 && me.status === 'sitting-out') return null;

@@ -51,6 +51,8 @@ const MIGRATIONS: readonly string[] = [
     saved_at INTEGER,
     rejected_at INTEGER NOT NULL
   );`,
+  // When the open night last saw play: a deal or any move in a hand (#10). The idle window is counted from it.
+  'ALTER TABLE nights ADD COLUMN last_activity_at INTEGER;',
 ];
 
 /**
@@ -84,4 +86,20 @@ export function openDb(path: string, migrations: readonly string[] = MIGRATIONS)
     throw error;
   }
   return db;
+}
+
+/**
+ * Runs `work` in one transaction: every write in it is kept, or none is. Not
+ * nestable: the callers are the few places where several writes must agree.
+ */
+export function inTransaction<T>(db: DatabaseSync, work: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    if (db.isTransaction) db.exec('ROLLBACK');
+    throw error;
+  }
 }

@@ -61,7 +61,7 @@ describe('openDb', () => {
 describe('schema', () => {
   test('creates every table and is safe to reopen', () => {
     const db = openDb(path);
-    expect(userVersion(db)).toBe(2);
+    expect(userVersion(db)).toBe(3);
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[])
       .map((row) => row.name);
     expect(tables).toEqual(['buy_ins', 'night_results', 'nights', 'players', 'sqlite_sequence', 'table_state', 'table_state_rejected']);
@@ -70,7 +70,7 @@ describe('schema', () => {
     db.close();
 
     const reopened = openDb(path);
-    expect(userVersion(reopened)).toBe(2);
+    expect(userVersion(reopened)).toBe(3);
     expect(reopened.prepare('SELECT id, name FROM players').all()).toEqual([{ id: 'p1', name: 'Mike' }]);
     reopened.close();
   });

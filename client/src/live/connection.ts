@@ -1,6 +1,6 @@
 import {
   isValidAvatar, normalizePlayerName, PLAYER_AVATARS,
-  type ClientMessage, type PlayerAction, type RequestErrorCode, type TableSnapshot,
+  type ClientMessage, type PlayerAction, type RequestErrorCode, type TableSnapshot, type Watcher,
 } from '@deadpan/shared';
 import { tableControls } from '../table/display';
 import { readServerMessage } from './messages';
@@ -45,6 +45,11 @@ export interface ConnectionState {
    * (offer Rejoin), or this page is out of date (offer Reload).
    */
   stopped: 'night-over' | 'reload' | 'unreachable' | null;
+  /**
+   * Set while this player has no seat: they lost all their chips and are out
+   * for the night (#10). The snapshot then has no seat to read them from.
+   */
+  watching: Watcher | null;
 }
 
 export type LifecycleEvent = 'hidden' | 'visible' | 'online';
@@ -192,6 +197,7 @@ export function createConnection(options: {
     error: null,
     authRequired: false,
     stopped: null,
+    watching: null,
   };
   let socket: LiveSocket | null = null;
   /** Where the current socket is in its handshake; `state.status` is what the player sees. */
@@ -413,7 +419,9 @@ export function createConnection(options: {
       }
 
       const view = message.snapshot;
-      const me = view.mySeat !== null ? view.seats[view.mySeat]?.player ?? null : null;
+      // A seated player is read from their seat; one who is out for the night is named by the server.
+      const seated = view.mySeat !== null ? view.seats[view.mySeat]?.player ?? null : null;
+      const me = seated ?? message.watching ?? null;
       if (!me) {
         lose({ error: INVALID_RESPONSE });
         return;
@@ -449,6 +457,7 @@ export function createConnection(options: {
         error: null,
         authRequired: false,
         stopped: null,
+        watching: seated ? null : { id: me.id, name: me.name, avatar: me.avatar },
         pending: acknowledged ? null : state.pending,
       });
     };
@@ -572,6 +581,8 @@ export function createConnection(options: {
     if (disposed || state.status !== 'connected' || !view || state.pending || message.expectedSeq !== view.seq) {
       return false;
     }
+    // Only a seated player with chips deals or acts; one who is out for the night watches.
+    if (view.mySeat === null || view.seats[view.mySeat]?.player?.status === 'out') return false;
     if (message.kind === 'deal' ? view.handStatus === 'playing' : tableControls(view) !== 'actions') {
       return false;
     }
@@ -586,6 +597,7 @@ export function createConnection(options: {
   const submitSeatMode = (kind: 'sit-out' | 'sit-in'): boolean => {
     const view = state.snapshot;
     if (disposed || state.status !== 'connected' || !view || state.pending || view.mySeat === null) return false;
+    if (view.seats[view.mySeat]?.player?.status === 'out') return false;
     return dispatch(kind, view.seq, (requestId) => ({ kind, requestId }));
   };
 

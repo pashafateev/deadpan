@@ -15,6 +15,12 @@ export interface ServerConfig {
   production: boolean;
   /** Interface to listen on: all of them in production, loopback only otherwise. */
   host: string;
+  /**
+   * Development only (`NIGHT_IDLE_SECONDS`): how long a night lasts with no
+   * hand finished, to try the end of a night without waiting three hours.
+   * Null means the rule in `tableSettings.ts`; always null in production.
+   */
+  nightIdleMs: number | null;
 }
 
 export class ConfigError extends Error {
@@ -90,9 +96,19 @@ export function parseConfig(
     }
   }
 
+  // The length of a night is a game rule, changed by pull request. This is for trying it out locally.
+  let nightIdleMs: number | null = null;
+  const rawIdle = env.NIGHT_IDLE_SECONDS;
+  if (rawIdle !== undefined) {
+    if (production) problems.push('NIGHT_IDLE_SECONDS is a development setting and must not be set in production.');
+    else if (/^\d{1,6}$/.test(rawIdle) && Number(rawIdle) > 0) nightIdleMs = Number(rawIdle) * 1000;
+    else problems.push('NIGHT_IDLE_SECONDS must be a whole number of seconds from 1 to 999999.');
+  }
+
   if (problems.length > 0) throw new ConfigError(problems);
   return {
     port, dataDir, tablePassword, sessionSecret, allowedOrigins, production,
     host: production ? '0.0.0.0' : '127.0.0.1',
+    nightIdleMs,
   };
 }

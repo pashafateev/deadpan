@@ -16,7 +16,8 @@ interface Props {
   snapshot: TableSnapshot;
   onAct: (action: PlayerAction) => void;
   onPreAction: (preAction: PreAction | null) => void;
-  onSit: (seat: number) => void;
+  /** Offers the empty seats to a viewer without one. Omit it where a seat cannot be taken by tapping it (the live table). */
+  onSit?: (seat: number) => void;
 }
 
 // Positions are percentages of the felt area.
@@ -131,7 +132,7 @@ export function Table({ snapshot, onAct, onPreAction, onSit }: Props) {
                   badges={badgesFor(index)}
                   winner={winnerFor(index)}
                 />
-              ) : mySeat === null ? (
+              ) : mySeat === null && onSit ? (
                 <button className={styles.sitHere} onClick={() => onSit(index)}>
                   Sit here
                 </button>
@@ -158,7 +159,7 @@ export function Table({ snapshot, onAct, onPreAction, onSit }: Props) {
               winner={winnerFor(mySeat)}
             />
           ) : (
-            firstEmptySeat !== undefined && (
+            firstEmptySeat !== undefined && onSit && (
               <button className={styles.sitDown} onClick={() => onSit(firstEmptySeat)}>
                 Sit down
               </button>

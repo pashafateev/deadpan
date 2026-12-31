@@ -22,7 +22,8 @@
 }
 
 .seat[data-status='folded'],
-.seat[data-status='sitting-out'] {
+.seat[data-status='sitting-out'],
+.seat[data-status='out'] {
   opacity: 0.45;
 }
 

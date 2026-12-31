@@ -7,7 +7,11 @@ import type { Card } from './cards';
 export const STREETS = ['preflop', 'flop', 'turn', 'river', 'showdown'] as const;
 export type Street = (typeof STREETS)[number];
 
-export const PLAYER_STATUSES = ['active', 'folded', 'all-in', 'sitting-out', 'disconnected'] as const;
+/**
+ * `out`: the player lost all their chips and is out for the night (#10). The
+ * seat shows it from the end of that hand until the next deal empties it.
+ */
+export const PLAYER_STATUSES = ['active', 'folded', 'all-in', 'sitting-out', 'disconnected', 'out'] as const;
 export type PlayerStatus = (typeof PLAYER_STATUSES)[number];
 
 /**

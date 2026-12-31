@@ -41,10 +41,22 @@ export const REQUEST_ERROR_CODES = [
 ] as const;
 export type RequestErrorCode = (typeof REQUEST_ERROR_CODES)[number];
 
+/** A connected player with no seat. */
+export interface Watcher {
+  id: string;
+  name: string;
+  avatar: string;
+}
+
 /** replyTo is present only for a response to that connection's game request.
  * Handshake and unsolicited table/presence messages have no replyTo. */
 export type ServerMessage =
-  | { kind: 'snapshot'; snapshot: TableSnapshot; replyTo?: number }
+  /**
+   * `watching` is present only when the viewer has no seat (`snapshot.mySeat`
+   * is null): a player who lost all their chips is out for the night and
+   * watches (#10). It tells the page who it is, which it otherwise reads from its seat.
+   */
+  | { kind: 'snapshot'; snapshot: TableSnapshot; replyTo?: number; watching?: Watcher }
   | { kind: 'error'; code: RequestErrorCode; message: string; replyTo?: number }
   /** Sent on every server ping (#11) so the page can tell a live socket from a silently dead one. */
   | { kind: 'heartbeat' };
@@ -53,7 +65,7 @@ export type ServerMessage =
  * WebSocket close codes that tell the client to stop reconnecting (#11).
  * Any other close is treated as a dropped connection and retried.
  * - `unauthorized`: the session token is missing or no longer valid; show the password prompt.
- * - `nightOver`: the night has ended (#10 sends it); show a Rejoin button.
+ * - `nightOver`: the night has ended (#10); show a Rejoin button. Rejoining opens a new night.
  * - `versionMismatch`: the client's build differs from the server's; ask for a reload.
  */
 export const CLOSE_CODES = { unauthorized: 4401, nightOver: 4410, versionMismatch: 4426 } as const;

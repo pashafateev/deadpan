@@ -35,7 +35,7 @@ export interface TableStateDocument {
    * what that turn has drawn so far is not charged, so a restart refunds it.
    */
   timeBanks: TimeBanks;
-  /** Seam for #10: the open night's id. Always null until nights exist. */
+  /** The night this table belongs to (#10). A room only saves a table while a night is open, so never null in a saved one. */
   nightId: string | null;
   /** Seam for pre-actions: queued actions keyed by player id. Always empty until they exist. */
   preActions: Record<string, never>;

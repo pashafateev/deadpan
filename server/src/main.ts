@@ -28,13 +28,14 @@ async function main() {
   const db = openDb(join(config.dataDir, 'deadpan.db'));
 
   // The table saved by the last run, continued where it stopped; an empty one when there is none (#9).
-  // #10 passes the open night's settings and id here.
+  // A night that is still open continues; one whose idle window ran out while stopped ends here (#10).
   let room;
   try {
-    const saved = readTableState(db) !== null;
-    room = openTable({ db, settings: DEFAULT_TABLE_SETTINGS });
-    // Only a restored room has written by now; one that replaced a rejected save has not.
-    if (saved && readTableState(db) !== null) console.log(`Continuing the saved table at revision ${room.tableState.seq}.`);
+    if (config.nightIdleMs !== null) console.log(`Development only: a night ends after ${config.nightIdleMs / 1000} seconds with no hand.`);
+    room = openTable({ db, settings: DEFAULT_TABLE_SETTINGS, ...(config.nightIdleMs === null ? {} : { nightIdleMs: config.nightIdleMs }) });
+    // Only a restored room has a saved table by now; one that replaced a rejected save has not.
+    if (readTableState(db) !== null) console.log(`Continuing the saved table at revision ${room.tableState.seq}.`);
+    else if (room.nightId !== null) console.log('Tonight is still open, with nobody seated: players sit back down with the stacks they had.');
   } catch (error) {
     db.close();
     throw error;

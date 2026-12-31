@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { PlayerAction, SeatMode } from '@deadpan/shared';
 import { seededRandom } from './engine/test-fixtures';
 import {
-  admin, chips, deal, join, leave, restartTable, sitIn, sitOut, startTable, turn, view, views, wait, withoutClock, type Step,
+  actor, admin, chips, deal, join, leave, playerId, restartTable, sitIn, sitOut, startTable, turn, view, views, wait, withoutClock, type Step,
 } from './persistence.test-support';
 
 const TABLES = 100;
@@ -40,18 +40,23 @@ test(`${TABLES} random tables, restarted at random points, never differ from one
         if (roll < 0.04 && seated < maxSeats) { seen.joins++; return join(seated++); }
         if (roll < 0.09) {
           const index = someone();
-          return now.seats[index]!.player!.seatMode === 'playing' ? sitOut(index) : sitIn(index);
+          // A player who is out for the night has no seat and no mode to change.
+          const mine = allBefore[index]!.mySeat;
+          if (mine === null) return null;
+          return now.seats[mine]!.player!.seatMode === 'playing' ? sitOut(index) : sitIn(index);
         }
         if (roll < 0.13 && connected.length > 1) return leave(connected[1 + pick(connected.length - 1)]!);
         if (roll < 0.19 && absent.length > 0) return join(absent[pick(absent.length)]!);
-        if (roll < 0.22) return admin(pick(seated), MODES[pick(MODES.length)]!);
+        if (roll < 0.22) {
+          const index = pick(seated);
+          return now.seats.some((seat) => seat.player?.id === playerId(index)) ? admin(index, MODES[pick(MODES.length)]!) : null;
+        }
         if (roll < 0.26) return wait(pick(100_000));
         return null;
       };
       let next: Step = side() ?? deal;
       if (now.handStatus === 'playing' && next === deal) {
-        const actor = now.turn!.seat;
-        const legal = allBefore[actor]?.legalActions;
+        const legal = allBefore[actor(now)!]?.legalActions;
         if (!legal) {
           // The player to act is not connected: their clock runs out.
           seen.timeouts++;
@@ -68,6 +73,8 @@ test(`${TABLES} random tables, restarted at random points, never differ from one
           next = turn(choices[pick(choices.length)]!);
         }
       }
+      // Only a seated player can ask for a deal; when only players who are out are connected, time passes instead.
+      if (next === deal && !allBefore.some((snapshot) => snapshot !== null && snapshot.mySeat !== null)) next = wait(1_000);
       if (next === deal) seen.hands++;
 
       next(control);
@@ -76,7 +83,10 @@ test(`${TABLES} random tables, restarted at random points, never differ from one
       expect(views(restarted), context(step)).toEqual(allAfter);
 
       const after = allAfter.find((snapshot) => snapshot !== null)!;
-      expect(chips(after), context(step)).toBe(stacks.slice(0, seated).reduce((sum, stack) => sum + stack, 0));
+      // Every chip on the table was bought in tonight: a player who lost everything left none behind,
+      // and one who took over an emptied seat bought in for that seat's stack.
+      const { boughtIn } = control.db.prepare('SELECT SUM(amount) AS boughtIn FROM buy_ins').get() as { boughtIn: number };
+      expect(chips(after), context(step)).toBe(boughtIn);
       if (after.pots.length > 1) seen.sidePots++;
 
       for (let again = random(); again < 0.12; again = random()) {
