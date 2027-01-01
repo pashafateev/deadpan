@@ -123,8 +123,15 @@ export function makeSnapshot(scenario: Scenario, playerCount: number, seq: numbe
   } else {
     // On the flop: some players folded, and the aggressor has bet into the rest.
     if (scenario === 'seat-modes') {
-      // Nobody folded; each new deal moves the modes round one seat, so every label can be seen in every seat.
-      others.forEach((seat, i) => update(seat, MODES_IN_HAND[(i + Math.abs(seq)) % MODES_IN_HAND.length]!));
+      // A table the server can produce: nobody has bet on the flop, so the away seats were checked and
+      // still hold cards. Each new deal moves the modes round one seat, so every label can be seen in every seat.
+      others.forEach((seat, i) => {
+        const mode = MODES_IN_HAND[(i + Math.abs(seq)) % MODES_IN_HAND.length]!;
+        // The action starts left of the button (the lowest seat) and is now on me. An auto-fold seat it
+        // has passed was folded, even with a check free; one it has not reached yet still holds cards.
+        const passed = seat > sorted[0]! && seat < ME;
+        update(seat, mode.seatMode === 'auto-fold' && passed ? { ...mode, status: 'folded', cards: NO_CARDS } : mode);
+      });
     } else {
       others.slice(2).forEach((seat, i) => {
         if (i % 2 === 0) update(seat, { status: 'folded', cards: NO_CARDS });
@@ -134,7 +141,8 @@ export function makeSnapshot(scenario: Scenario, playerCount: number, seq: numbe
       update(others.at(-1)!, { status: 'sitting-out', seatMode: 'away', seatModeReason: 'self', cards: NO_CARDS });
       update(others.at(-2)!, { status: 'disconnected', cards: { kind: 'hidden' } });
     }
-    const villainBets = !(scenario === 'waiting' && headsUp);
+    // The server never bets for a seat it plays, and would fold one that faced a bet.
+    const villainBets = scenario !== 'seat-modes' && !(scenario === 'waiting' && headsUp);
     if (villainBets) {
       update(villain, { bet: 60, stack: stackOf(villain) - 60 });
       currentBet = 60;
@@ -147,7 +155,9 @@ export function makeSnapshot(scenario: Scenario, playerCount: number, seq: numbe
     // With the seat modes on show the action is on me: the server never waits on a seat it plays.
     if (scenario === 'my-turn' || scenario === 'time-bank' || scenario === 'seat-modes') {
       turnSeat = ME;
-      legalActions = { canFold: true, canCheck: false, callAmount: 60, minRaiseTo: 120, maxRaiseTo: stackOf(ME) };
+      legalActions = villainBets
+        ? { canFold: true, canCheck: false, callAmount: 60, minRaiseTo: 120, maxRaiseTo: stackOf(ME) }
+        : { canFold: true, canCheck: true, callAmount: 0, minRaiseTo: BLINDS.big, maxRaiseTo: stackOf(ME) };
     } else if (!villainBets) {
       turnSeat = villain;
     } else {

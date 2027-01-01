@@ -86,16 +86,48 @@ describe('the label under a seat (#55)', () => {
 });
 
 describe('the seat-modes playground table', () => {
-  test.each([3, 6, 9])('with %i players shows an away seat, a sit-out and an auto-fold seat, all still holding cards', (count) => {
-    const labels = (deal: number) => makeSnapshot('seat-modes', count, deal).seats
+  const COUNTS = [2, 3, 4, 5, 6, 7, 8, 9];
+  const DEALS = [0, 1, 2, 3, 4, 5];
+  const served = (player: { seatMode: SeatMode; seatModeReason: SeatModeReason | null }) =>
+    actsAtOnce({ mode: player.seatMode, reason: player.seatModeReason });
+
+  test.each([3, 6, 9])('with %i players shows an away seat and a sit-out, and from six players an auto-fold seat', (count) => {
+    const labels = makeSnapshot('seat-modes', count, 0).seats
       .flatMap((seat) => (seat.player && seat.index !== 4 ? [seatLabel(seat.player, false)] : []));
-    expect(labels(0)).toEqual(expect.arrayContaining(['Away', 'Out next hand']));
-    if (count >= 6) expect(new Set(labels(0))).toEqual(new Set(['Away', 'Out next hand', 'Auto-fold']));
-    const snapshot = makeSnapshot('seat-modes', count, 0);
-    for (const { player } of snapshot.seats) {
-      if (!player) continue;
-      expect((player.seatMode === 'playing') === (player.seatModeReason === null)).toBe(true);
-      expect(player.cards.kind).not.toBe('none');
+    expect(labels).toEqual(expect.arrayContaining(['Away', 'Out next hand']));
+    if (count >= 6) expect(new Set(labels)).toEqual(new Set(['Away', 'Out next hand', 'Auto-fold']));
+  });
+
+  // The playground is where the design is judged, so it shows only tables the server can produce (#49).
+  test('is a state the server can reach, for every player count and deal', () => {
+    for (const count of COUNTS) {
+      for (const deal of DEALS) {
+        const snapshot = makeSnapshot('seat-modes', count, deal);
+        const players = snapshot.seats.flatMap((seat) => (seat.player ? [{ seat: seat.index, ...seat.player }] : []));
+        const where = `${count} players, deal ${deal}`;
+        for (const player of players) {
+          expect((player.seatMode === 'playing') === (player.seatModeReason === null), where).toBe(true);
+          if (served(player) === null) continue;
+          // The server never puts chips in for a seat it plays, and folds it the moment a bet faces it.
+          expect(player.bet, where).toBe(0);
+          if (snapshot.currentBet > 0) expect(player.status, where).toBe('folded');
+        }
+        // The clock is only ever on a player who takes their own turn.
+        const turn = players.find((player) => player.seat === snapshot.turn!.seat)!;
+        expect(served(turn), where).toBeNull();
+        // On the flop the action starts left of the button. An auto-fold seat it has passed has folded,
+        // even with a check free; one it has not reached (an admin set it during the hand) still holds cards.
+        const button = snapshot.buttonSeat!;
+        const order = [...players.filter((p) => p.seat > button), ...players.filter((p) => p.seat <= button)];
+        const passed = order.slice(0, order.findIndex((player) => player.seat === turn.seat));
+        for (const player of players) {
+          if (player.seat === turn.seat) continue;
+          const folded = player.seatMode === 'auto-fold' && passed.includes(player);
+          expect(player.status, where).toBe(folded ? 'folded' : 'active');
+          expect(player.cards.kind, where).toBe(folded ? 'none' : 'hidden');
+        }
+        expect(snapshot.legalActions, where).toMatchObject({ canCheck: snapshot.currentBet === 0 });
+      }
     }
   });
 

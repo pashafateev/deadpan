@@ -361,7 +361,7 @@ with who takes the seat's turns.
   tonight" describe a seat with no turn left to take, so they win over the
   mode.
 - **Playground:** the "Away, sitting out, auto-fold" scenario puts the three
-  modes on every opponent, all still holding cards; "Deal again" moves them
+  modes on every opponent in a state the server can reach (no bet on the flop, the action on me, an auto-fold seat the action has passed already folded); "Deal again" moves them
   round one seat so each label can be checked in each seat.
 - **Tests:** `client/src/table/display.test.ts` holds this table, cell by cell.
 
