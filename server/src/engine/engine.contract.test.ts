@@ -3,7 +3,7 @@ import { ActionType as A, PokerEngine, Street } from '@pokertools/engine';
 import type { Action, Snapshot } from '@pokertools/engine';
 import type { PlayerAction } from '@deadpan/shared';
 import { EngineAdapter } from './adapter';
-import { ACES_BOARD, THREE_HANDS, assertConserved, finishRaw, rawEngine, reachableStates, riggedRandom, seededRandom } from './test-fixtures';
+import { ACES_BOARD, FUZZ_SCALE, THREE_HANDS, assertConserved, finishRaw, rawEngine, reachableStates, riggedRandom, seededRandom } from './test-fixtures';
 
 const pots = (engine: PokerEngine) => engine.state.pots.map((pot) => [pot.amount, [...pot.eligibleSeats].sort()]);
 const stacks = (engine: PokerEngine) => engine.state.players.map((player) => player?.stack);
@@ -323,7 +323,7 @@ describe('@pokertools/engine 2.1.0 rules and recovery contract', () => {
   });
 
   test('repeatable generated hands finish and conserve integer chips across table sizes', () => {
-    for (const count of [2, 3, 6, 9]) for (let seed = 1; seed <= 50; seed++) {
+    for (const count of [2, 3, 6, 9]) for (let seed = 1; seed <= 50 * FUZZ_SCALE; seed++) {
       const random = seededRandom(seed * 37 + count);
       const engine = rawEngine(Array.from({ length: count }, () => 20 + Math.floor(random() * 480)), seededRandom(seed));
       for (let step = 0; engine.state.winners === null; step++) {

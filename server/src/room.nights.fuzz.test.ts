@@ -1,13 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { expect, test, vi } from 'vitest';
 import { CLOSE_CODES, type PlayerAction } from '@deadpan/shared';
-import { seededRandom } from './engine/test-fixtures';
+import { FUZZ_SCALE, seededRandom } from './engine/test-fixtures';
 import {
   actor, addPlayerRow, deal, join, leave, playerId, restartTable, startTable, turn, views, wait, type Step, type Table,
 } from './persistence.test-support';
 import { readTableState } from './tableState';
 
-const WORLDS = 40;
+const WORLDS = 40 * FUZZ_SCALE;
 const STEPS = 500;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -223,4 +223,4 @@ test(`${WORLDS} worlds of several nights each: the books always balance`, () => 
   expect(seen.nights).toBeGreaterThan(WORLDS * 2);
   expect(seen.hands).toBeGreaterThan(500);
   for (const [name, times] of Object.entries(seen)) expect(times, name).toBeGreaterThan(10);
-}, 120_000);
+}, 120_000 * FUZZ_SCALE);

@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest';
 import type { PlayerAction, SeatMode } from '@deadpan/shared';
-import { seededRandom } from './engine/test-fixtures';
+import { FUZZ_SCALE, seededRandom } from './engine/test-fixtures';
 import {
   actor, admin, chips, deal, join, leave, playerId, restartTable, sitIn, sitOut, startTable, turn, view, views, wait, withoutClock, type Step,
 } from './persistence.test-support';
 
-const TABLES = 100;
+const TABLES = 100 * FUZZ_SCALE;
 const STEPS = 60;
 const MODES: SeatMode[] = ['playing', 'away', 'auto-fold'];
 
@@ -108,4 +108,4 @@ test(`${TABLES} random tables, restarted at random points, never differ from one
   expect(seen.restarts).toBeGreaterThan(500);
   expect(seen.midHand).toBeGreaterThan(200);
   for (const [name, times] of Object.entries(seen)) expect(times, name).toBeGreaterThan(50);
-}, 60_000);
+}, 60_000 * FUZZ_SCALE);

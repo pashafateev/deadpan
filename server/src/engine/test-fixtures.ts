@@ -2,6 +2,12 @@ import assert from 'node:assert/strict';
 import { ActionType, PokerEngine, calculateTotalChips } from '@pokertools/engine';
 import type { GameState } from '@pokertools/engine';
 
+/**
+ * Multiplies the size of every random-play test: `FUZZ_SCALE=10 pnpm test` plays ten times the tables CI does.
+ * Use it when changing the rules library or anything the fuzz tests guard.
+ */
+export const FUZZ_SCALE = Math.max(1, Math.floor(Number(process.env.FUZZ_SCALE)) || 1);
+
 export const CARDS = Array.from({ length: 52 }, (_, code) => '23456789TJQKA'[code >> 2]! + 'shdc'[code & 3]!);
 export const ACES_BOARD = ['Ac', '2h', '7d', '9s', 'Js'];
 export const THREE_HANDS = [['As', 'Ah'], ['Kc', 'Kd'], ['Qc', 'Qd']];
