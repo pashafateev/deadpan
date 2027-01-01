@@ -2,7 +2,7 @@ import { SEAT_MODE_REASONS, type SeatMode, type SeatModeReason, type TableSnapsh
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
 import { makeSnapshot } from '../playground/mocks';
-import { seatLabel, seatModeControl, seatModeLabel } from '../table/display';
+import { seatModeControl } from '../table/display';
 import { connected, playing, snapshot } from './connection.test-support';
 import { Live } from './Live';
 import { readServerMessage } from './messages';
@@ -117,34 +117,6 @@ describe('the seat mode control', () => {
     const allIn = playing();
     Object.assign(allIn.seats[0]!.player!, { stack: 0, status: 'all-in', cards: { kind: 'hidden' } });
     expect(seatModeControl(allIn)).toMatchObject({ request: 'sit-out' });
-  });
-
-  test('only auto-fold needs a seat label of its own', () => {
-    expect(seatModeLabel({ seatMode: 'auto-fold' })).toBe('Auto-fold');
-    expect(seatModeLabel({ seatMode: 'away' })).toBeNull();
-    expect(seatModeLabel({ seatMode: 'playing' })).toBeNull();
-  });
-
-  test.each([
-    // A returned player waiting for the next deal no longer reads "Sitting out".
-    [{ seatMode: 'playing', status: 'sitting-out', stack: 1000 }, false, 'In next hand'],
-    // A busted seat has nothing to come back with.
-    [{ seatMode: 'playing', status: 'sitting-out', stack: 0 }, false, 'Sitting out'],
-    [{ seatMode: 'away', status: 'sitting-out', stack: 1000 }, false, 'Sitting out'],
-    // Sat out during a hand they are still in.
-    [{ seatMode: 'away', status: 'active', stack: 1000 }, true, 'To act'],
-    [{ seatMode: 'away', status: 'active', stack: 1000 }, false, 'Out next hand'],
-    [{ seatMode: 'away', status: 'folded', stack: 1000 }, false, 'Out next hand'],
-    [{ seatMode: 'away', status: 'all-in', stack: 0 }, false, 'All in'],
-    [{ seatMode: 'away', status: 'disconnected', stack: 1000 }, false, 'Offline'],
-    [{ seatMode: 'auto-fold', status: 'active', stack: 1000 }, false, 'Auto-fold'],
-    [{ seatMode: 'auto-fold', status: 'folded', stack: 1000 }, false, 'Auto-fold'],
-    [{ seatMode: 'playing', status: 'active', stack: 1000 }, true, 'To act'],
-    [{ seatMode: 'playing', status: 'active', stack: 1000 }, false, null],
-    [{ seatMode: 'playing', status: 'folded', stack: 1000 }, false, null],
-    [{ seatMode: 'playing', status: 'disconnected', stack: 1000 }, true, 'Offline'],
-  ] as const)('a seat with %j (acting=%s) reads %s', (player, acting, label) => {
-    expect(seatLabel(player, acting)).toBe(label);
   });
 });
 

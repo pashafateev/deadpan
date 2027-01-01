@@ -13,26 +13,28 @@ export function seatStatusLabel(status: PlayerStatus, acting: boolean): string |
   return STATUS_LABEL[status] ?? (acting ? 'To act' : null);
 }
 
-/** Seat mode shown on a seat when its hand status says nothing: only auto-fold needs a label of its own. */
-export function seatModeLabel(player: Pick<PlayerView, 'seatMode'>): string | null {
-  return player.seatMode === 'auto-fold' ? 'Auto-fold' : null;
-}
-
 /**
- * The one label under a seat. A player's own "Sit out" applies from the next
- * deal (a seat away by `timeout` or `admin` is acted for in this hand, #49),
- * so when the mode disagrees with what the seat is doing in this hand, say
- * what happens next: a returned (or newly seated) player waiting for a deal reads "In next
- * hand", and a player finishing a hand before sitting out reads "Out next hand".
+ * The one label under a seat.
+ *
+ * A seat that is all in, not dealt in or out for the night says so, whatever
+ * its mode. Otherwise a seat the server plays (`actsAtOnce`: away by `timeout`
+ * or `admin`, or auto-fold) reads "Away" or "Auto-fold" from the moment the
+ * mode is set until the next deal, ahead of "Offline" and "To act": the table
+ * never waits on it (#49, #55). A player who tapped "Sit out" themselves still
+ * takes their own turns in the hand they hold, so that seat keeps its status
+ * and reads "Out next hand". A returned (or newly seated) player waiting for
+ * a deal reads "In next hand".
  */
 export function seatLabel(
-  player: Pick<PlayerView, 'status' | 'seatMode' | 'stack'>, acting: boolean,
+  player: Pick<PlayerView, 'status' | 'seatMode' | 'seatModeReason' | 'stack'>, acting: boolean,
 ): string | null {
-  if (player.seatMode === 'playing' && player.status === 'sitting-out' && player.stack > 0) return 'In next hand';
-  const status = seatStatusLabel(player.status, acting);
-  if (status) return status;
-  if (player.seatMode === 'away') return 'Out next hand';
-  return seatModeLabel(player);
+  const { status, seatMode } = player;
+  if (seatMode === 'playing' && status === 'sitting-out' && player.stack > 0) return 'In next hand';
+  const dealtIn = status === 'active' || status === 'folded' || status === 'disconnected';
+  if (dealtIn && actsAtOnce({ mode: seatMode, reason: player.seatModeReason }) !== null) {
+    return seatMode === 'away' ? 'Away' : 'Auto-fold';
+  }
+  return seatStatusLabel(status, acting) ?? (seatMode === 'away' ? 'Out next hand' : null);
 }
 
 export interface SeatModeControl {

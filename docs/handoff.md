@@ -218,10 +218,8 @@ database/authentication/worker architecture.
   a busted seat gets no button. `connection.sitOut()` / `connection.sitIn()`
   send the requests. The button changes meaning in place, so `Live.tsx`
   ignores taps for one second after each flip (`SEAT_MODE_TAP_GUARD_MS`) to
-  stop a double tap undoing itself. `seatLabel` picks the seat's label:
-  "Sitting out", "In next hand" (back, or newly seated, and waiting for a
-  deal), "Out next hand" (finishing a hand before sitting out) or
-  "Auto-fold". Styling is a placeholder.
+  stop a double tap undoing itself. `seatLabel` picks the seat's label;
+  the table is in "Seat labels (#55)" below. Styling is a placeholder.
 - **Button with empty or away seats:** fixed by #43, next section. The
   library's sit-out flags are no longer used; away seats wait outside the
   library for the hand.
@@ -334,6 +332,38 @@ database/authentication/worker architecture.
   partly drained ring matching the other screens.
 - **Not done:** pre-action buttons, pauses between streets, and dealing the
   next hand automatically.
+
+## Seat labels (#55)
+
+`seatLabel` in `client/src/table/display.ts` picks the one label under a seat
+from `status`, `seatMode`, `seatModeReason` and `stack`. It calls `actsAtOnce`
+(`shared/src/table.ts`), the rule the server uses, so a label cannot disagree
+with who takes the seat's turns.
+
+| Status | `playing` | `away` by `self` | `away` by `timeout` or `admin` | `auto-fold` |
+| --- | --- | --- | --- | --- |
+| `active` | none ("To act" on its turn) | "Out next hand" ("To act" on its turn) | "Away" | "Auto-fold" |
+| `folded` | none | "Out next hand" | "Away" | "Auto-fold" |
+| `disconnected` | "Offline" | "Offline" | "Away" | "Auto-fold" |
+| `all-in` | "All in" | "All in" | "All in" | "All in" |
+| `sitting-out` | "In next hand" ("Sitting out" with no chips) | "Sitting out" | "Sitting out" | "Sitting out" |
+| `out` | "Out tonight" | "Out tonight" | "Out tonight" | "Out tonight" |
+
+- **Away / Auto-fold** mean the server takes this seat's turns at once. They
+  show from the moment the mode is set, through folding and the end of the
+  hand, until the next deal (an away seat then reads "Sitting out"). They win
+  over "Offline" and "To act", because the table never waits on such a seat.
+- **Out next hand** is only for a player who tapped "Sit out": they still take
+  their own turns on a clock, so the seat also shows "To act" and "Offline".
+  If they miss a turn the server makes them away by `timeout` and the seat
+  reads "Away".
+- **Where the seat is** does not matter: "All in", "Sitting out" and "Out
+  tonight" describe a seat with no turn left to take, so they win over the
+  mode.
+- **Playground:** the "Away, sitting out, auto-fold" scenario puts the three
+  modes on every opponent in a state the server can reach (no bet on the flop, the action on me, an auto-fold seat the action has passed already folded); "Deal again" moves them
+  round one seat so each label can be checked in each seat.
+- **Tests:** `client/src/table/display.test.ts` holds this table, cell by cell.
 
 ## Away seats still in a hand (#49)
 
@@ -566,7 +596,7 @@ http://localhost:3001. See the
 variables, and connection limitations.
 
 `pnpm dev` also serves the playground at http://localhost:5173. Its menu switches
-between my turn, waiting, all-in run-out, showdown and not seated, for 2 to 9
+between my turn, waiting, seat modes, all-in run-out, showdown and not seated, for 2 to 9
 players. Read `CLAUDE.md` for conventions and `docs/decisions.md` for what's
 settled.
 
