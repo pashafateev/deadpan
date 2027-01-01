@@ -178,6 +178,54 @@ test('an ungated server is local development, and Enter in the name field sits d
   expect(fetchImpl).toHaveBeenCalledTimes(1);
 });
 
+test('a prompt the server no longer wants goes away: Unlock against a gate that was turned off sits the player down', async () => {
+  const gateOff = () => new Response(JSON.stringify({ error: 'Password gate is not enabled.' }), { status: 404 });
+  const { sockets, text } = page(sessionEndpoint(true, [gateOff]));
+  await screen.findByText('Enter the table password.');
+  typeName('Alex');
+  typePassword('river');
+  pressEnterIn('Table password');
+  await waitFor(() => expect(sockets).toHaveLength(1));
+  expect(screen.queryByLabelText('Table password')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(text()).toContain('Local development · Unauthenticated.');
+  expect(text()).not.toContain('Private table');
+  act(() => sockets[0]!.open());
+  expect(sockets[0]!.messages()).toEqual([{ kind: 'hello', name: 'Alex', avatar: '🦊' }]);
+  expect(localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+});
+
+test('a gate answer that arrives after the page was told to reload does not put a password prompt above Reload', async () => {
+  let answer!: (response: Response) => void;
+  const fetchImpl = vi.fn<typeof fetch>(() => new Promise((resolve) => { answer = resolve; }));
+  const { sockets } = page(fetchImpl);
+  typeName('Alex');
+  pressEnterIn('Name');
+  act(() => {
+    sockets[0]!.open();
+    sockets[0]!.message({ kind: 'error', code: 'version-mismatch', message: 'A new version is available. Reload to continue.' });
+    sockets[0]!.closed(CLOSE_CODES.versionMismatch);
+  });
+  screen.getByRole('button', { name: 'Reload' });
+  await act(async () => {
+    answer(new Response(JSON.stringify({ passwordRequired: true }), { status: 200 }));
+    await Promise.resolve();
+  });
+  await screen.findByText('Private table · Password protected.');
+  expect(screen.queryByLabelText('Table password')).toBeNull();
+  screen.getByRole('button', { name: 'Reload' });
+});
+
+test('an error the server sent without words still says something', () => {
+  const { connection, sockets } = connected(playing());
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  render(<Live connection={connection} />);
+  act(() => { connection.act({ kind: 'fold' }, 1); });
+  const requestId = sockets[0]!.messages().at(-1).requestId as number;
+  act(() => sockets[0]!.message({ kind: 'error', code: 'illegal-action', message: '', replyTo: requestId }));
+  expect(screen.getByRole('alert').textContent).toBe('The table refused that. Try again.');
+});
+
 test('a refused request shows its message without the error code', () => {
   const { connection, sockets } = connected(playing());
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });

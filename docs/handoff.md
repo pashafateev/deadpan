@@ -54,6 +54,12 @@ in the same PR as the change.
   chosen by pure functions in `client/src/live/gateText.ts`; no error code is
   shown to players. Enter in the name field sits down and Enter in the password
   field unlocks (both are forms).
+  A gate answer that arrives late raises the prompt only on an idle page, never
+  over Reload or Rejoin or a live connection. If the gate was turned off while
+  the prompt was up, Unlock gets 404 from `POST /api/session`, which the page
+  reads as "no password needed": the prompt goes and the name sits down. A page
+  connected with a session keeps saying "Private table" after the gate is
+  turned off until it is reloaded.
 - **Seat modes (#8):** every seated player has a `seatMode` (`playing`,
   `away`, `auto-fold`) and a `seatModeReason` (`self`, `timeout`, `admin`),
   separate from their status within a hand. Players sit out and come back with

@@ -1,3 +1,4 @@
+import { CLOSE_CODES } from '@deadpan/shared';
 import { describe, expect, test, vi } from 'vitest';
 import {
   AVATAR_STORAGE_KEY, createConnection, getServerUrl, getSessionUrl,
@@ -182,6 +183,62 @@ describe('session token authentication & remembered player', () => {
     }
     await connection.checkGate();
     expect(connection.getState().gate).toBe('required');
+  });
+
+  test('a late gate answer raises no prompt on a page that cannot use one', async () => {
+    const late = () => {
+      let answer!: () => void;
+      const fetchImpl = vi.fn<typeof fetch>(() => new Promise((resolve) => {
+        answer = () => resolve(new Response(JSON.stringify({ passwordRequired: true }), { status: 200 }));
+      }));
+      const sockets: FakeSocket[] = [];
+      const connection = createConnection({
+        url: 'ws://127.0.0.1:3001/ws', storage: null, fetchImpl, lifecycle: null,
+        createSocket: () => { const s = new FakeSocket(); sockets.push(s); return s; },
+      });
+      const checked = connection.checkGate();
+      connection.connect({ name: 'Alex', avatar: '🦊' });
+      sockets[0]!.open();
+      return { connection, socket: sockets[0]!, settle: async () => { answer(); await checked; } };
+    };
+
+    // Out of date: the reloaded page asks again.
+    const stale = late();
+    stale.socket.closed(CLOSE_CODES.versionMismatch);
+    await stale.settle();
+    expect(stale.connection.getState()).toMatchObject({ stopped: 'reload', gate: 'required', authRequired: false });
+
+    // Night over: Rejoin sends a hello, and a refusal asks then.
+    const over = late();
+    over.socket.message({ kind: 'snapshot', snapshot: snapshot() });
+    over.socket.closed(CLOSE_CODES.nightOver);
+    await over.settle();
+    expect(over.connection.getState()).toMatchObject({ stopped: 'night-over', authRequired: false });
+
+    // Connected, seated or watching: there is nothing to unlock.
+    const seated = late();
+    seated.socket.message({ kind: 'snapshot', snapshot: snapshot() });
+    await seated.settle();
+    expect(seated.connection.getState()).toMatchObject({ status: 'connected', authRequired: false });
+    const watcher = late();
+    watcher.socket.message({
+      kind: 'snapshot', snapshot: snapshot({ mySeat: null }), watching: { id: 'player-alex', name: 'Alex', avatar: '🦊' },
+    });
+    await watcher.settle();
+    expect(watcher.connection.getState()).toMatchObject({ status: 'connected', authRequired: false });
+  });
+
+  test('a server that answers the password with "no gate here" needs no password', async () => {
+    const fetchImpl = vi.fn<typeof fetch>((_url, init) => Promise.resolve(init?.method === 'GET'
+      ? new Response(JSON.stringify({ passwordRequired: true }), { status: 200 })
+      : new Response(JSON.stringify({ error: 'Password gate is not enabled.' }), { status: 404 })));
+    const storage = memoryStorage();
+    const connection = createConnection({ url: 'ws://127.0.0.1:3001/ws', createSocket: () => new FakeSocket(), storage, fetchImpl });
+    await connection.checkGate();
+    expect(connection.getState()).toMatchObject({ gate: 'required', authRequired: true });
+    expect(await connection.authenticate('river')).toEqual({ ok: true });
+    expect(connection.getState()).toMatchObject({ gate: 'open', authRequired: false, sessionRejected: false });
+    expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
   });
 
   test('concurrent checkGate calls share one request', async () => {

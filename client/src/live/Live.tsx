@@ -229,7 +229,7 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
               : 'A new version of deadpan is available. Reload to keep playing.'}
           </p>
         )}
-        {state.error && <p className={styles.error} role="alert">{state.error.message}</p>}
+        {state.error && <p className={styles.error} role="alert">{state.error.message || 'The table refused that. Try again.'}</p>}
       </header>
 
       {snapshot ? (

@@ -577,7 +577,11 @@ export function createConnection(options: {
         return;
       }
       const hasSession = sessionToken !== null || Boolean(readStorage(storage, SESSION_STORAGE_KEY));
-      update({ gate: 'required', authRequired: state.authRequired || !hasSession });
+      // Prompt only a page that is idle with nothing else to say. One that is connecting hears
+      // from its hello; one told to reload or that the night is over has its own button, and
+      // is asked after that if the server still wants a password.
+      const idle = state.status === 'disconnected' && state.stopped === null;
+      update({ gate: 'required', authRequired: state.authRequired || (idle && !hasSession) });
     })().finally(() => { gateCheck = null; });
     return gateCheck;
   };
@@ -593,6 +597,11 @@ export function createConnection(options: {
       });
     } catch {
       return { ok: false, failure: 'unreachable' };
+    }
+    if (response.status === 404) {
+      // The server has no password gate (any more): nothing to unlock, so the prompt goes.
+      update({ gate: 'open', authRequired: false, sessionRejected: false, error: null });
+      return { ok: true };
     }
     if (!response.ok) {
       return { ok: false, failure: response.status === 401 ? 'wrong-password' : response.status === 429 ? 'rate-limited' : 'failed' };
