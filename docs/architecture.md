@@ -53,15 +53,15 @@ overrides it, and may be an http(s) or ws(s) address.
 
 ## Selected engine and recovery boundary
 
-Use `@pokertools/engine@2.1.0` on the server, not its upstream API application.
+Use `@pokertools/engine@2.1.2` on the server, not its upstream API application.
 The engine advances streets and settles pots; our adapter translates its
 outputs and never repairs or reimplements poker rules.
 
-The [public API](https://unpkg.com/@pokertools/engine@2.1.0/dist/engine/poker-engine.d.ts)
+The [public API](https://unpkg.com/@pokertools/engine@2.1.2/dist/engine/poker-engine.d.ts)
 provides `randomProvider` configuration for repeatable test deals, `snapshot`,
 and `PokerEngine.restore(snapshot)`. JSON round-trip tests must cover an active
 hand with unequal all-in pots and identical continuation through payout.
-The [serializer](https://unpkg.com/@pokertools/engine@2.1.0/dist/utils/serialization.js)
+The [serializer](https://unpkg.com/@pokertools/engine@2.1.2/dist/utils/serialization.js)
 preserves the current hand's remaining deck and restores map-backed fields.
 
 Exact current-hand restoration does not mean every process detail is saved:

@@ -30,9 +30,10 @@ in the same PR as the change.
   the `settings` option of `new TableRoom({ settings })`. They are copied into
   `nights.settings_json` when a night opens, and the room plays under the open
   night's copy (#10).
-- **Rules:** the user approved `@pokertools/engine@2.1.0`, engine only, after
+- **Rules:** the user approved `@pokertools/engine`, engine only, after
   `poker-ts@1.5.0` failed short-all-in and side-pot tests. No rules fork and no
-  upstream API/authentication/database/worker application was adopted.
+  upstream API/authentication/database/worker application was adopted. Pinned
+  at 2.1.2 since #47; see "Rules library 2.1.2 (#47)" below.
 - **Connection resilience (#11):** the server pings every WebSocket every 25
   seconds and drops one that misses two pings. The client reconnects by itself
   (0.5s doubling to a 10s cap, and at once when the page becomes visible or the
@@ -257,8 +258,8 @@ database/authentication/worker architecture.
   two pins in `engine.contract.test.ts` for the library behaviour this works
   around. If those pins fail after a library upgrade, revisit `deal`.
 - **Not done:** missed-blind posting (a player who sits out skips blinds for
-  free; deferred per #8), and upgrading the library to 2.1.2, which fixes
-  short all-in blind and side-pot odd-chip cases unrelated to the button.
+  free; deferred per #8). The library is on 2.1.2 since #47; both pins
+  passed unchanged.
 
 ## Turn timers (#42)
 
@@ -362,7 +363,8 @@ database/authentication/worker architecture.
   `publish` saves first, so the whole run is one revision, one write and one
   snapshot per player. Legality is still the rules library's: `actFor` takes
   the first of check and fold it accepts (it refuses a fold that would leave
-  a side pot with nobody to win it). If it accepts neither, or throws, the
+  a side pot with nobody to win it; since 2.1.2 only a table saved under
+  2.1.0 can ask for one, #47). If it accepts neither, or throws, the
   seat is left to an ordinary turn clock, as before.
 - **"I'm back" mid-hand:** `sit-in` still changes only the mode. The room is
   single-threaded and acts for an away seat inside the request that moved the
@@ -421,6 +423,8 @@ database/authentication/worker architecture.
   (`actFor`: auto-fold, a missed turn) and the library refuses the fold, the
   seat checks instead. The library refuses a fold that would leave a side pot
   with nobody to win it: the last player able to act when the rest are all in.
+  Since 2.1.2 the library runs that hand out without asking the player (#47),
+  so only a table saved under 2.1.0 gets here.
 - **Startup:** `main.ts` calls `openTable({ db, settings })`
   (`server/src/restoreTable.ts`). With a saved row it builds
   `new TableRoom({ restore: document })`, which continues `seq`, then calls
@@ -489,6 +493,46 @@ database/authentication/worker architecture.
   `persistence.test-support.ts` holds the shared helpers.
 - **Not checked:** a restart on Fly with its volume (#13), and a phone
   browser across a real deploy.
+
+## Rules library 2.1.2 (#47)
+
+- **What changed from 2.1.0:** three source files differ between the two
+  published builds (`dealing.js`, `action-order.js`, `side-pots.js`); the
+  snapshot format, error codes, request validation and the button do not.
+  1. *Blinds that close the action.* Heads-up, when a blind puts a short
+     stack all in and the other blind already covers it, the hand is run out
+     as it is dealt. 2.1.0 did this only when both were all in; otherwise it
+     put the covering player on the clock to call or fold chips they had
+     already matched, and a missed turn folded them.
+  2. *A lone player with chips is not asked to act* once they have matched
+     every all-in opponent, on any street. 2.1.0 had them check each street
+     and refused their fold. A player who has not matched still acts.
+  3. *Side pots with the same eligible seats are one pot.* Folded players who
+     put in different amounts no longer make a pot each, so a tie splits
+     once, with one odd chip instead of one per level. Players see fewer pot
+     entries in `snapshot.pots`.
+- **What the room needed:** nothing. A hand that ends at the deal was
+  already possible (both blinds all in), so a deal with no actor arms no
+  clock, is one revision, records the night's result and marks a player with
+  no chips `out`. `room.runOut.test.ts` pins all of that for the new cases.
+  Three-handed or more the button has posted nothing, so a deal never ends
+  there; the adapter's blind positions rely on that.
+- **Saved tables:** a table saved by 2.1.0 restores under 2.1.2 and plays on
+  (`room.engineSaves.test.ts`, nine saved tables in
+  `server/src/fixtures/table-saves-engine-2.1.0.json`). Where both versions
+  play the hand the same way the result is identical chip for chip. A turn
+  2.1.0 left with a player 2.1.2 would not have asked is honoured: they act
+  once and the hand then runs out, and a room acting for them still falls
+  back from the refused fold to a check. Pots saved one per level are shown
+  as saved until the betting round ends. `TABLE_STATE_VERSION` stays 1.
+- **Tests:** `engine.contract.test.ts` is titled for 2.1.2, with each change
+  marked "since 2.1.2"; the two #43 pins and `rotation.test.ts` are
+  unchanged. Every fuzz test takes `FUZZ_SCALE` (`FUZZ_SCALE=20 pnpm test`
+  plays twenty times the tables). At 20 times, all pass on both versions; see
+  the pull request for the comparison.
+- **Seen, not changed:** heads-up against a big blind all in for 6 to 9, the
+  small blind's call is priced at the full big blind (5 more) and the part
+  nobody matched comes straight back. Same in both versions.
 
 ## Nights (#10)
 
