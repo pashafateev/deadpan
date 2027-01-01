@@ -167,8 +167,10 @@ export class EngineAdapter {
     this.benched = benched;
     const state = this.engine.state;
     // Posted blinds identify positions without recalculating the engine's rules.
-    // In an immediate heads-up all-in runout, bets are already paid out and the
-    // button posted the small blind.
+    // A heads-up hand the blinds already settle (a short stack all in on its
+    // blind, the other covering it or all in too) is run out by the library as
+    // it deals: bets are already paid out, and the button posted the small blind.
+    // Three-handed or more the button has posted nothing, so a deal never ends there.
     const posted = [...state.currentBets.keys()];
     this.smallBlindSeat = posted.find((seat) => seat !== state.bigBlindSeat)
       ?? (posted.length === 0 && dealtIn.length === 2 ? state.buttonSeat : null);

@@ -285,14 +285,14 @@ describe('several seats the room acts for', () => {
     expect(table.time.live()).toHaveLength(0);
   });
 
-  test('players who are all in are left alone, and an away player beside them is checked down', () => {
+  test('players who are all in are left alone, and so is an away player who is the last with chips beside them', () => {
     // Seats 2 and 3 are all in for 20; seats 0 and 1 have a side pot between them.
     const table = startTable(4, { stacks: [1000, 1000, 20, 20] });
     run(table, deal, raise(20), raise(40), call, call);
     expect(view(table)).toMatchObject({ street: 'flop', turn: { seat: 1 } });
     const total = chips(view(table));
     admin(0, 'away')(table);
-    // Seat 0 is now the last player able to act: the rules library would refuse a fold from them.
+    // Once seat 1 folds, seat 0 is the last player with chips: the rules library runs the hand out without asking them.
     const step = during(table, fold);
     expect(step).toEqual({ scheduled: 0, seqs: 1, sent: [1, 1, 1, 1] });
     const now = view(table);

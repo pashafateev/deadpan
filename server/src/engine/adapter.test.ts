@@ -233,6 +233,44 @@ describe('EngineAdapter', () => {
     expect(view.seats.map((seat) => seat.player?.bet)).toEqual([0, 0, 0]);
   });
 
+  test.each([
+    { name: 'a short big blind covered by the small blind', stacks: [1000, 3, 1000] },
+    { name: 'a short small blind', stacks: [3, 1000, 1000] },
+  ])('a heads-up hand that runs out at the deal is a finished hand: $name', ({ stacks }) => {
+    // Seat 2 is away, so seats 0 and 1 play heads-up; the library settles the hand as it deals it (since 2.1.2).
+    for (let seed = 1; seed <= 8; seed++) {
+      const engine = fixture(stacks, seededRandom(seed));
+      engine.deal([2]);
+      const view = jsonView(engine, 0);
+      expect(view).toMatchObject({
+        handStatus: 'complete', street: 'showdown', turn: null, legalActions: null, pots: [], currentBet: 0,
+        buttonSeat: 0, smallBlindSeat: 0, bigBlindSeat: 1,
+      });
+      expect(view.board).toHaveLength(5);
+      expect(view.seats.map((seat) => seat.player?.cards.kind)).toEqual(['shown', 'shown', 'none']);
+      expect(view.seats.map((seat) => seat.player?.bet)).toEqual([0, 0, 0]);
+      expect(view.seats[2]?.player).toMatchObject({ stack: 1000, status: 'sitting-out' });
+      expect(view.winners.reduce((sum, winner) => sum + winner.amount, 0)).toBe(6);
+      expect(engine.totalChips()).toBe(2003);
+      engine.audit();
+      // Nobody can act on it.
+      for (const seat of [0, 1, 2]) expect(() => engine.act(seat, { kind: 'check' })).toThrow('It is not your turn.');
+      // A save of it restores to the same table, and the next hand deals from there.
+      const restored = EngineAdapter.restore(JSON.parse(JSON.stringify(engine.save())), { randomProvider: seededRandom(seed) });
+      expect(jsonView(restored, 0)).toEqual(view);
+      const busted = view.seats.filter((seat) => seat.player?.stack === 0).map((seat) => seat.index);
+      for (const table of [engine, restored]) {
+        table.deal([], busted);
+        const next = table.view(null);
+        expect(next.handStatus).toBe('playing');
+        expect(next.turn).not.toBeNull();
+        // The button moves on from seat 0 to the next player dealt in.
+        expect(next.buttonSeat).toBe(busted.includes(1) ? 2 : 1);
+        expect(table.totalChips()).toBe(2003);
+      }
+    }
+  });
+
   test('dealing again carries stacks and rotates the button', () => {
     const engine = fixture();
     engine.deal(); engine.act(0, { kind: 'fold' }); engine.deal();

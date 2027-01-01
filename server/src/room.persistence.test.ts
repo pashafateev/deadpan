@@ -375,7 +375,9 @@ describe('saving', () => {
 
 describe('an action that was applied is always saved, published and acknowledged', () => {
   // Seats 2 and 3 are all in for 20; seats 0 and 1 have a side pot between them. Once seat 1 folds,
-  // the rules library refuses a fold from seat 0: the side pot would be left with nobody to win it.
+  // seat 0 is the last player with chips and has nothing to decide: the rules library runs the hand
+  // out without asking them (since 2.1.2, #47). Under 2.1.0 it waited on seat 0 and refused their fold;
+  // a table saved there is covered in room.engineSaves.test.ts.
   const start = () => {
     const table = startTable(4, { stacks: [1000, 1000, 20, 20] });
     for (const step of [deal, raise(20), raise(40), call, call]) step(table);
@@ -383,7 +385,7 @@ describe('an action that was applied is always saved, published and acknowledged
     return table;
   };
 
-  test('when the fold made for an auto-fold seat is refused, the seat checks instead and the player who acted is answered', () => {
+  test('an auto-fold seat left as the last player with chips is not folded: the hand runs out and the player who acted is answered', () => {
     const table = start();
     admin(0, 'auto-fold')(table);
     const { seq } = view(table);
@@ -393,28 +395,30 @@ describe('an action that was applied is always saved, published and acknowledged
     const now = view(table);
     expect(now.seq).toBe(seq + 1);
     expect(now.seats[1]!.player!.status).toBe('folded');
-    // Seat 0 was checked down to the end: nobody is left waiting on a seat that will never act.
+    // Seat 0 was never asked: nobody is left waiting on a seat that will never act, and its side pot is not forfeited.
     expect(now).toMatchObject({ handStatus: 'complete', turn: null });
+    expect(now.seats[0]!.player!.status).not.toBe('folded');
+    expect(now.winners.some((winner) => winner.seat === 0)).toBe(true);
     expect(parseTableState(readTableState(table.db)!).seq).toBe(now.seq);
     expect(views(restartTable(table))).toEqual(views(table));
   });
 
-  test('a seat set to auto-fold while it is the only one left to act checks instead of freezing the hand', () => {
+  test('the last player with chips beside all-in players is not put on the clock: the fold before them ends the hand', () => {
     const table = start();
+    const { seq } = view(table);
     fold(table);
-    expect(view(table).turn).toMatchObject({ seat: 0 });
-    admin(0, 'auto-fold')(table);
-    expect(view(table)).toMatchObject({ handStatus: 'complete' });
-    expect(views(restartTable(table))).toEqual(views(table));
-  });
-
-  test('a player whose time runs out there is checked, not left on an expired clock', () => {
-    const table = start();
-    fold(table);
-    wait(turnTimeMs + timeBankMs)(table);
     const now = view(table);
-    expect(now.seats[0]!.player).toMatchObject({ seatMode: 'away', seatModeReason: 'timeout' });
-    expect(now.turn?.clock?.turnRemainingMs ?? turnTimeMs).toBe(turnTimeMs);
+    expect(now).toMatchObject({ seq: seq + 1, handStatus: 'complete', turn: null });
+    expect(now.board).toHaveLength(5);
+    expect(now.seats[0]!.player).toMatchObject({ seatMode: 'playing', status: 'active' });
+    // Seat 0 takes the side pot back; one of the all-in players, or seat 0, takes the main pot.
+    expect(now.winners.find((winner) => winner.seat === 0)!.amount).toBeGreaterThanOrEqual(40);
+    expect(table.time.live()).toHaveLength(0);
+    expect(table.room.turnClockState.running).toBeNull();
+    // No clock means no missed turn later: time passing changes nothing.
+    wait(turnTimeMs + timeBankMs)(table);
+    expect(view(table)).toEqual(now);
+    expect(view(table).seats[0]!.player).toMatchObject({ seatMode: 'playing' });
     expect(views(restartTable(table))).toEqual(views(table));
   });
 

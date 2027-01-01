@@ -57,8 +57,8 @@ importers:
         specifier: workspace:*
         version: link:../shared
       '@pokertools/engine':
-        specifier: 2.1.0
-        version: 2.1.0(@pokertools/evaluator@2.1.0)(@pokertools/types@2.1.0)
+        specifier: 2.1.2
+        version: 2.1.2(@pokertools/evaluator@2.1.2)(@pokertools/types@2.1.2)
       ws:
         specifier: ^8.22.0
         version: 8.22.0
@@ -280,19 +280,19 @@ packages:
   '@oxc-project/types@0.155.0':
     resolution: {integrity: sha512-SeE8JPwW1xs1tHeNycjUtUBdhorRa8o4jlvjwk49R7/Z291i+4DQa7JJIgOm/TaYQZx+QrPQbVJ/9c8dMIZN8Q==}
 
-  '@pokertools/engine@2.1.0':
-    resolution: {integrity: sha512-/3kXKpFf6nHygWQuX1AMu8yQa6HW9RhLW7TkOZJnXSESJ/vs00YWs976F2zNzqnlBPK90LvRSw4ZyqwK+9Ajow==}
+  '@pokertools/engine@2.1.2':
+    resolution: {integrity: sha512-9gu+1OVcS2spYvyMAH5HYYatkoA7fY9tegRwURiarOPkw6mAkxGVu1Cmeo7cdNb6kafGUj80dutmb9W7chL6Cg==}
     engines: {node: ^24.15.0 || >=26.0.0, npm: '>=12.2.0'}
     peerDependencies:
-      '@pokertools/evaluator': 2.1.0
-      '@pokertools/types': 2.1.0
+      '@pokertools/evaluator': 2.1.2
+      '@pokertools/types': 2.1.2
 
-  '@pokertools/evaluator@2.1.0':
-    resolution: {integrity: sha512-9ZmmwrA9g2IvKST2y0HrdiwTGIM6uoMoom9fXq0ZfQHGcd24X5ydQJi3S5ciR/LFjSN4T2EakwXqVED6tuWD+w==}
+  '@pokertools/evaluator@2.1.2':
+    resolution: {integrity: sha512-ffFoyEzFMDqb2MZZ3sQClhOKwrjdZZNB54fS3RhUohG21vMN2in16pA3OQxE6ken6ga3UXeTswCbb/vdOdCZaA==}
     engines: {node: ^24.15.0 || >=26.0.0, npm: '>=12.2.0'}
 
-  '@pokertools/types@2.1.0':
-    resolution: {integrity: sha512-FBKLd3cczFfHQAH4DY0n+VEcdccEW7C5wa4PaAA/jaBvmYo0OU7PBHduPEhcO3ZpWBAr3KjW1ESzaajhlvTzCw==}
+  '@pokertools/types@2.1.2':
+    resolution: {integrity: sha512-Qx4zPUpW6dubG/QvxOY/ZMIoC9r7iYCj6ArYCDc8uXajVUWf9Z5T9uCUgOXjGDJzMUXSv6ZMfgMIpzLCkg/IoQ==}
     engines: {node: ^24.15.0 || >=26.0.0, npm: '>=12.2.0'}
 
   '@rolldown/binding-android-arm-eabi@1.2.15':
@@ -1154,14 +1154,14 @@ snapshots:
 
   '@oxc-project/types@0.155.0': {}
 
-  '@pokertools/engine@2.1.0(@pokertools/evaluator@2.1.0)(@pokertools/types@2.1.0)':
+  '@pokertools/engine@2.1.2(@pokertools/evaluator@2.1.2)(@pokertools/types@2.1.2)':
     dependencies:
-      '@pokertools/evaluator': 2.1.0
-      '@pokertools/types': 2.1.0
+      '@pokertools/evaluator': 2.1.2
+      '@pokertools/types': 2.1.2
 
-  '@pokertools/evaluator@2.1.0': {}
+  '@pokertools/evaluator@2.1.2': {}
 
-  '@pokertools/types@2.1.0':
+  '@pokertools/types@2.1.2':
     dependencies:
       zod: 4.6.7
 

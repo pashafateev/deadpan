@@ -637,6 +637,8 @@ export class TableRoom {
    * Returns false when it accepts none. The second choice matters because the
    * library refuses a fold that would leave a side pot with nobody to win it
    * (the last player who can act, with the rest all in); that player checks.
+   * Since `@pokertools/engine` 2.1.2 the library does not ask that player to
+   * act at all, so this is reached only by a table saved under 2.1.0 (#47).
    */
   private actFor(seat: number, kinds: readonly ('fold' | 'check')[]): boolean {
     for (const kind of kinds) {
