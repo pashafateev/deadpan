@@ -1,0 +1,9010 @@
+[
+ {
+  "name": "between hands",
+  "rows": {
+   "players": [
+    {
+     "id": "player-0",
+     "name": "Player 0",
+     "name_key": "player 0",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835522
+    },
+    {
+     "id": "player-1",
+     "name": "Player 1",
+     "name_key": "player 1",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835522
+    },
+    {
+     "id": "player-2",
+     "name": "Player 2",
+     "name_key": "player 2",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835523
+    }
+   ],
+   "nights": [
+    {
+     "id": "8df6f0c8-09cc-4f80-b0e5-afe24ea904cb",
+     "started_at": 1767225600000,
+     "ended_at": null,
+     "settings_json": "{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":3,\"turnTimeMs\":30000,\"timeBankMs\":60000}",
+     "last_hand_ended_at": 1767225600000,
+     "hands_played": 1,
+     "last_activity_at": 1767225600000
+    }
+   ],
+   "night_results": [
+    {
+     "night_id": "8df6f0c8-09cc-4f80-b0e5-afe24ea904cb",
+     "player_id": "player-0",
+     "stack": 1000
+    },
+    {
+     "night_id": "8df6f0c8-09cc-4f80-b0e5-afe24ea904cb",
+     "player_id": "player-1",
+     "stack": 995
+    },
+    {
+     "night_id": "8df6f0c8-09cc-4f80-b0e5-afe24ea904cb",
+     "player_id": "player-2",
+     "stack": 1005
+    }
+   ],
+   "buy_ins": [
+    {
+     "id": "fd3bef3c-66a0-4376-b388-aa7c20638ca1",
+     "night_id": "8df6f0c8-09cc-4f80-b0e5-afe24ea904cb",
+     "player_id": "player-0",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "0dd6f7bc-d2dc-4a25-be7e-1a90b253013e",
+     "night_id": "8df6f0c8-09cc-4f80-b0e5-afe24ea904cb",
+     "player_id": "player-1",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "36a8e3ac-887c-4bb8-9b85-093a6d90f24e",
+     "night_id": "8df6f0c8-09cc-4f80-b0e5-afe24ea904cb",
+     "player_id": "player-2",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    }
+   ],
+   "table_state": [
+    {
+     "id": 1,
+     "seq": 3,
+     "state_json": "{\"version\":1,\"seq\":3,\"chips\":3000,\"settings\":{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":3,\"turnTimeMs\":30000,\"timeBankMs\":60000},\"engine\":{\"engine\":{\"config\":{\"smallBlind\":5,\"bigBlind\":10,\"maxPlayers\":3,\"validateIntegrity\":true,\"rakePercent\":0},\"players\":[{\"id\":\"player-0\",\"name\":\"Player 0\",\"seat\":0,\"stack\":1000,\"hand\":[\"7s\",\"4h\"],\"shownCards\":null,\"status\":\"FOLDED\",\"betThisStreet\":0,\"totalInvestedThisHand\":0,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-1\",\"name\":\"Player 1\",\"seat\":1,\"stack\":995,\"hand\":[\"8s\",\"Ac\"],\"shownCards\":null,\"status\":\"FOLDED\",\"betThisStreet\":5,\"totalInvestedThisHand\":5,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-2\",\"name\":\"Player 2\",\"seat\":2,\"stack\":1005,\"hand\":[\"6c\",\"Kd\"],\"shownCards\":null,\"status\":\"ACTIVE\",\"betThisStreet\":10,\"totalInvestedThisHand\":5,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false}],\"maxPlayers\":3,\"handNumber\":1,\"buttonSeat\":0,\"bigBlindSeat\":2,\"deck\":[7,39,37,26,34,16,30,40,4,32,44,42,10,8,38,27,13,33,47,23,3,50,14,22,29,21,12,45,28,43,48,0,36,31,25,6,17,35,5,15,2,18,1,41,11,49],\"board\":[],\"street\":\"SHOWDOWN\",\"pots\":[],\"currentBets\":{},\"minRaise\":20,\"lastRaiseAmount\":10,\"actionTo\":null,\"lastAggressorSeat\":null,\"activePlayers\":[2],\"winners\":[{\"seat\":2,\"amount\":10,\"hand\":null,\"handRank\":null}],\"rakeThisHand\":0,\"smallBlind\":5,\"bigBlind\":10,\"ante\":0,\"blindLevel\":0,\"timeBanks\":{\"0\":30,\"1\":30,\"2\":30},\"timeBankActiveSeat\":null,\"actionHistory\":[{\"action\":{\"type\":\"FOLD\",\"playerId\":\"player-0\",\"timestamp\":1798822835525},\"seat\":0,\"resultingPot\":15,\"resultingStack\":1000,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"FOLD\",\"playerId\":\"player-1\",\"timestamp\":1798822835525},\"seat\":1,\"resultingPot\":15,\"resultingStack\":995,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"UNCALLED_BET_RETURNED\",\"playerId\":\"player-2\",\"amount\":5,\"timestamp\":1798822835525},\"seat\":2,\"resultingPot\":0,\"resultingStack\":995,\"street\":\"PREFLOP\"}],\"previousStates\":[],\"initialChips\":3000,\"timestamp\":1798822835525,\"handId\":\"hand-1798822835523-351173\"},\"benched\":[],\"smallBlindSeat\":1,\"lastBettingStreet\":\"preflop\"},\"seatModes\":{},\"timeBanks\":{},\"nightId\":\"8df6f0c8-09cc-4f80-b0e5-afe24ea904cb\",\"preActions\":{}}",
+     "updated_at": 1798822835525
+    }
+   ],
+   "table_state_rejected": []
+  },
+  "wallNow": 1767225600000,
+  "seed": 1,
+  "position": 104,
+  "settings": {
+   "smallBlind": 5,
+   "bigBlind": 10,
+   "startingStack": 1000,
+   "maxSeats": 3,
+   "turnTimeMs": 30000,
+   "timeBankMs": 60000
+  },
+  "stacks": null,
+  "connected": [
+   0,
+   1,
+   2
+  ],
+  "before": [
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 1000,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 1005,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "preflop",
+    "board": [],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 2,
+      "amount": 10,
+      "handLabel": "",
+      "bestCards": []
+     }
+    ],
+    "seq": 3,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 1000,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "s"
+         },
+         {
+          "rank": "A",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 1005,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "preflop",
+    "board": [],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 2,
+      "amount": 10,
+      "handLabel": "",
+      "bestCards": []
+     }
+    ],
+    "seq": 3,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 2,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 1000,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 1005,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "6",
+          "suit": "c"
+         },
+         {
+          "rank": "K",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "preflop",
+    "board": [],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 2,
+      "amount": 10,
+      "handLabel": "",
+      "bestCards": []
+     }
+    ],
+    "seq": 3,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ],
+  "after": [
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1015,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "6",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 2,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "s"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     },
+     {
+      "rank": "Q",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 30,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "s"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "Q",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 16,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1015,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "6",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 2,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "s"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     },
+     {
+      "rank": "Q",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 30,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "s"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "Q",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 16,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 2,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1015,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "6",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 2,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "s"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     },
+     {
+      "rank": "Q",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 30,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "s"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "Q",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 16,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ]
+ },
+ {
+  "name": "preflop, facing a raise",
+  "rows": {
+   "players": [
+    {
+     "id": "player-0",
+     "name": "Player 0",
+     "name_key": "player 0",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835532
+    },
+    {
+     "id": "player-1",
+     "name": "Player 1",
+     "name_key": "player 1",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835532
+    },
+    {
+     "id": "player-2",
+     "name": "Player 2",
+     "name_key": "player 2",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835533
+    }
+   ],
+   "nights": [
+    {
+     "id": "29567094-7c3d-4488-95ff-97be3dbd0b9e",
+     "started_at": 1767225600000,
+     "ended_at": null,
+     "settings_json": "{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":3,\"turnTimeMs\":30000,\"timeBankMs\":60000}",
+     "last_hand_ended_at": null,
+     "hands_played": 0,
+     "last_activity_at": 1767225600000
+    }
+   ],
+   "night_results": [
+    {
+     "night_id": "29567094-7c3d-4488-95ff-97be3dbd0b9e",
+     "player_id": "player-0",
+     "stack": 1000
+    },
+    {
+     "night_id": "29567094-7c3d-4488-95ff-97be3dbd0b9e",
+     "player_id": "player-1",
+     "stack": 1000
+    },
+    {
+     "night_id": "29567094-7c3d-4488-95ff-97be3dbd0b9e",
+     "player_id": "player-2",
+     "stack": 1000
+    }
+   ],
+   "buy_ins": [
+    {
+     "id": "3890751e-8f53-4689-8276-6e44cdcd8b6c",
+     "night_id": "29567094-7c3d-4488-95ff-97be3dbd0b9e",
+     "player_id": "player-0",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "c13767ef-9e08-4f1d-a6cb-951af1fd95ef",
+     "night_id": "29567094-7c3d-4488-95ff-97be3dbd0b9e",
+     "player_id": "player-1",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "ac2f8366-19e2-4d4a-8b7b-1c66395641c8",
+     "night_id": "29567094-7c3d-4488-95ff-97be3dbd0b9e",
+     "player_id": "player-2",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    }
+   ],
+   "table_state": [
+    {
+     "id": 1,
+     "seq": 2,
+     "state_json": "{\"version\":1,\"seq\":2,\"chips\":3000,\"settings\":{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":3,\"turnTimeMs\":30000,\"timeBankMs\":60000},\"engine\":{\"engine\":{\"config\":{\"smallBlind\":5,\"bigBlind\":10,\"maxPlayers\":3,\"validateIntegrity\":true,\"rakePercent\":0},\"players\":[{\"id\":\"player-0\",\"name\":\"Player 0\",\"seat\":0,\"stack\":960,\"hand\":[\"7s\",\"4h\"],\"shownCards\":null,\"status\":\"ACTIVE\",\"betThisStreet\":40,\"totalInvestedThisHand\":40,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-1\",\"name\":\"Player 1\",\"seat\":1,\"stack\":995,\"hand\":[\"8s\",\"Ac\"],\"shownCards\":null,\"status\":\"ACTIVE\",\"betThisStreet\":5,\"totalInvestedThisHand\":5,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-2\",\"name\":\"Player 2\",\"seat\":2,\"stack\":990,\"hand\":[\"6c\",\"Kd\"],\"shownCards\":null,\"status\":\"ACTIVE\",\"betThisStreet\":10,\"totalInvestedThisHand\":10,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false}],\"maxPlayers\":3,\"handNumber\":1,\"buttonSeat\":0,\"bigBlindSeat\":2,\"deck\":[7,39,37,26,34,16,30,40,4,32,44,42,10,8,38,27,13,33,47,23,3,50,14,22,29,21,12,45,28,43,48,0,36,31,25,6,17,35,5,15,2,18,1,41,11,49],\"board\":[],\"street\":\"PREFLOP\",\"pots\":[],\"currentBets\":{\"0\":40,\"1\":5,\"2\":10},\"minRaise\":70,\"lastRaiseAmount\":30,\"actionTo\":1,\"lastAggressorSeat\":0,\"activePlayers\":[0,1,2],\"winners\":null,\"rakeThisHand\":0,\"smallBlind\":5,\"bigBlind\":10,\"ante\":0,\"blindLevel\":0,\"timeBanks\":{\"0\":30,\"1\":30,\"2\":30},\"timeBankActiveSeat\":null,\"actionHistory\":[{\"action\":{\"type\":\"RAISE\",\"playerId\":\"player-0\",\"amount\":40,\"timestamp\":1798822835533},\"seat\":0,\"resultingPot\":55,\"resultingStack\":960,\"street\":\"PREFLOP\"}],\"previousStates\":[],\"initialChips\":3000,\"timestamp\":1798822835533,\"handId\":\"hand-1798822835533-351173\"},\"benched\":[],\"smallBlindSeat\":1,\"lastBettingStreet\":\"preflop\"},\"seatModes\":{},\"timeBanks\":{},\"nightId\":\"29567094-7c3d-4488-95ff-97be3dbd0b9e\",\"preActions\":{}}",
+     "updated_at": 1798822835533
+    }
+   ],
+   "table_state_rejected": []
+  },
+  "wallNow": 1767225600000,
+  "seed": 1,
+  "position": 104,
+  "settings": {
+   "smallBlind": 5,
+   "bigBlind": 10,
+   "startingStack": 1000,
+   "maxSeats": 3,
+   "turnTimeMs": 30000,
+   "timeBankMs": 60000
+  },
+  "stacks": null,
+  "connected": [
+   0,
+   1,
+   2
+  ],
+  "before": [
+   {
+    "handStatus": "playing",
+    "maxSeats": 3,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 40,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 5,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 10,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "preflop",
+    "board": [],
+    "pots": [],
+    "currentBet": 40,
+    "turn": {
+     "seat": 1,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 2,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 3,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 40,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 5,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "s"
+         },
+         {
+          "rank": "A",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 10,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "preflop",
+    "board": [],
+    "pots": [],
+    "currentBet": 40,
+    "turn": {
+     "seat": 1,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": {
+     "canFold": true,
+     "canCheck": false,
+     "callAmount": 35,
+     "minRaiseTo": 70,
+     "maxRaiseTo": 1000
+    },
+    "winners": [],
+    "seq": 2,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 3,
+    "mySeat": 2,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 40,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 5,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 10,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "6",
+          "suit": "c"
+         },
+         {
+          "rank": "K",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "preflop",
+    "board": [],
+    "pots": [],
+    "currentBet": 40,
+    "turn": {
+     "seat": 1,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 2,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ],
+  "after": [
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 950,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1100,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 950,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "6",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 2,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "s"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     },
+     {
+      "rank": "Q",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 30,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "s"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "Q",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 26,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 950,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1100,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 950,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "6",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 2,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "s"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     },
+     {
+      "rank": "Q",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 30,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "s"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "Q",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 26,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 2,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 950,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1100,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 950,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "6",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 2,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "s"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     },
+     {
+      "rank": "Q",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 30,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "s"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "Q",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 26,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ]
+ },
+ {
+  "name": "on the flop with a side pot, facing a bet",
+  "rows": {
+   "players": [
+    {
+     "id": "player-0",
+     "name": "Player 0",
+     "name_key": "player 0",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835543
+    },
+    {
+     "id": "player-1",
+     "name": "Player 1",
+     "name_key": "player 1",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835543
+    },
+    {
+     "id": "player-2",
+     "name": "Player 2",
+     "name_key": "player 2",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835543
+    }
+   ],
+   "nights": [
+    {
+     "id": "aa2f0984-e28e-46e3-ad64-835b0b065f7d",
+     "started_at": 1767225600000,
+     "ended_at": null,
+     "settings_json": "{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":3,\"turnTimeMs\":30000,\"timeBankMs\":60000}",
+     "last_hand_ended_at": null,
+     "hands_played": 0,
+     "last_activity_at": 1767225600000
+    }
+   ],
+   "night_results": [
+    {
+     "night_id": "aa2f0984-e28e-46e3-ad64-835b0b065f7d",
+     "player_id": "player-0",
+     "stack": 1000
+    },
+    {
+     "night_id": "aa2f0984-e28e-46e3-ad64-835b0b065f7d",
+     "player_id": "player-1",
+     "stack": 1000
+    },
+    {
+     "night_id": "aa2f0984-e28e-46e3-ad64-835b0b065f7d",
+     "player_id": "player-2",
+     "stack": 20
+    }
+   ],
+   "buy_ins": [
+    {
+     "id": "a885a593-7afa-4522-8578-224395e06096",
+     "night_id": "aa2f0984-e28e-46e3-ad64-835b0b065f7d",
+     "player_id": "player-0",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "d94834c0-fd4d-4b3a-96a1-8bd16046217b",
+     "night_id": "aa2f0984-e28e-46e3-ad64-835b0b065f7d",
+     "player_id": "player-1",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "50fd06e6-0eda-46a7-8859-b179d9fd0a59",
+     "night_id": "aa2f0984-e28e-46e3-ad64-835b0b065f7d",
+     "player_id": "player-2",
+     "amount": 20,
+     "granted_by": null,
+     "created_at": 1767225600000
+    }
+   ],
+   "table_state": [
+    {
+     "id": 1,
+     "seq": 5,
+     "state_json": "{\"version\":1,\"seq\":5,\"chips\":2020,\"settings\":{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":3,\"turnTimeMs\":30000,\"timeBankMs\":60000},\"engine\":{\"engine\":{\"config\":{\"smallBlind\":5,\"bigBlind\":10,\"maxPlayers\":3,\"validateIntegrity\":true,\"rakePercent\":0},\"players\":[{\"id\":\"player-0\",\"name\":\"Player 0\",\"seat\":0,\"stack\":960,\"hand\":[\"7s\",\"4h\"],\"shownCards\":null,\"status\":\"ACTIVE\",\"betThisStreet\":0,\"totalInvestedThisHand\":40,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-1\",\"name\":\"Player 1\",\"seat\":1,\"stack\":910,\"hand\":[\"8s\",\"Ac\"],\"shownCards\":null,\"status\":\"ACTIVE\",\"betThisStreet\":50,\"totalInvestedThisHand\":90,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-2\",\"name\":\"Player 2\",\"seat\":2,\"stack\":0,\"hand\":[\"6c\",\"Kd\"],\"shownCards\":null,\"status\":\"ALL_IN\",\"betThisStreet\":0,\"totalInvestedThisHand\":20,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false}],\"maxPlayers\":3,\"handNumber\":1,\"buttonSeat\":0,\"bigBlindSeat\":2,\"deck\":[34,16,30,40,4,32,44,42,10,8,38,27,13,33,47,23,3,50,14,22,29,21,12,45,28,43,48,0,36,31,25,6,17,35,5,15,2,18,1,41,11,49],\"board\":[\"Jc\",\"Jh\",\"8d\"],\"street\":\"FLOP\",\"pots\":[{\"amount\":60,\"eligibleSeats\":[2,0,1],\"type\":\"MAIN\",\"capPerPlayer\":20},{\"amount\":40,\"eligibleSeats\":[0,1],\"type\":\"SIDE\",\"capPerPlayer\":40}],\"currentBets\":{\"1\":50},\"minRaise\":100,\"lastRaiseAmount\":50,\"actionTo\":0,\"lastAggressorSeat\":1,\"activePlayers\":[0,1,2],\"winners\":null,\"rakeThisHand\":0,\"smallBlind\":5,\"bigBlind\":10,\"ante\":0,\"blindLevel\":0,\"timeBanks\":{\"0\":30,\"1\":30,\"2\":30},\"timeBankActiveSeat\":null,\"actionHistory\":[{\"action\":{\"type\":\"RAISE\",\"playerId\":\"player-0\",\"amount\":40,\"timestamp\":1798822835543},\"seat\":0,\"resultingPot\":55,\"resultingStack\":960,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"CALL\",\"playerId\":\"player-1\",\"timestamp\":1798822835543,\"amount\":35},\"seat\":1,\"resultingPot\":90,\"resultingStack\":960,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"CALL\",\"playerId\":\"player-2\",\"timestamp\":1798822835544,\"amount\":10},\"seat\":2,\"resultingPot\":100,\"resultingStack\":0,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"BET\",\"playerId\":\"player-1\",\"amount\":50,\"timestamp\":1798822835544},\"seat\":1,\"resultingPot\":150,\"resultingStack\":910,\"street\":\"FLOP\"}],\"previousStates\":[],\"initialChips\":2020,\"timestamp\":1798822835544,\"handId\":\"hand-1798822835543-351173\"},\"benched\":[],\"smallBlindSeat\":1,\"lastBettingStreet\":\"flop\"},\"seatModes\":{},\"timeBanks\":{},\"nightId\":\"aa2f0984-e28e-46e3-ad64-835b0b065f7d\",\"preActions\":{}}",
+     "updated_at": 1798822835544
+    }
+   ],
+   "table_state_rejected": []
+  },
+  "wallNow": 1767225600000,
+  "seed": 1,
+  "position": 104,
+  "settings": {
+   "smallBlind": 5,
+   "bigBlind": 10,
+   "startingStack": 1000,
+   "maxSeats": 3,
+   "turnTimeMs": 30000,
+   "timeBankMs": 60000
+  },
+  "stacks": [
+   1000,
+   1000,
+   20
+  ],
+  "connected": [
+   0,
+   1,
+   2
+  ],
+  "before": [
+   {
+    "handStatus": "playing",
+    "maxSeats": 3,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 910,
+       "bet": 50,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "all-in",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "flop",
+    "board": [
+     {
+      "rank": "J",
+      "suit": "c"
+     },
+     {
+      "rank": "J",
+      "suit": "h"
+     },
+     {
+      "rank": "8",
+      "suit": "d"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 60,
+      "eligibleSeats": [
+       2,
+       0,
+       1
+      ]
+     },
+     {
+      "amount": 40,
+      "eligibleSeats": [
+       0,
+       1
+      ]
+     }
+    ],
+    "currentBet": 50,
+    "turn": {
+     "seat": 0,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": {
+     "canFold": true,
+     "canCheck": false,
+     "callAmount": 50,
+     "minRaiseTo": 100,
+     "maxRaiseTo": 960
+    },
+    "winners": [],
+    "seq": 5,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 3,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 910,
+       "bet": 50,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "s"
+         },
+         {
+          "rank": "A",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "all-in",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "flop",
+    "board": [
+     {
+      "rank": "J",
+      "suit": "c"
+     },
+     {
+      "rank": "J",
+      "suit": "h"
+     },
+     {
+      "rank": "8",
+      "suit": "d"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 60,
+      "eligibleSeats": [
+       2,
+       0,
+       1
+      ]
+     },
+     {
+      "amount": 40,
+      "eligibleSeats": [
+       0,
+       1
+      ]
+     }
+    ],
+    "currentBet": 50,
+    "turn": {
+     "seat": 0,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 5,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 3,
+    "mySeat": 2,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 910,
+       "bet": 50,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "all-in",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "6",
+          "suit": "c"
+         },
+         {
+          "rank": "K",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "flop",
+    "board": [
+     {
+      "rank": "J",
+      "suit": "c"
+     },
+     {
+      "rank": "J",
+      "suit": "h"
+     },
+     {
+      "rank": "8",
+      "suit": "d"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 60,
+      "eligibleSeats": [
+       2,
+       0,
+       1
+      ]
+     },
+     {
+      "amount": 40,
+      "eligibleSeats": [
+       0,
+       1
+      ]
+     }
+    ],
+    "currentBet": 50,
+    "turn": {
+     "seat": 0,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 5,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ],
+  "after": [
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 900,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "7",
+          "suit": "s"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1120,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": null
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "d"
+     },
+     {
+      "rank": "4",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 20,
+      "handLabel": "High Card",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "6",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "T",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 19,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 900,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "7",
+          "suit": "s"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1120,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": null
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "d"
+     },
+     {
+      "rank": "4",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 20,
+      "handLabel": "High Card",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "6",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "T",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 19,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": null,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 900,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "7",
+          "suit": "s"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1120,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": null
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "d"
+     },
+     {
+      "rank": "4",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 20,
+      "handLabel": "High Card",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "6",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "T",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 19,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ]
+ },
+ {
+  "name": "on the river with a side pot",
+  "rows": {
+   "players": [
+    {
+     "id": "player-0",
+     "name": "Player 0",
+     "name_key": "player 0",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835550
+    },
+    {
+     "id": "player-1",
+     "name": "Player 1",
+     "name_key": "player 1",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835550
+    },
+    {
+     "id": "player-2",
+     "name": "Player 2",
+     "name_key": "player 2",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835550
+    }
+   ],
+   "nights": [
+    {
+     "id": "aede56c7-e446-4bef-ab6a-22f74c971687",
+     "started_at": 1767225600000,
+     "ended_at": null,
+     "settings_json": "{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":3,\"turnTimeMs\":30000,\"timeBankMs\":60000}",
+     "last_hand_ended_at": null,
+     "hands_played": 0,
+     "last_activity_at": 1767225600000
+    }
+   ],
+   "night_results": [
+    {
+     "night_id": "aede56c7-e446-4bef-ab6a-22f74c971687",
+     "player_id": "player-0",
+     "stack": 1000
+    },
+    {
+     "night_id": "aede56c7-e446-4bef-ab6a-22f74c971687",
+     "player_id": "player-1",
+     "stack": 1000
+    },
+    {
+     "night_id": "aede56c7-e446-4bef-ab6a-22f74c971687",
+     "player_id": "player-2",
+     "stack": 20
+    }
+   ],
+   "buy_ins": [
+    {
+     "id": "c124bc5b-3438-4cd4-bd2e-be444ed334ed",
+     "night_id": "aede56c7-e446-4bef-ab6a-22f74c971687",
+     "player_id": "player-0",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "2cb7a8cf-254c-43fc-8354-c083f403308b",
+     "night_id": "aede56c7-e446-4bef-ab6a-22f74c971687",
+     "player_id": "player-1",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "a73ceb3c-8eea-4f26-9700-cf5d84aa8c2c",
+     "night_id": "aede56c7-e446-4bef-ab6a-22f74c971687",
+     "player_id": "player-2",
+     "amount": 20,
+     "granted_by": null,
+     "created_at": 1767225600000
+    }
+   ],
+   "table_state": [
+    {
+     "id": 1,
+     "seq": 8,
+     "state_json": "{\"version\":1,\"seq\":8,\"chips\":2020,\"settings\":{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":3,\"turnTimeMs\":30000,\"timeBankMs\":60000},\"engine\":{\"engine\":{\"config\":{\"smallBlind\":5,\"bigBlind\":10,\"maxPlayers\":3,\"validateIntegrity\":true,\"rakePercent\":0},\"players\":[{\"id\":\"player-0\",\"name\":\"Player 0\",\"seat\":0,\"stack\":910,\"hand\":[\"7s\",\"4h\"],\"shownCards\":null,\"status\":\"ACTIVE\",\"betThisStreet\":0,\"totalInvestedThisHand\":90,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-1\",\"name\":\"Player 1\",\"seat\":1,\"stack\":910,\"hand\":[\"8s\",\"Ac\"],\"shownCards\":null,\"status\":\"ACTIVE\",\"betThisStreet\":0,\"totalInvestedThisHand\":90,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-2\",\"name\":\"Player 2\",\"seat\":2,\"stack\":0,\"hand\":[\"6c\",\"Kd\"],\"shownCards\":null,\"status\":\"ALL_IN\",\"betThisStreet\":0,\"totalInvestedThisHand\":20,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false}],\"maxPlayers\":3,\"handNumber\":1,\"buttonSeat\":0,\"bigBlindSeat\":2,\"deck\":[4,32,44,42,10,8,38,27,13,33,47,23,3,50,14,22,29,21,12,45,28,43,48,0,36,31,25,6,17,35,5,15,2,18,1,41,11,49],\"board\":[\"Jc\",\"Jh\",\"8d\",\"6s\",\"Qs\"],\"street\":\"RIVER\",\"pots\":[{\"amount\":60,\"eligibleSeats\":[2,0,1],\"type\":\"MAIN\",\"capPerPlayer\":20},{\"amount\":140,\"eligibleSeats\":[0,1],\"type\":\"SIDE\",\"capPerPlayer\":90}],\"currentBets\":{},\"minRaise\":10,\"lastRaiseAmount\":10,\"actionTo\":1,\"lastAggressorSeat\":null,\"activePlayers\":[0,1,2],\"winners\":null,\"rakeThisHand\":0,\"smallBlind\":5,\"bigBlind\":10,\"ante\":0,\"blindLevel\":0,\"timeBanks\":{\"0\":30,\"1\":30,\"2\":30},\"timeBankActiveSeat\":null,\"actionHistory\":[{\"action\":{\"type\":\"RAISE\",\"playerId\":\"player-0\",\"amount\":40,\"timestamp\":1798822835550},\"seat\":0,\"resultingPot\":55,\"resultingStack\":960,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"CALL\",\"playerId\":\"player-1\",\"timestamp\":1798822835551,\"amount\":35},\"seat\":1,\"resultingPot\":90,\"resultingStack\":960,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"CALL\",\"playerId\":\"player-2\",\"timestamp\":1798822835551,\"amount\":10},\"seat\":2,\"resultingPot\":100,\"resultingStack\":0,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"BET\",\"playerId\":\"player-1\",\"amount\":50,\"timestamp\":1798822835551},\"seat\":1,\"resultingPot\":150,\"resultingStack\":910,\"street\":\"FLOP\"},{\"action\":{\"type\":\"CALL\",\"playerId\":\"player-0\",\"timestamp\":1798822835551,\"amount\":50},\"seat\":0,\"resultingPot\":200,\"resultingStack\":910,\"street\":\"FLOP\"},{\"action\":{\"type\":\"CHECK\",\"playerId\":\"player-1\",\"timestamp\":1798822835551},\"seat\":1,\"resultingPot\":200,\"resultingStack\":910,\"street\":\"TURN\"},{\"action\":{\"type\":\"CHECK\",\"playerId\":\"player-0\",\"timestamp\":1798822835552},\"seat\":0,\"resultingPot\":200,\"resultingStack\":910,\"street\":\"TURN\"}],\"previousStates\":[],\"initialChips\":2020,\"timestamp\":1798822835552,\"handId\":\"hand-1798822835550-351173\"},\"benched\":[],\"smallBlindSeat\":1,\"lastBettingStreet\":\"turn\"},\"seatModes\":{},\"timeBanks\":{},\"nightId\":\"aede56c7-e446-4bef-ab6a-22f74c971687\",\"preActions\":{}}",
+     "updated_at": 1798822835552
+    }
+   ],
+   "table_state_rejected": []
+  },
+  "wallNow": 1767225600000,
+  "seed": 1,
+  "position": 104,
+  "settings": {
+   "smallBlind": 5,
+   "bigBlind": 10,
+   "startingStack": 1000,
+   "maxSeats": 3,
+   "turnTimeMs": 30000,
+   "timeBankMs": 60000
+  },
+  "stacks": [
+   1000,
+   1000,
+   20
+  ],
+  "connected": [
+   0,
+   1,
+   2
+  ],
+  "before": [
+   {
+    "handStatus": "playing",
+    "maxSeats": 3,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 910,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 910,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "all-in",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "river",
+    "board": [
+     {
+      "rank": "J",
+      "suit": "c"
+     },
+     {
+      "rank": "J",
+      "suit": "h"
+     },
+     {
+      "rank": "8",
+      "suit": "d"
+     },
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 60,
+      "eligibleSeats": [
+       2,
+       0,
+       1
+      ]
+     },
+     {
+      "amount": 140,
+      "eligibleSeats": [
+       0,
+       1
+      ]
+     }
+    ],
+    "currentBet": 0,
+    "turn": {
+     "seat": 1,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 8,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 3,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 910,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 910,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "s"
+         },
+         {
+          "rank": "A",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "all-in",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "river",
+    "board": [
+     {
+      "rank": "J",
+      "suit": "c"
+     },
+     {
+      "rank": "J",
+      "suit": "h"
+     },
+     {
+      "rank": "8",
+      "suit": "d"
+     },
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 60,
+      "eligibleSeats": [
+       2,
+       0,
+       1
+      ]
+     },
+     {
+      "amount": 140,
+      "eligibleSeats": [
+       0,
+       1
+      ]
+     }
+    ],
+    "currentBet": 0,
+    "turn": {
+     "seat": 1,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": {
+     "canFold": true,
+     "canCheck": true,
+     "callAmount": 0,
+     "minRaiseTo": 10,
+     "maxRaiseTo": 910
+    },
+    "winners": [],
+    "seq": 8,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 3,
+    "mySeat": 2,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 910,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 910,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "all-in",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "6",
+          "suit": "c"
+         },
+         {
+          "rank": "K",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "river",
+    "board": [
+     {
+      "rank": "J",
+      "suit": "c"
+     },
+     {
+      "rank": "J",
+      "suit": "h"
+     },
+     {
+      "rank": "8",
+      "suit": "d"
+     },
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 60,
+      "eligibleSeats": [
+       2,
+       0,
+       1
+      ]
+     },
+     {
+      "amount": 140,
+      "eligibleSeats": [
+       0,
+       1
+      ]
+     }
+    ],
+    "currentBet": 0,
+    "turn": {
+     "seat": 1,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 8,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ],
+  "after": [
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 900,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "7",
+          "suit": "s"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1120,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": null
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "d"
+     },
+     {
+      "rank": "4",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 20,
+      "handLabel": "High Card",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "6",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "T",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 19,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 900,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "7",
+          "suit": "s"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1120,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": null
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "d"
+     },
+     {
+      "rank": "4",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 20,
+      "handLabel": "High Card",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "6",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "T",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 19,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": null,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 900,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "7",
+          "suit": "s"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1120,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": null
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "d"
+     },
+     {
+      "rank": "4",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 20,
+      "handLabel": "High Card",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "6",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "T",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 19,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ]
+ },
+ {
+  "name": "heads-up with an away player on the bench",
+  "rows": {
+   "players": [
+    {
+     "id": "player-0",
+     "name": "Player 0",
+     "name_key": "player 0",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835556
+    },
+    {
+     "id": "player-1",
+     "name": "Player 1",
+     "name_key": "player 1",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835556
+    },
+    {
+     "id": "player-2",
+     "name": "Player 2",
+     "name_key": "player 2",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835556
+    }
+   ],
+   "nights": [
+    {
+     "id": "69717830-d6cf-4dfe-9ef0-f360570f43dc",
+     "started_at": 1767225600000,
+     "ended_at": null,
+     "settings_json": "{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":3,\"turnTimeMs\":30000,\"timeBankMs\":60000}",
+     "last_hand_ended_at": null,
+     "hands_played": 0,
+     "last_activity_at": 1767225600000
+    }
+   ],
+   "night_results": [
+    {
+     "night_id": "69717830-d6cf-4dfe-9ef0-f360570f43dc",
+     "player_id": "player-0",
+     "stack": 1000
+    },
+    {
+     "night_id": "69717830-d6cf-4dfe-9ef0-f360570f43dc",
+     "player_id": "player-1",
+     "stack": 1000
+    },
+    {
+     "night_id": "69717830-d6cf-4dfe-9ef0-f360570f43dc",
+     "player_id": "player-2",
+     "stack": 1000
+    }
+   ],
+   "buy_ins": [
+    {
+     "id": "8812eda6-d14b-464f-aa5b-85b46e827be9",
+     "night_id": "69717830-d6cf-4dfe-9ef0-f360570f43dc",
+     "player_id": "player-0",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "53111837-9c39-492d-9546-89f7f022cf3d",
+     "night_id": "69717830-d6cf-4dfe-9ef0-f360570f43dc",
+     "player_id": "player-1",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "e24169ed-936c-4007-aec4-bd9ed87d3197",
+     "night_id": "69717830-d6cf-4dfe-9ef0-f360570f43dc",
+     "player_id": "player-2",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    }
+   ],
+   "table_state": [
+    {
+     "id": 1,
+     "seq": 2,
+     "state_json": "{\"version\":1,\"seq\":2,\"chips\":3000,\"settings\":{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":3,\"turnTimeMs\":30000,\"timeBankMs\":60000},\"engine\":{\"engine\":{\"config\":{\"smallBlind\":5,\"bigBlind\":10,\"maxPlayers\":3,\"validateIntegrity\":true,\"rakePercent\":0},\"players\":[{\"id\":\"player-0\",\"name\":\"Player 0\",\"seat\":0,\"stack\":990,\"hand\":[\"7s\",\"6c\"],\"shownCards\":null,\"status\":\"ACTIVE\",\"betThisStreet\":10,\"totalInvestedThisHand\":10,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-1\",\"name\":\"Player 1\",\"seat\":1,\"stack\":990,\"hand\":[\"8s\",\"4h\"],\"shownCards\":null,\"status\":\"ACTIVE\",\"betThisStreet\":10,\"totalInvestedThisHand\":10,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},null],\"maxPlayers\":3,\"handNumber\":1,\"buttonSeat\":0,\"bigBlindSeat\":1,\"deck\":[51,46,7,39,37,26,34,16,30,40,4,32,44,42,10,8,38,27,13,33,47,23,3,50,14,22,29,21,12,45,28,43,48,0,36,31,25,6,17,35,5,15,2,18,1,41,11,49],\"board\":[],\"street\":\"PREFLOP\",\"pots\":[],\"currentBets\":{\"0\":10,\"1\":10},\"minRaise\":20,\"lastRaiseAmount\":10,\"actionTo\":1,\"lastAggressorSeat\":null,\"activePlayers\":[0,1],\"winners\":null,\"rakeThisHand\":0,\"smallBlind\":5,\"bigBlind\":10,\"ante\":0,\"blindLevel\":0,\"timeBanks\":{\"0\":30,\"1\":30,\"2\":30},\"timeBankActiveSeat\":null,\"actionHistory\":[{\"action\":{\"type\":\"CALL\",\"playerId\":\"player-0\",\"timestamp\":1798822835557,\"amount\":5},\"seat\":0,\"resultingPot\":20,\"resultingStack\":990,\"street\":\"PREFLOP\"}],\"previousStates\":[],\"initialChips\":2000,\"timestamp\":1798822835557,\"handId\":\"hand-1798822835556-351173\"},\"benched\":[{\"id\":\"player-2\",\"name\":\"Player 2\",\"seat\":2,\"stack\":1000,\"hand\":null,\"shownCards\":null,\"status\":\"WAITING\",\"betThisStreet\":0,\"totalInvestedThisHand\":0,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false}],\"smallBlindSeat\":0,\"lastBettingStreet\":\"preflop\"},\"seatModes\":{\"player-2\":{\"mode\":\"away\",\"reason\":\"self\"}},\"timeBanks\":{},\"nightId\":\"69717830-d6cf-4dfe-9ef0-f360570f43dc\",\"preActions\":{}}",
+     "updated_at": 1798822835557
+    }
+   ],
+   "table_state_rejected": []
+  },
+  "wallNow": 1767225600000,
+  "seed": 1,
+  "position": 104,
+  "settings": {
+   "smallBlind": 5,
+   "bigBlind": 10,
+   "startingStack": 1000,
+   "maxSeats": 3,
+   "turnTimeMs": 30000,
+   "timeBankMs": 60000
+  },
+  "stacks": null,
+  "connected": [
+   0,
+   1,
+   2
+  ],
+  "before": [
+   {
+    "handStatus": "playing",
+    "maxSeats": 3,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 10,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "6",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 10,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 1000,
+       "bet": 0,
+       "status": "sitting-out",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "away",
+       "seatModeReason": "self"
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 0,
+    "bigBlindSeat": 1,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "preflop",
+    "board": [],
+    "pots": [],
+    "currentBet": 10,
+    "turn": {
+     "seat": 1,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 2,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 3,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 10,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 10,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "s"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 1000,
+       "bet": 0,
+       "status": "sitting-out",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "away",
+       "seatModeReason": "self"
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 0,
+    "bigBlindSeat": 1,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "preflop",
+    "board": [],
+    "pots": [],
+    "currentBet": 10,
+    "turn": {
+     "seat": 1,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": {
+     "canFold": true,
+     "canCheck": true,
+     "callAmount": 0,
+     "minRaiseTo": 20,
+     "maxRaiseTo": 1000
+    },
+    "winners": [],
+    "seq": 2,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 3,
+    "mySeat": 2,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 10,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 10,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 1000,
+       "bet": 0,
+       "status": "sitting-out",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "away",
+       "seatModeReason": "self"
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 0,
+    "bigBlindSeat": 1,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "preflop",
+    "board": [],
+    "pots": [],
+    "currentBet": 10,
+    "turn": {
+     "seat": 1,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 2,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ],
+  "after": [
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 980,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1030,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "6",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 2,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "s"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     },
+     {
+      "rank": "Q",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 30,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "s"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "Q",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 22,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 980,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1030,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "6",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 2,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "s"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     },
+     {
+      "rank": "Q",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 30,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "s"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "Q",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 22,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 2,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 980,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "3",
+          "suit": "s"
+         },
+         {
+          "rank": "5",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1030,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "6",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 2,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "9",
+      "suit": "s"
+     },
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     },
+     {
+      "rank": "Q",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 30,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "9",
+        "suit": "s"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "Q",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 22,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ]
+ },
+ {
+  "name": "a finished hand with a player out of chips",
+  "rows": {
+   "players": [
+    {
+     "id": "player-0",
+     "name": "Player 0",
+     "name_key": "player 0",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835565
+    },
+    {
+     "id": "player-1",
+     "name": "Player 1",
+     "name_key": "player 1",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835565
+    },
+    {
+     "id": "player-2",
+     "name": "Player 2",
+     "name_key": "player 2",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835565
+    }
+   ],
+   "nights": [
+    {
+     "id": "24650eb4-f918-4f2a-b5f3-73d4c1cb00af",
+     "started_at": 1767225600000,
+     "ended_at": null,
+     "settings_json": "{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":3,\"turnTimeMs\":30000,\"timeBankMs\":60000}",
+     "last_hand_ended_at": 1767225600000,
+     "hands_played": 1,
+     "last_activity_at": 1767225600000
+    }
+   ],
+   "night_results": [
+    {
+     "night_id": "24650eb4-f918-4f2a-b5f3-73d4c1cb00af",
+     "player_id": "player-0",
+     "stack": 980
+    },
+    {
+     "night_id": "24650eb4-f918-4f2a-b5f3-73d4c1cb00af",
+     "player_id": "player-1",
+     "stack": 1040
+    },
+    {
+     "night_id": "24650eb4-f918-4f2a-b5f3-73d4c1cb00af",
+     "player_id": "player-2",
+     "stack": 0
+    }
+   ],
+   "buy_ins": [
+    {
+     "id": "e6af898b-bd4b-443d-b8be-d628cd19e74e",
+     "night_id": "24650eb4-f918-4f2a-b5f3-73d4c1cb00af",
+     "player_id": "player-0",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "8f195bf9-e036-46ba-8a08-2970e556ce15",
+     "night_id": "24650eb4-f918-4f2a-b5f3-73d4c1cb00af",
+     "player_id": "player-1",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "e211a613-4cbc-4331-b01c-316c71f24694",
+     "night_id": "24650eb4-f918-4f2a-b5f3-73d4c1cb00af",
+     "player_id": "player-2",
+     "amount": 20,
+     "granted_by": null,
+     "created_at": 1767225600000
+    }
+   ],
+   "table_state": [
+    {
+     "id": 1,
+     "seq": 10,
+     "state_json": "{\"version\":1,\"seq\":10,\"chips\":2020,\"settings\":{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":3,\"turnTimeMs\":30000,\"timeBankMs\":60000},\"engine\":{\"engine\":{\"config\":{\"smallBlind\":5,\"bigBlind\":10,\"maxPlayers\":3,\"validateIntegrity\":true,\"rakePercent\":0},\"players\":[{\"id\":\"player-0\",\"name\":\"Player 0\",\"seat\":0,\"stack\":980,\"hand\":[\"8h\",\"5d\"],\"shownCards\":[0,1],\"status\":\"ACTIVE\",\"betThisStreet\":0,\"totalInvestedThisHand\":20,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-1\",\"name\":\"Player 1\",\"seat\":1,\"stack\":1040,\"hand\":[\"2h\",\"Ac\"],\"shownCards\":[0,1],\"status\":\"ACTIVE\",\"betThisStreet\":0,\"totalInvestedThisHand\":20,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-2\",\"name\":\"Player 2\",\"seat\":2,\"stack\":0,\"hand\":[\"Td\",\"8s\"],\"shownCards\":[0,1],\"status\":\"ALL_IN\",\"betThisStreet\":0,\"totalInvestedThisHand\":20,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false}],\"maxPlayers\":3,\"handNumber\":1,\"buttonSeat\":0,\"bigBlindSeat\":2,\"deck\":[33,47,32,36,46,43,48,28,16,3,10,26,23,30,50,7,38,12,13,27,5,19,45,39,9,17,37,6,22,4,18,44,8,15,41,20,40,2],\"board\":[\"9h\",\"7h\",\"Tc\",\"Ah\",\"2s\"],\"street\":\"SHOWDOWN\",\"pots\":[],\"currentBets\":{},\"minRaise\":10,\"lastRaiseAmount\":10,\"actionTo\":null,\"lastAggressorSeat\":null,\"activePlayers\":[0,1,2],\"winners\":[{\"seat\":1,\"amount\":60,\"hand\":[\"2h\",\"Ac\",\"Tc\",\"Ah\",\"2s\"],\"handRank\":\"Two Pair\"}],\"rakeThisHand\":0,\"smallBlind\":5,\"bigBlind\":10,\"ante\":0,\"blindLevel\":0,\"timeBanks\":{\"0\":30,\"1\":30,\"2\":30},\"timeBankActiveSeat\":null,\"actionHistory\":[{\"action\":{\"type\":\"RAISE\",\"playerId\":\"player-0\",\"amount\":20,\"timestamp\":1798822835566},\"seat\":0,\"resultingPot\":35,\"resultingStack\":980,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"CALL\",\"playerId\":\"player-1\",\"timestamp\":1798822835566,\"amount\":15},\"seat\":1,\"resultingPot\":50,\"resultingStack\":980,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"CALL\",\"playerId\":\"player-2\",\"timestamp\":1798822835566,\"amount\":10},\"seat\":2,\"resultingPot\":60,\"resultingStack\":0,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"CHECK\",\"playerId\":\"player-1\",\"timestamp\":1798822835566},\"seat\":1,\"resultingPot\":60,\"resultingStack\":980,\"street\":\"FLOP\"},{\"action\":{\"type\":\"CHECK\",\"playerId\":\"player-0\",\"timestamp\":1798822835567},\"seat\":0,\"resultingPot\":60,\"resultingStack\":980,\"street\":\"FLOP\"},{\"action\":{\"type\":\"CHECK\",\"playerId\":\"player-1\",\"timestamp\":1798822835567},\"seat\":1,\"resultingPot\":60,\"resultingStack\":980,\"street\":\"TURN\"},{\"action\":{\"type\":\"CHECK\",\"playerId\":\"player-0\",\"timestamp\":1798822835567},\"seat\":0,\"resultingPot\":60,\"resultingStack\":980,\"street\":\"TURN\"},{\"action\":{\"type\":\"CHECK\",\"playerId\":\"player-1\",\"timestamp\":1798822835567},\"seat\":1,\"resultingPot\":60,\"resultingStack\":980,\"street\":\"RIVER\"},{\"action\":{\"type\":\"CHECK\",\"playerId\":\"player-0\",\"timestamp\":1798822835568},\"seat\":0,\"resultingPot\":60,\"resultingStack\":980,\"street\":\"RIVER\"}],\"previousStates\":[],\"initialChips\":2020,\"timestamp\":1798822835568,\"handId\":\"hand-1798822835566-817641\"},\"benched\":[],\"smallBlindSeat\":1,\"lastBettingStreet\":\"river\"},\"seatModes\":{},\"timeBanks\":{},\"nightId\":\"24650eb4-f918-4f2a-b5f3-73d4c1cb00af\",\"preActions\":{}}",
+     "updated_at": 1798822835568
+    }
+   ],
+   "table_state_rejected": []
+  },
+  "wallNow": 1767225600000,
+  "seed": 3,
+  "position": 104,
+  "settings": {
+   "smallBlind": 5,
+   "bigBlind": 10,
+   "startingStack": 1000,
+   "maxSeats": 3,
+   "turnTimeMs": 30000,
+   "timeBankMs": 60000
+  },
+  "stacks": [
+   1000,
+   1000,
+   20
+  ],
+  "connected": [
+   0,
+   1,
+   2
+  ],
+  "before": [
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 980,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "h"
+         },
+         {
+          "rank": "5",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1040,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "2",
+          "suit": "h"
+         },
+         {
+          "rank": "A",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "out",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "T",
+          "suit": "d"
+         },
+         {
+          "rank": "8",
+          "suit": "s"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "9",
+      "suit": "h"
+     },
+     {
+      "rank": "7",
+      "suit": "h"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     },
+     {
+      "rank": "A",
+      "suit": "h"
+     },
+     {
+      "rank": "2",
+      "suit": "s"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 60,
+      "handLabel": "Two Pair",
+      "bestCards": [
+       {
+        "rank": "2",
+        "suit": "h"
+       },
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "T",
+        "suit": "c"
+       },
+       {
+        "rank": "A",
+        "suit": "h"
+       },
+       {
+        "rank": "2",
+        "suit": "s"
+       }
+      ]
+     }
+    ],
+    "seq": 10,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 980,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "h"
+         },
+         {
+          "rank": "5",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1040,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "2",
+          "suit": "h"
+         },
+         {
+          "rank": "A",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "out",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "T",
+          "suit": "d"
+         },
+         {
+          "rank": "8",
+          "suit": "s"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "9",
+      "suit": "h"
+     },
+     {
+      "rank": "7",
+      "suit": "h"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     },
+     {
+      "rank": "A",
+      "suit": "h"
+     },
+     {
+      "rank": "2",
+      "suit": "s"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 60,
+      "handLabel": "Two Pair",
+      "bestCards": [
+       {
+        "rank": "2",
+        "suit": "h"
+       },
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "T",
+        "suit": "c"
+       },
+       {
+        "rank": "A",
+        "suit": "h"
+       },
+       {
+        "rank": "2",
+        "suit": "s"
+       }
+      ]
+     }
+    ],
+    "seq": 10,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 2,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 980,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "h"
+         },
+         {
+          "rank": "5",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1040,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "2",
+          "suit": "h"
+         },
+         {
+          "rank": "A",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "out",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "T",
+          "suit": "d"
+         },
+         {
+          "rank": "8",
+          "suit": "s"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "9",
+      "suit": "h"
+     },
+     {
+      "rank": "7",
+      "suit": "h"
+     },
+     {
+      "rank": "T",
+      "suit": "c"
+     },
+     {
+      "rank": "A",
+      "suit": "h"
+     },
+     {
+      "rank": "2",
+      "suit": "s"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 60,
+      "handLabel": "Two Pair",
+      "bestCards": [
+       {
+        "rank": "2",
+        "suit": "h"
+       },
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "T",
+        "suit": "c"
+       },
+       {
+        "rank": "A",
+        "suit": "h"
+       },
+       {
+        "rank": "2",
+        "suit": "s"
+       }
+      ]
+     }
+    ],
+    "seq": 10,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ],
+  "after": [
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 970,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "2",
+          "suit": "s"
+         },
+         {
+          "rank": "4",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1050,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "2",
+          "suit": "d"
+         },
+         {
+          "rank": "A",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": null
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "4",
+      "suit": "c"
+     },
+     {
+      "rank": "A",
+      "suit": "s"
+     },
+     {
+      "rank": "T",
+      "suit": "s"
+     },
+     {
+      "rank": "J",
+      "suit": "d"
+     },
+     {
+      "rank": "A",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 20,
+      "handLabel": "Three of a Kind",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "h"
+       },
+       {
+        "rank": "A",
+        "suit": "s"
+       },
+       {
+        "rank": "T",
+        "suit": "s"
+       },
+       {
+        "rank": "J",
+        "suit": "d"
+       },
+       {
+        "rank": "A",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 19,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 970,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "2",
+          "suit": "s"
+         },
+         {
+          "rank": "4",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1050,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "2",
+          "suit": "d"
+         },
+         {
+          "rank": "A",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": null
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "4",
+      "suit": "c"
+     },
+     {
+      "rank": "A",
+      "suit": "s"
+     },
+     {
+      "rank": "T",
+      "suit": "s"
+     },
+     {
+      "rank": "J",
+      "suit": "d"
+     },
+     {
+      "rank": "A",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 20,
+      "handLabel": "Three of a Kind",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "h"
+       },
+       {
+        "rank": "A",
+        "suit": "s"
+       },
+       {
+        "rank": "T",
+        "suit": "s"
+       },
+       {
+        "rank": "J",
+        "suit": "d"
+       },
+       {
+        "rank": "A",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 19,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 3,
+    "mySeat": null,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 970,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "2",
+          "suit": "s"
+         },
+         {
+          "rank": "4",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 1050,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "2",
+          "suit": "d"
+         },
+         {
+          "rank": "A",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": null
+     }
+    ],
+    "buttonSeat": 1,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 0,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "4",
+      "suit": "c"
+     },
+     {
+      "rank": "A",
+      "suit": "s"
+     },
+     {
+      "rank": "T",
+      "suit": "s"
+     },
+     {
+      "rank": "J",
+      "suit": "d"
+     },
+     {
+      "rank": "A",
+      "suit": "c"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 20,
+      "handLabel": "Three of a Kind",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "h"
+       },
+       {
+        "rank": "A",
+        "suit": "s"
+       },
+       {
+        "rank": "T",
+        "suit": "s"
+       },
+       {
+        "rank": "J",
+        "suit": "d"
+       },
+       {
+        "rank": "A",
+        "suit": "c"
+       }
+      ]
+     }
+    ],
+    "seq": 19,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ]
+ },
+ {
+  "name": "2.1.0 waits on the small blind who has covered a short all-in big blind",
+  "rows": {
+   "players": [
+    {
+     "id": "player-0",
+     "name": "Player 0",
+     "name_key": "player 0",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835571
+    },
+    {
+     "id": "player-1",
+     "name": "Player 1",
+     "name_key": "player 1",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835571
+    }
+   ],
+   "nights": [
+    {
+     "id": "a2e13015-5dfd-4c08-a860-1a13fbbebb4f",
+     "started_at": 1767225600000,
+     "ended_at": null,
+     "settings_json": "{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":2,\"turnTimeMs\":30000,\"timeBankMs\":60000}",
+     "last_hand_ended_at": null,
+     "hands_played": 0,
+     "last_activity_at": 1767225600000
+    }
+   ],
+   "night_results": [
+    {
+     "night_id": "a2e13015-5dfd-4c08-a860-1a13fbbebb4f",
+     "player_id": "player-0",
+     "stack": 1000
+    },
+    {
+     "night_id": "a2e13015-5dfd-4c08-a860-1a13fbbebb4f",
+     "player_id": "player-1",
+     "stack": 3
+    }
+   ],
+   "buy_ins": [
+    {
+     "id": "c3979a84-5baa-4715-a7ad-8a08ec4a7a66",
+     "night_id": "a2e13015-5dfd-4c08-a860-1a13fbbebb4f",
+     "player_id": "player-0",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "7e9f7ff0-bb86-4ba8-8493-5bfd73abfb41",
+     "night_id": "a2e13015-5dfd-4c08-a860-1a13fbbebb4f",
+     "player_id": "player-1",
+     "amount": 3,
+     "granted_by": null,
+     "created_at": 1767225600000
+    }
+   ],
+   "table_state": [
+    {
+     "id": 1,
+     "seq": 1,
+     "state_json": "{\"version\":1,\"seq\":1,\"chips\":1003,\"settings\":{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":2,\"turnTimeMs\":30000,\"timeBankMs\":60000},\"engine\":{\"engine\":{\"config\":{\"smallBlind\":5,\"bigBlind\":10,\"maxPlayers\":2,\"validateIntegrity\":true,\"rakePercent\":0},\"players\":[{\"id\":\"player-0\",\"name\":\"Player 0\",\"seat\":0,\"stack\":995,\"hand\":[\"7s\",\"6c\"],\"shownCards\":null,\"status\":\"ACTIVE\",\"betThisStreet\":5,\"totalInvestedThisHand\":5,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-1\",\"name\":\"Player 1\",\"seat\":1,\"stack\":0,\"hand\":[\"8s\",\"4h\"],\"shownCards\":null,\"status\":\"ALL_IN\",\"betThisStreet\":3,\"totalInvestedThisHand\":3,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false}],\"maxPlayers\":2,\"handNumber\":1,\"buttonSeat\":0,\"bigBlindSeat\":1,\"deck\":[51,46,7,39,37,26,34,16,30,40,4,32,44,42,10,8,38,27,13,33,47,23,3,50,14,22,29,21,12,45,28,43,48,0,36,31,25,6,17,35,5,15,2,18,1,41,11,49],\"board\":[],\"street\":\"PREFLOP\",\"pots\":[],\"currentBets\":{\"0\":5,\"1\":3},\"minRaise\":20,\"lastRaiseAmount\":10,\"actionTo\":0,\"lastAggressorSeat\":null,\"activePlayers\":[0],\"winners\":null,\"rakeThisHand\":0,\"smallBlind\":5,\"bigBlind\":10,\"ante\":0,\"blindLevel\":0,\"timeBanks\":{\"0\":30,\"1\":30},\"timeBankActiveSeat\":null,\"actionHistory\":[],\"previousStates\":[],\"initialChips\":1003,\"timestamp\":1798822835571,\"handId\":\"hand-1798822835571-351173\"},\"benched\":[],\"smallBlindSeat\":0,\"lastBettingStreet\":\"preflop\"},\"seatModes\":{},\"timeBanks\":{},\"nightId\":\"a2e13015-5dfd-4c08-a860-1a13fbbebb4f\",\"preActions\":{}}",
+     "updated_at": 1798822835571
+    }
+   ],
+   "table_state_rejected": []
+  },
+  "wallNow": 1767225600000,
+  "seed": 1,
+  "position": 104,
+  "settings": {
+   "smallBlind": 5,
+   "bigBlind": 10,
+   "startingStack": 1000,
+   "maxSeats": 2,
+   "turnTimeMs": 30000,
+   "timeBankMs": 60000
+  },
+  "stacks": [
+   1000,
+   3
+  ],
+  "connected": [
+   0,
+   1
+  ],
+  "before": [
+   {
+    "handStatus": "playing",
+    "maxSeats": 2,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 5,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "6",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 3,
+       "status": "all-in",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 0,
+    "bigBlindSeat": 1,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "preflop",
+    "board": [],
+    "pots": [],
+    "currentBet": 10,
+    "turn": {
+     "seat": 0,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": {
+     "canFold": true,
+     "canCheck": false,
+     "callAmount": 5,
+     "minRaiseTo": 20,
+     "maxRaiseTo": 1000
+    },
+    "winners": [],
+    "seq": 1,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 2,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 5,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 3,
+       "status": "all-in",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "s"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 0,
+    "bigBlindSeat": 1,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "preflop",
+    "board": [],
+    "pots": [],
+    "currentBet": 10,
+    "turn": {
+     "seat": 0,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 1,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ],
+  "after": [
+   {
+    "handStatus": "complete",
+    "maxSeats": 2,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 997,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "6",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 6,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "s"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 0,
+    "bigBlindSeat": 1,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "3",
+      "suit": "c"
+     },
+     {
+      "rank": "J",
+      "suit": "c"
+     },
+     {
+      "rank": "8",
+      "suit": "d"
+     },
+     {
+      "rank": "6",
+      "suit": "s"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 6,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "8",
+        "suit": "s"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "J",
+        "suit": "c"
+       },
+       {
+        "rank": "8",
+        "suit": "d"
+       },
+       {
+        "rank": "6",
+        "suit": "s"
+       }
+      ]
+     }
+    ],
+    "seq": 2,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 2,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 997,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "6",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 6,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "s"
+         },
+         {
+          "rank": "4",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 0,
+    "bigBlindSeat": 1,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "K",
+      "suit": "d"
+     },
+     {
+      "rank": "3",
+      "suit": "c"
+     },
+     {
+      "rank": "J",
+      "suit": "c"
+     },
+     {
+      "rank": "8",
+      "suit": "d"
+     },
+     {
+      "rank": "6",
+      "suit": "s"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 1,
+      "amount": 6,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "8",
+        "suit": "s"
+       },
+       {
+        "rank": "K",
+        "suit": "d"
+       },
+       {
+        "rank": "J",
+        "suit": "c"
+       },
+       {
+        "rank": "8",
+        "suit": "d"
+       },
+       {
+        "rank": "6",
+        "suit": "s"
+       }
+      ]
+     }
+    ],
+    "seq": 2,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ]
+ },
+ {
+  "name": "2.1.0 waits on the last player with chips beside all-in players",
+  "rows": {
+   "players": [
+    {
+     "id": "player-0",
+     "name": "Player 0",
+     "name_key": "player 0",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835572
+    },
+    {
+     "id": "player-1",
+     "name": "Player 1",
+     "name_key": "player 1",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835572
+    },
+    {
+     "id": "player-2",
+     "name": "Player 2",
+     "name_key": "player 2",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835572
+    },
+    {
+     "id": "player-3",
+     "name": "Player 3",
+     "name_key": "player 3",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835573
+    }
+   ],
+   "nights": [
+    {
+     "id": "0d0b459b-83a4-45a0-a5b2-c60cc8a3af9c",
+     "started_at": 1767225600000,
+     "ended_at": null,
+     "settings_json": "{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":4,\"turnTimeMs\":30000,\"timeBankMs\":60000}",
+     "last_hand_ended_at": null,
+     "hands_played": 0,
+     "last_activity_at": 1767225600000
+    }
+   ],
+   "night_results": [
+    {
+     "night_id": "0d0b459b-83a4-45a0-a5b2-c60cc8a3af9c",
+     "player_id": "player-0",
+     "stack": 1000
+    },
+    {
+     "night_id": "0d0b459b-83a4-45a0-a5b2-c60cc8a3af9c",
+     "player_id": "player-1",
+     "stack": 1000
+    },
+    {
+     "night_id": "0d0b459b-83a4-45a0-a5b2-c60cc8a3af9c",
+     "player_id": "player-2",
+     "stack": 20
+    },
+    {
+     "night_id": "0d0b459b-83a4-45a0-a5b2-c60cc8a3af9c",
+     "player_id": "player-3",
+     "stack": 20
+    }
+   ],
+   "buy_ins": [
+    {
+     "id": "2e22548b-c10f-4429-9271-9590b3f6d5f7",
+     "night_id": "0d0b459b-83a4-45a0-a5b2-c60cc8a3af9c",
+     "player_id": "player-0",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "85039e72-8fc2-49bb-a878-69fd7e721e21",
+     "night_id": "0d0b459b-83a4-45a0-a5b2-c60cc8a3af9c",
+     "player_id": "player-1",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "76fc883d-496f-4412-94f6-1672b5850e97",
+     "night_id": "0d0b459b-83a4-45a0-a5b2-c60cc8a3af9c",
+     "player_id": "player-2",
+     "amount": 20,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "7c386261-5088-4000-a419-02d69eb027be",
+     "night_id": "0d0b459b-83a4-45a0-a5b2-c60cc8a3af9c",
+     "player_id": "player-3",
+     "amount": 20,
+     "granted_by": null,
+     "created_at": 1767225600000
+    }
+   ],
+   "table_state": [
+    {
+     "id": 1,
+     "seq": 6,
+     "state_json": "{\"version\":1,\"seq\":6,\"chips\":2040,\"settings\":{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":4,\"turnTimeMs\":30000,\"timeBankMs\":60000},\"engine\":{\"engine\":{\"config\":{\"smallBlind\":5,\"bigBlind\":10,\"maxPlayers\":4,\"validateIntegrity\":true,\"rakePercent\":0},\"players\":[{\"id\":\"player-0\",\"name\":\"Player 0\",\"seat\":0,\"stack\":960,\"hand\":[\"7s\",\"Ac\"],\"shownCards\":null,\"status\":\"ACTIVE\",\"betThisStreet\":0,\"totalInvestedThisHand\":40,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-1\",\"name\":\"Player 1\",\"seat\":1,\"stack\":960,\"hand\":[\"8s\",\"Kd\"],\"shownCards\":null,\"status\":\"FOLDED\",\"betThisStreet\":0,\"totalInvestedThisHand\":40,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-2\",\"name\":\"Player 2\",\"seat\":2,\"stack\":0,\"hand\":[\"6c\",\"3c\"],\"shownCards\":null,\"status\":\"ALL_IN\",\"betThisStreet\":0,\"totalInvestedThisHand\":20,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-3\",\"name\":\"Player 3\",\"seat\":3,\"stack\":0,\"hand\":[\"4h\",\"Jc\"],\"shownCards\":null,\"status\":\"ALL_IN\",\"betThisStreet\":0,\"totalInvestedThisHand\":20,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false}],\"maxPlayers\":4,\"handNumber\":1,\"buttonSeat\":0,\"bigBlindSeat\":2,\"deck\":[30,40,4,32,44,42,10,8,38,27,13,33,47,23,3,50,14,22,29,21,12,45,28,43,48,0,36,31,25,6,17,35,5,15,2,18,1,41,11,49],\"board\":[\"8d\",\"Td\",\"6s\"],\"street\":\"FLOP\",\"pots\":[{\"amount\":80,\"eligibleSeats\":[2,3,0,1],\"type\":\"MAIN\",\"capPerPlayer\":20},{\"amount\":40,\"eligibleSeats\":[0,1],\"type\":\"SIDE\",\"capPerPlayer\":40}],\"currentBets\":{},\"minRaise\":10,\"lastRaiseAmount\":10,\"actionTo\":0,\"lastAggressorSeat\":null,\"activePlayers\":[0,2,3],\"winners\":null,\"rakeThisHand\":0,\"smallBlind\":5,\"bigBlind\":10,\"ante\":0,\"blindLevel\":0,\"timeBanks\":{\"0\":30,\"1\":30,\"2\":30,\"3\":30},\"timeBankActiveSeat\":null,\"actionHistory\":[{\"action\":{\"type\":\"RAISE\",\"playerId\":\"player-3\",\"amount\":20,\"timestamp\":1798822835573},\"seat\":3,\"resultingPot\":35,\"resultingStack\":0,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"RAISE\",\"playerId\":\"player-0\",\"amount\":40,\"timestamp\":1798822835573},\"seat\":0,\"resultingPot\":75,\"resultingStack\":960,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"CALL\",\"playerId\":\"player-1\",\"timestamp\":1798822835573,\"amount\":35},\"seat\":1,\"resultingPot\":110,\"resultingStack\":960,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"CALL\",\"playerId\":\"player-2\",\"timestamp\":1798822835574,\"amount\":10},\"seat\":2,\"resultingPot\":120,\"resultingStack\":0,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"FOLD\",\"playerId\":\"player-1\",\"timestamp\":1798822835574},\"seat\":1,\"resultingPot\":120,\"resultingStack\":960,\"street\":\"FLOP\"}],\"previousStates\":[],\"initialChips\":2040,\"timestamp\":1798822835574,\"handId\":\"hand-1798822835573-351173\"},\"benched\":[],\"smallBlindSeat\":1,\"lastBettingStreet\":\"flop\"},\"seatModes\":{},\"timeBanks\":{},\"nightId\":\"0d0b459b-83a4-45a0-a5b2-c60cc8a3af9c\",\"preActions\":{}}",
+     "updated_at": 1798822835574
+    }
+   ],
+   "table_state_rejected": []
+  },
+  "wallNow": 1767225600000,
+  "seed": 1,
+  "position": 104,
+  "settings": {
+   "smallBlind": 5,
+   "bigBlind": 10,
+   "startingStack": 1000,
+   "maxSeats": 4,
+   "turnTimeMs": 30000,
+   "timeBankMs": 60000
+  },
+  "stacks": [
+   1000,
+   1000,
+   20,
+   20
+  ],
+  "connected": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "before": [
+   {
+    "handStatus": "playing",
+    "maxSeats": 4,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "A",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "all-in",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "all-in",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "flop",
+    "board": [
+     {
+      "rank": "8",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "d"
+     },
+     {
+      "rank": "6",
+      "suit": "s"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 80,
+      "eligibleSeats": [
+       2,
+       3,
+       0,
+       1
+      ]
+     },
+     {
+      "amount": 40,
+      "eligibleSeats": [
+       0,
+       1
+      ]
+     }
+    ],
+    "currentBet": 0,
+    "turn": {
+     "seat": 0,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": {
+     "canFold": false,
+     "canCheck": true,
+     "callAmount": 0,
+     "minRaiseTo": 10,
+     "maxRaiseTo": 960
+    },
+    "winners": [],
+    "seq": 6,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 4,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "s"
+         },
+         {
+          "rank": "K",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "all-in",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "all-in",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "flop",
+    "board": [
+     {
+      "rank": "8",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "d"
+     },
+     {
+      "rank": "6",
+      "suit": "s"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 80,
+      "eligibleSeats": [
+       2,
+       3,
+       0,
+       1
+      ]
+     },
+     {
+      "amount": 40,
+      "eligibleSeats": [
+       0,
+       1
+      ]
+     }
+    ],
+    "currentBet": 0,
+    "turn": {
+     "seat": 0,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 6,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 4,
+    "mySeat": 2,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "all-in",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "6",
+          "suit": "c"
+         },
+         {
+          "rank": "3",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "all-in",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "flop",
+    "board": [
+     {
+      "rank": "8",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "d"
+     },
+     {
+      "rank": "6",
+      "suit": "s"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 80,
+      "eligibleSeats": [
+       2,
+       3,
+       0,
+       1
+      ]
+     },
+     {
+      "amount": 40,
+      "eligibleSeats": [
+       0,
+       1
+      ]
+     }
+    ],
+    "currentBet": 0,
+    "turn": {
+     "seat": 0,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 6,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 4,
+    "mySeat": 3,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "all-in",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "all-in",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "4",
+          "suit": "h"
+         },
+         {
+          "rank": "J",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "flop",
+    "board": [
+     {
+      "rank": "8",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "d"
+     },
+     {
+      "rank": "6",
+      "suit": "s"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 80,
+      "eligibleSeats": [
+       2,
+       3,
+       0,
+       1
+      ]
+     },
+     {
+      "amount": 40,
+      "eligibleSeats": [
+       0,
+       1
+      ]
+     }
+    ],
+    "currentBet": 0,
+    "turn": {
+     "seat": 0,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 6,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ],
+  "after": [
+   {
+    "handStatus": "complete",
+    "maxSeats": 4,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 1000,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "A",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 80,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "6",
+          "suit": "c"
+         },
+         {
+          "rank": "3",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "out",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "4",
+          "suit": "h"
+         },
+         {
+          "rank": "J",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "8",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "d"
+     },
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     },
+     {
+      "rank": "T",
+      "suit": "s"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 0,
+      "amount": 40,
+      "handLabel": "Uncontested",
+      "bestCards": []
+     },
+     {
+      "seat": 2,
+      "amount": 80,
+      "handLabel": "Two Pair",
+      "bestCards": [
+       {
+        "rank": "6",
+        "suit": "c"
+       },
+       {
+        "rank": "T",
+        "suit": "d"
+       },
+       {
+        "rank": "6",
+        "suit": "s"
+       },
+       {
+        "rank": "Q",
+        "suit": "s"
+       },
+       {
+        "rank": "T",
+        "suit": "s"
+       }
+      ]
+     }
+    ],
+    "seq": 7,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 4,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 1000,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "A",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "s"
+         },
+         {
+          "rank": "K",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 80,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "6",
+          "suit": "c"
+         },
+         {
+          "rank": "3",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "out",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "4",
+          "suit": "h"
+         },
+         {
+          "rank": "J",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "8",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "d"
+     },
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     },
+     {
+      "rank": "T",
+      "suit": "s"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 0,
+      "amount": 40,
+      "handLabel": "Uncontested",
+      "bestCards": []
+     },
+     {
+      "seat": 2,
+      "amount": 80,
+      "handLabel": "Two Pair",
+      "bestCards": [
+       {
+        "rank": "6",
+        "suit": "c"
+       },
+       {
+        "rank": "T",
+        "suit": "d"
+       },
+       {
+        "rank": "6",
+        "suit": "s"
+       },
+       {
+        "rank": "Q",
+        "suit": "s"
+       },
+       {
+        "rank": "T",
+        "suit": "s"
+       }
+      ]
+     }
+    ],
+    "seq": 7,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 4,
+    "mySeat": 2,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 1000,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "A",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 80,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "6",
+          "suit": "c"
+         },
+         {
+          "rank": "3",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "out",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "4",
+          "suit": "h"
+         },
+         {
+          "rank": "J",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "8",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "d"
+     },
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     },
+     {
+      "rank": "T",
+      "suit": "s"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 0,
+      "amount": 40,
+      "handLabel": "Uncontested",
+      "bestCards": []
+     },
+     {
+      "seat": 2,
+      "amount": 80,
+      "handLabel": "Two Pair",
+      "bestCards": [
+       {
+        "rank": "6",
+        "suit": "c"
+       },
+       {
+        "rank": "T",
+        "suit": "d"
+       },
+       {
+        "rank": "6",
+        "suit": "s"
+       },
+       {
+        "rank": "Q",
+        "suit": "s"
+       },
+       {
+        "rank": "T",
+        "suit": "s"
+       }
+      ]
+     }
+    ],
+    "seq": 7,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 4,
+    "mySeat": 3,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 1000,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "A",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 960,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 80,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "6",
+          "suit": "c"
+         },
+         {
+          "rank": "3",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 0,
+       "bet": 0,
+       "status": "out",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "4",
+          "suit": "h"
+         },
+         {
+          "rank": "J",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "8",
+      "suit": "d"
+     },
+     {
+      "rank": "T",
+      "suit": "d"
+     },
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     },
+     {
+      "rank": "T",
+      "suit": "s"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 0,
+      "amount": 40,
+      "handLabel": "Uncontested",
+      "bestCards": []
+     },
+     {
+      "seat": 2,
+      "amount": 80,
+      "handLabel": "Two Pair",
+      "bestCards": [
+       {
+        "rank": "6",
+        "suit": "c"
+       },
+       {
+        "rank": "T",
+        "suit": "d"
+       },
+       {
+        "rank": "6",
+        "suit": "s"
+       },
+       {
+        "rank": "Q",
+        "suit": "s"
+       },
+       {
+        "rank": "T",
+        "suit": "s"
+       }
+      ]
+     }
+    ],
+    "seq": 7,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ]
+ },
+ {
+  "name": "2.1.0 keeps a pot per level of folded chips",
+  "rows": {
+   "players": [
+    {
+     "id": "player-0",
+     "name": "Player 0",
+     "name_key": "player 0",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835576
+    },
+    {
+     "id": "player-1",
+     "name": "Player 1",
+     "name_key": "player 1",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835576
+    },
+    {
+     "id": "player-2",
+     "name": "Player 2",
+     "name_key": "player 2",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835576
+    },
+    {
+     "id": "player-3",
+     "name": "Player 3",
+     "name_key": "player 3",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835576
+    },
+    {
+     "id": "player-4",
+     "name": "Player 4",
+     "name_key": "player 4",
+     "avatar": "🦊",
+     "created_at": 1,
+     "last_seen_at": 1798822835576
+    }
+   ],
+   "nights": [
+    {
+     "id": "6d29b183-c1bf-4e55-ace8-19f11970e834",
+     "started_at": 1767225600000,
+     "ended_at": null,
+     "settings_json": "{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":5,\"turnTimeMs\":30000,\"timeBankMs\":60000}",
+     "last_hand_ended_at": null,
+     "hands_played": 0,
+     "last_activity_at": 1767225600000
+    }
+   ],
+   "night_results": [
+    {
+     "night_id": "6d29b183-c1bf-4e55-ace8-19f11970e834",
+     "player_id": "player-0",
+     "stack": 1000
+    },
+    {
+     "night_id": "6d29b183-c1bf-4e55-ace8-19f11970e834",
+     "player_id": "player-1",
+     "stack": 1000
+    },
+    {
+     "night_id": "6d29b183-c1bf-4e55-ace8-19f11970e834",
+     "player_id": "player-2",
+     "stack": 1000
+    },
+    {
+     "night_id": "6d29b183-c1bf-4e55-ace8-19f11970e834",
+     "player_id": "player-3",
+     "stack": 1000
+    },
+    {
+     "night_id": "6d29b183-c1bf-4e55-ace8-19f11970e834",
+     "player_id": "player-4",
+     "stack": 1000
+    }
+   ],
+   "buy_ins": [
+    {
+     "id": "df054036-85ac-454a-aa80-2362f305f2b3",
+     "night_id": "6d29b183-c1bf-4e55-ace8-19f11970e834",
+     "player_id": "player-0",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "bcf9dd34-87e7-4efa-ac96-90edc96a282c",
+     "night_id": "6d29b183-c1bf-4e55-ace8-19f11970e834",
+     "player_id": "player-1",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "490ef77c-e923-4c13-99f4-e5ff57e5adc4",
+     "night_id": "6d29b183-c1bf-4e55-ace8-19f11970e834",
+     "player_id": "player-2",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "6779d735-2383-4b8f-a95e-fdf04eef73c2",
+     "night_id": "6d29b183-c1bf-4e55-ace8-19f11970e834",
+     "player_id": "player-3",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    },
+    {
+     "id": "397c3ce7-1f8c-4459-a182-207b480a7b41",
+     "night_id": "6d29b183-c1bf-4e55-ace8-19f11970e834",
+     "player_id": "player-4",
+     "amount": 1000,
+     "granted_by": null,
+     "created_at": 1767225600000
+    }
+   ],
+   "table_state": [
+    {
+     "id": 1,
+     "seq": 7,
+     "state_json": "{\"version\":1,\"seq\":7,\"chips\":5000,\"settings\":{\"smallBlind\":5,\"bigBlind\":10,\"startingStack\":1000,\"maxSeats\":5,\"turnTimeMs\":30000,\"timeBankMs\":60000},\"engine\":{\"engine\":{\"config\":{\"smallBlind\":5,\"bigBlind\":10,\"maxPlayers\":5,\"validateIntegrity\":true,\"rakePercent\":0},\"players\":[{\"id\":\"player-0\",\"name\":\"Player 0\",\"seat\":0,\"stack\":945,\"hand\":[\"7s\",\"Kd\"],\"shownCards\":null,\"status\":\"ACTIVE\",\"betThisStreet\":0,\"totalInvestedThisHand\":55,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-1\",\"name\":\"Player 1\",\"seat\":1,\"stack\":995,\"hand\":[\"8s\",\"3c\"],\"shownCards\":null,\"status\":\"FOLDED\",\"betThisStreet\":0,\"totalInvestedThisHand\":5,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-2\",\"name\":\"Player 2\",\"seat\":2,\"stack\":990,\"hand\":[\"6c\",\"Jc\"],\"shownCards\":null,\"status\":\"FOLDED\",\"betThisStreet\":0,\"totalInvestedThisHand\":10,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-3\",\"name\":\"Player 3\",\"seat\":3,\"stack\":975,\"hand\":[\"4h\",\"Jh\"],\"shownCards\":null,\"status\":\"FOLDED\",\"betThisStreet\":0,\"totalInvestedThisHand\":25,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false},{\"id\":\"player-4\",\"name\":\"Player 4\",\"seat\":4,\"stack\":945,\"hand\":[\"Ac\",\"8d\"],\"shownCards\":null,\"status\":\"ACTIVE\",\"betThisStreet\":0,\"totalInvestedThisHand\":55,\"isSittingOut\":false,\"timeBank\":30,\"pendingAddOn\":0,\"sitInOption\":\"IMMEDIATE\",\"reservationExpiry\":null,\"pendingStand\":false}],\"maxPlayers\":5,\"handNumber\":1,\"buttonSeat\":0,\"bigBlindSeat\":2,\"deck\":[4,32,44,42,10,8,38,27,13,33,47,23,3,50,14,22,29,21,12,45,28,43,48,0,36,31,25,6,17,35,5,15,2,18,1,41,11,49],\"board\":[\"6s\",\"9d\",\"Qs\"],\"street\":\"FLOP\",\"pots\":[{\"amount\":25,\"eligibleSeats\":[0,4],\"type\":\"MAIN\",\"capPerPlayer\":5},{\"amount\":20,\"eligibleSeats\":[0,4],\"type\":\"SIDE\",\"capPerPlayer\":10},{\"amount\":45,\"eligibleSeats\":[0,4],\"type\":\"SIDE\",\"capPerPlayer\":25},{\"amount\":60,\"eligibleSeats\":[0,4],\"type\":\"SIDE\",\"capPerPlayer\":55}],\"currentBets\":{},\"minRaise\":10,\"lastRaiseAmount\":10,\"actionTo\":4,\"lastAggressorSeat\":null,\"activePlayers\":[0,4],\"winners\":null,\"rakeThisHand\":0,\"smallBlind\":5,\"bigBlind\":10,\"ante\":0,\"blindLevel\":0,\"timeBanks\":{\"0\":30,\"1\":30,\"2\":30,\"3\":30,\"4\":30},\"timeBankActiveSeat\":null,\"actionHistory\":[{\"action\":{\"type\":\"RAISE\",\"playerId\":\"player-3\",\"amount\":25,\"timestamp\":1798822835577},\"seat\":3,\"resultingPot\":40,\"resultingStack\":975,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"RAISE\",\"playerId\":\"player-4\",\"amount\":55,\"timestamp\":1798822835577},\"seat\":4,\"resultingPot\":95,\"resultingStack\":945,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"CALL\",\"playerId\":\"player-0\",\"timestamp\":1798822835578,\"amount\":55},\"seat\":0,\"resultingPot\":150,\"resultingStack\":945,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"FOLD\",\"playerId\":\"player-1\",\"timestamp\":1798822835578},\"seat\":1,\"resultingPot\":150,\"resultingStack\":995,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"FOLD\",\"playerId\":\"player-2\",\"timestamp\":1798822835578},\"seat\":2,\"resultingPot\":150,\"resultingStack\":990,\"street\":\"PREFLOP\"},{\"action\":{\"type\":\"FOLD\",\"playerId\":\"player-3\",\"timestamp\":1798822835578},\"seat\":3,\"resultingPot\":150,\"resultingStack\":975,\"street\":\"PREFLOP\"}],\"previousStates\":[],\"initialChips\":5000,\"timestamp\":1798822835578,\"handId\":\"hand-1798822835577-351173\"},\"benched\":[],\"smallBlindSeat\":1,\"lastBettingStreet\":\"preflop\"},\"seatModes\":{},\"timeBanks\":{},\"nightId\":\"6d29b183-c1bf-4e55-ace8-19f11970e834\",\"preActions\":{}}",
+     "updated_at": 1798822835578
+    }
+   ],
+   "table_state_rejected": []
+  },
+  "wallNow": 1767225600000,
+  "seed": 1,
+  "position": 104,
+  "settings": {
+   "smallBlind": 5,
+   "bigBlind": 10,
+   "startingStack": 1000,
+   "maxSeats": 5,
+   "turnTimeMs": 30000,
+   "timeBankMs": 60000
+  },
+  "stacks": null,
+  "connected": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "before": [
+   {
+    "handStatus": "playing",
+    "maxSeats": 5,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "K",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 975,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 4,
+      "player": {
+       "id": "player-4",
+       "name": "Player 4",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "flop",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 25,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 20,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 45,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 60,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     }
+    ],
+    "currentBet": 0,
+    "turn": {
+     "seat": 4,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 7,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 5,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "s"
+         },
+         {
+          "rank": "3",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 975,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 4,
+      "player": {
+       "id": "player-4",
+       "name": "Player 4",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "flop",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 25,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 20,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 45,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 60,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     }
+    ],
+    "currentBet": 0,
+    "turn": {
+     "seat": 4,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 7,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 5,
+    "mySeat": 2,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "6",
+          "suit": "c"
+         },
+         {
+          "rank": "J",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 975,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 4,
+      "player": {
+       "id": "player-4",
+       "name": "Player 4",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "flop",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 25,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 20,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 45,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 60,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     }
+    ],
+    "currentBet": 0,
+    "turn": {
+     "seat": 4,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 7,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 5,
+    "mySeat": 3,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 975,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "4",
+          "suit": "h"
+         },
+         {
+          "rank": "J",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 4,
+      "player": {
+       "id": "player-4",
+       "name": "Player 4",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "flop",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 25,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 20,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 45,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 60,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     }
+    ],
+    "currentBet": 0,
+    "turn": {
+     "seat": 4,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": null,
+    "winners": [],
+    "seq": 7,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "playing",
+    "maxSeats": 5,
+    "mySeat": 4,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "hidden"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 975,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 4,
+      "player": {
+       "id": "player-4",
+       "name": "Player 4",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "8",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "flop",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     }
+    ],
+    "pots": [
+     {
+      "amount": 25,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 20,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 45,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     },
+     {
+      "amount": 60,
+      "eligibleSeats": [
+       0,
+       4
+      ]
+     }
+    ],
+    "currentBet": 0,
+    "turn": {
+     "seat": 4,
+     "clock": {
+      "turnTimeMs": 30000,
+      "timeBankFullMs": 60000,
+      "turnRemainingMs": 30000,
+      "timeBankRemainingMs": 60000
+     }
+    },
+    "legalActions": {
+     "canFold": true,
+     "canCheck": true,
+     "callAmount": 0,
+     "minRaiseTo": 10,
+     "maxRaiseTo": 945
+    },
+    "winners": [],
+    "seq": 7,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ],
+  "after": [
+   {
+    "handStatus": "complete",
+    "maxSeats": 5,
+    "mySeat": 0,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "K",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 975,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 4,
+      "player": {
+       "id": "player-4",
+       "name": "Player 4",
+       "avatar": "🦊",
+       "stack": 1095,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "8",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     },
+     {
+      "rank": "T",
+      "suit": "s"
+     },
+     {
+      "rank": "Q",
+      "suit": "d"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 4,
+      "amount": 150,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "Q",
+        "suit": "s"
+       },
+       {
+        "rank": "T",
+        "suit": "s"
+       },
+       {
+        "rank": "Q",
+        "suit": "d"
+       }
+      ]
+     }
+    ],
+    "seq": 13,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 5,
+    "mySeat": 1,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "K",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "8",
+          "suit": "s"
+         },
+         {
+          "rank": "3",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 975,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 4,
+      "player": {
+       "id": "player-4",
+       "name": "Player 4",
+       "avatar": "🦊",
+       "stack": 1095,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "8",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     },
+     {
+      "rank": "T",
+      "suit": "s"
+     },
+     {
+      "rank": "Q",
+      "suit": "d"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 4,
+      "amount": 150,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "Q",
+        "suit": "s"
+       },
+       {
+        "rank": "T",
+        "suit": "s"
+       },
+       {
+        "rank": "Q",
+        "suit": "d"
+       }
+      ]
+     }
+    ],
+    "seq": 13,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 5,
+    "mySeat": 2,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "K",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "6",
+          "suit": "c"
+         },
+         {
+          "rank": "J",
+          "suit": "c"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 975,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 4,
+      "player": {
+       "id": "player-4",
+       "name": "Player 4",
+       "avatar": "🦊",
+       "stack": 1095,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "8",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     },
+     {
+      "rank": "T",
+      "suit": "s"
+     },
+     {
+      "rank": "Q",
+      "suit": "d"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 4,
+      "amount": 150,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "Q",
+        "suit": "s"
+       },
+       {
+        "rank": "T",
+        "suit": "s"
+       },
+       {
+        "rank": "Q",
+        "suit": "d"
+       }
+      ]
+     }
+    ],
+    "seq": 13,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 5,
+    "mySeat": 3,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "K",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 975,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "4",
+          "suit": "h"
+         },
+         {
+          "rank": "J",
+          "suit": "h"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 4,
+      "player": {
+       "id": "player-4",
+       "name": "Player 4",
+       "avatar": "🦊",
+       "stack": 1095,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "8",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     },
+     {
+      "rank": "T",
+      "suit": "s"
+     },
+     {
+      "rank": "Q",
+      "suit": "d"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 4,
+      "amount": 150,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "Q",
+        "suit": "s"
+       },
+       {
+        "rank": "T",
+        "suit": "s"
+       },
+       {
+        "rank": "Q",
+        "suit": "d"
+       }
+      ]
+     }
+    ],
+    "seq": 13,
+    "preAction": null,
+    "preActionsEnabled": false
+   },
+   {
+    "handStatus": "complete",
+    "maxSeats": 5,
+    "mySeat": 4,
+    "seats": [
+     {
+      "index": 0,
+      "player": {
+       "id": "player-0",
+       "name": "Player 0",
+       "avatar": "🦊",
+       "stack": 945,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "7",
+          "suit": "s"
+         },
+         {
+          "rank": "K",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 1,
+      "player": {
+       "id": "player-1",
+       "name": "Player 1",
+       "avatar": "🦊",
+       "stack": 995,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 2,
+      "player": {
+       "id": "player-2",
+       "name": "Player 2",
+       "avatar": "🦊",
+       "stack": 990,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 3,
+      "player": {
+       "id": "player-3",
+       "name": "Player 3",
+       "avatar": "🦊",
+       "stack": 975,
+       "bet": 0,
+       "status": "folded",
+       "cards": {
+        "kind": "none"
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     },
+     {
+      "index": 4,
+      "player": {
+       "id": "player-4",
+       "name": "Player 4",
+       "avatar": "🦊",
+       "stack": 1095,
+       "bet": 0,
+       "status": "active",
+       "cards": {
+        "kind": "shown",
+        "cards": [
+         {
+          "rank": "A",
+          "suit": "c"
+         },
+         {
+          "rank": "8",
+          "suit": "d"
+         }
+        ]
+       },
+       "seatMode": "playing",
+       "seatModeReason": null
+      }
+     }
+    ],
+    "buttonSeat": 0,
+    "smallBlindSeat": 1,
+    "bigBlindSeat": 2,
+    "blinds": {
+     "small": 5,
+     "big": 10
+    },
+    "street": "showdown",
+    "board": [
+     {
+      "rank": "6",
+      "suit": "s"
+     },
+     {
+      "rank": "9",
+      "suit": "d"
+     },
+     {
+      "rank": "Q",
+      "suit": "s"
+     },
+     {
+      "rank": "T",
+      "suit": "s"
+     },
+     {
+      "rank": "Q",
+      "suit": "d"
+     }
+    ],
+    "pots": [],
+    "currentBet": 0,
+    "turn": null,
+    "legalActions": null,
+    "winners": [
+     {
+      "seat": 4,
+      "amount": 150,
+      "handLabel": "One Pair",
+      "bestCards": [
+       {
+        "rank": "A",
+        "suit": "c"
+       },
+       {
+        "rank": "9",
+        "suit": "d"
+       },
+       {
+        "rank": "Q",
+        "suit": "s"
+       },
+       {
+        "rank": "T",
+        "suit": "s"
+       },
+       {
+        "rank": "Q",
+        "suit": "d"
+       }
+      ]
+     }
+    ],
+    "seq": 13,
+    "preAction": null,
+    "preActionsEnabled": false
+   }
+  ]
+ }
+]

@@ -11,12 +11,15 @@ import { fakeTurnTimer } from './turnClock.test-support';
 export interface ForkableRandom {
   (): number;
   fork(): ForkableRandom;
+  /** How many numbers have been drawn: `forkableRandom(seed, position())` continues from here. */
+  position(): number;
 }
 export function forkableRandom(seed: number, skip = 0): ForkableRandom {
   const inner = seededRandom(seed);
   let calls = 0;
   const next = (() => { calls++; return inner(); }) as ForkableRandom;
   next.fork = () => forkableRandom(seed, calls);
+  next.position = () => calls;
   for (let index = 0; index < skip; index++) next();
   return next;
 }

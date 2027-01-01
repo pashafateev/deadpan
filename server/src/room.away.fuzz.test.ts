@@ -1,13 +1,13 @@
 import { expect, test } from 'vitest';
 import type { PlayerAction, SeatMode, TableSnapshot } from '@deadpan/shared';
-import { seededRandom } from './engine/test-fixtures';
+import { FUZZ_SCALE, seededRandom } from './engine/test-fixtures';
 import {
   actor, admin, chips, deal, join, leave, playerId, sitIn, sitOut, startTable, turn, views, wait, type Step,
 } from './persistence.test-support';
 import { actsAtOnce } from './seatModes';
 import { readTableState } from './tableState';
 
-const TABLES = 150;
+const TABLES = 150 * FUZZ_SCALE;
 const STEPS = 80;
 const MODES: SeatMode[] = ['playing', 'away', 'away', 'auto-fold'];
 
@@ -163,4 +163,4 @@ test(`${TABLES} random tables: nobody waits for a seat the room plays for, and i
   // The random nights really did reach the cases this is about.
   expect(seen.hands).toBeGreaterThan(1000);
   for (const [name, times] of Object.entries(seen)) expect(times, name).toBeGreaterThan(15);
-}, 60_000);
+}, 60_000 * FUZZ_SCALE);

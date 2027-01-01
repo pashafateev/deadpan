@@ -23,10 +23,25 @@ a shared password.
 - **Chips:** stacks reset each game night. Comparing nights is post-MVP, and
   each night's settings, buy-ins, and results go into the SQLite database from
   day one so there is history to compare later.
-- **Rules:** use `@pokertools/engine@2.1.0`, wrapped on the server, rather than
+- **Rules:** use `@pokertools/engine`, wrapped on the server, rather than
   writing poker rules ourselves. The user approved switching after `poker-ts`
   failed short-all-in and side-pot tests. Keep those scenarios, heads-up blinds,
-  split pots, uncalled returns, and recovery as regression tests.
+  split pots, uncalled returns, and recovery as regression tests. The version
+  is pinned exactly, 2.1.2 since #47 (2.1.0 before).
+  - **Upgrading the library (#47):** compare the two published builds file by
+    file first, re-pin `server/src/engine/engine.contract.test.ts` with a
+    test for each difference, and run the fuzz tests large on both versions
+    (`FUZZ_SCALE=20 pnpm test`). A saved table needs a new
+    `TABLE_STATE_VERSION` only if the library's snapshot changes shape or an
+    old one restores wrongly. 2.1.0 to 2.1.2 did neither, so the version stays
+    1 and a 2.1.0 table is restored and played on; tables saved by 2.1.0 are
+    kept as a fixture to prove it.
+  - **A hand nobody can act in runs out by itself (2.1.2).** When the only
+    player with chips has matched every all-in opponent, the library deals
+    the rest of the board without asking them, at the deal itself if the
+    blinds already settle it (heads-up only). This is the library's rule and
+    we accept it: the room has no turn to time, and a seat on `auto-fold` or
+    away is not folded out of a pot it cannot lose more in.
 - **Engine, not upstream application:** use the published engine package only.
   Keep our one Node server and WebSocket message format; do not adopt the
   upstream API's authentication, database, workers, or financial architecture.
@@ -283,6 +298,8 @@ a shared password.
   - **When the room acts for a seat and a fold is refused, the seat checks.**
     The library refuses a fold that would leave a side pot with no one to win
     it. This is a fallback between two legal actions, not a poker rule of ours.
+    Since the library's 2.1.2 (#47) that player is never asked to act, so the
+    fallback is reached only by a table saved under 2.1.0; it stays for those.
   - A document from another `version` is set aside, not upgraded. Write an
     upgrade when the first shape change ships after launch.
 - **A game night (#10):** a night is the unit stacks and results belong to.

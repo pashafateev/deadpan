@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@deadpan/shared": "workspace:*",
-    "@pokertools/engine": "2.1.0",
+    "@pokertools/engine": "2.1.2",
     "ws": "^8.22.0"
   },
   "devDependencies": {

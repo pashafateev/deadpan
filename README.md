@@ -154,5 +154,5 @@ docker run --rm -p 8080:8080 -v deadpan-data:/data -e TABLE_PASSWORD=... -e SESS
 - `server/` is one Node process (`node:http` + `ws` + `node:sqlite`): the built
   client, `GET /healthz`, SQLite storage (`$DATA_DIR/deadpan.db`) and the table
   WebSocket at `/ws` on one port, plus env config, the engine adapter and the
-  table room, which is saved to SQLite after every change. It uses `@pokertools/engine@2.1.0`, not the upstream
+  table room, which is saved to SQLite after every change. It uses `@pokertools/engine@2.1.2`, not the upstream
   API application.
