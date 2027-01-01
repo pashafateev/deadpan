@@ -1,3 +1,4 @@
+import { CLOSE_CODES } from '@deadpan/shared';
 import { describe, expect, test, vi } from 'vitest';
 import {
   AVATAR_STORAGE_KEY, createConnection, getServerUrl, getSessionUrl,
@@ -120,11 +121,131 @@ describe('session token authentication & remembered player', () => {
     sockets[0]!.open();
     sockets[0]!.message({ kind: 'error', code: 'unauthorized', message: 'Session expired.' });
     expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    // No error: the prompt says what happened, in the page's own words (#36).
     expect(connection.getState()).toMatchObject({
-      status: 'disconnected',
-      authRequired: true,
-      error: { code: 'unauthorized', message: 'Session expired.' },
+      status: 'disconnected', authRequired: true, sessionRejected: true, gate: 'required', error: null,
     });
+  });
+
+  test('a hello refused with no session to send is a first visit, not a rejected session', () => {
+    const { connection, sockets } = setup('ws://127.0.0.1:3001/ws');
+    connection.connect({ name: 'Alex', avatar: '🦊' });
+    sockets[0]!.open();
+    sockets[0]!.message({ kind: 'error', code: 'unauthorized', message: 'Session expired or invalid. Enter the table password.' });
+    expect(connection.getState()).toMatchObject({
+      status: 'disconnected', authRequired: true, sessionRejected: false, gate: 'required', error: null,
+    });
+  });
+
+  test('a hello accepted with no session shows the server is not gated', () => {
+    const { connection } = connected();
+    expect(connection.getState()).toMatchObject({ gate: 'open', authRequired: false });
+  });
+
+  test('checkGate asks the server whether a password is required, and prompts a browser with no session', async () => {
+    const gateReply = (body: unknown, status = 200) => vi.fn<typeof fetch>(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
+    const make = (fetchImpl: typeof fetch, stored: Record<string, string> = {}) => createConnection({
+      url: 'wss://deadpan.example/ws', createSocket: () => new FakeSocket(), storage: memoryStorage(stored), fetchImpl,
+    });
+
+    const required = gateReply({ passwordRequired: true });
+    const first = make(required);
+    expect(first.getState()).toMatchObject({ gate: 'unknown', authRequired: false, sessionRejected: false });
+    await first.checkGate();
+    expect(required).toHaveBeenCalledWith('https://deadpan.example/api/session', { method: 'GET' });
+    expect(first.getState()).toMatchObject({ gate: 'required', authRequired: true, sessionRejected: false, error: null });
+    // Known for the page's lifetime: it is not asked again.
+    await first.checkGate();
+    expect(required).toHaveBeenCalledTimes(1);
+
+    // A stored session is not judged here: it is tried at the first hello.
+    const returning = make(gateReply({ passwordRequired: true }), { [SESSION_STORAGE_KEY]: 'stored.token' });
+    await returning.checkGate();
+    expect(returning.getState()).toMatchObject({ gate: 'required', authRequired: false });
+
+    const open = make(gateReply({ passwordRequired: false }));
+    await open.checkGate();
+    expect(open.getState()).toMatchObject({ gate: 'open', authRequired: false });
+  });
+
+  test('checkGate leaves the gate unknown when the server cannot say, and asks again next time', async () => {
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce(new Response('Method not allowed.', { status: 405 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ passwordRequired: 'yes' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ passwordRequired: true }), { status: 200 }));
+    const connection = createConnection({
+      url: 'ws://127.0.0.1:3001/ws', createSocket: () => new FakeSocket(), storage: null, fetchImpl,
+    });
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await connection.checkGate();
+      expect(connection.getState()).toMatchObject({ gate: 'unknown', authRequired: false });
+    }
+    await connection.checkGate();
+    expect(connection.getState().gate).toBe('required');
+  });
+
+  test('a late gate answer raises no prompt on a page that cannot use one', async () => {
+    const late = () => {
+      let answer!: () => void;
+      const fetchImpl = vi.fn<typeof fetch>(() => new Promise((resolve) => {
+        answer = () => resolve(new Response(JSON.stringify({ passwordRequired: true }), { status: 200 }));
+      }));
+      const sockets: FakeSocket[] = [];
+      const connection = createConnection({
+        url: 'ws://127.0.0.1:3001/ws', storage: null, fetchImpl, lifecycle: null,
+        createSocket: () => { const s = new FakeSocket(); sockets.push(s); return s; },
+      });
+      const checked = connection.checkGate();
+      connection.connect({ name: 'Alex', avatar: '🦊' });
+      sockets[0]!.open();
+      return { connection, socket: sockets[0]!, settle: async () => { answer(); await checked; } };
+    };
+
+    // Out of date: the reloaded page asks again.
+    const stale = late();
+    stale.socket.closed(CLOSE_CODES.versionMismatch);
+    await stale.settle();
+    expect(stale.connection.getState()).toMatchObject({ stopped: 'reload', gate: 'required', authRequired: false });
+
+    // Night over: Rejoin sends a hello, and a refusal asks then.
+    const over = late();
+    over.socket.message({ kind: 'snapshot', snapshot: snapshot() });
+    over.socket.closed(CLOSE_CODES.nightOver);
+    await over.settle();
+    expect(over.connection.getState()).toMatchObject({ stopped: 'night-over', authRequired: false });
+
+    // Connected, seated or watching: there is nothing to unlock.
+    const seated = late();
+    seated.socket.message({ kind: 'snapshot', snapshot: snapshot() });
+    await seated.settle();
+    expect(seated.connection.getState()).toMatchObject({ status: 'connected', authRequired: false });
+    const watcher = late();
+    watcher.socket.message({
+      kind: 'snapshot', snapshot: snapshot({ mySeat: null }), watching: { id: 'player-alex', name: 'Alex', avatar: '🦊' },
+    });
+    await watcher.settle();
+    expect(watcher.connection.getState()).toMatchObject({ status: 'connected', authRequired: false });
+  });
+
+  test('a server that answers the password with "no gate here" needs no password', async () => {
+    const fetchImpl = vi.fn<typeof fetch>((_url, init) => Promise.resolve(init?.method === 'GET'
+      ? new Response(JSON.stringify({ passwordRequired: true }), { status: 200 })
+      : new Response(JSON.stringify({ error: 'Password gate is not enabled.' }), { status: 404 })));
+    const storage = memoryStorage();
+    const connection = createConnection({ url: 'ws://127.0.0.1:3001/ws', createSocket: () => new FakeSocket(), storage, fetchImpl });
+    await connection.checkGate();
+    expect(connection.getState()).toMatchObject({ gate: 'required', authRequired: true });
+    expect(await connection.authenticate('river')).toEqual({ ok: true });
+    expect(connection.getState()).toMatchObject({ gate: 'open', authRequired: false, sessionRejected: false });
+    expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+  });
+
+  test('concurrent checkGate calls share one request', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response(JSON.stringify({ passwordRequired: false }), { status: 200 })));
+    const connection = createConnection({ url: 'ws://127.0.0.1:3001/ws', createSocket: () => new FakeSocket(), storage: null, fetchImpl });
+    await Promise.all([connection.checkGate(), connection.checkGate()]);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   test('authenticate exchanges a password for a token, stores it, and surfaces errors', async () => {
@@ -139,7 +260,7 @@ describe('session token authentication & remembered player', () => {
       fetchImpl,
     });
 
-    expect(await connection.authenticate('wrong')).toEqual({ ok: false, message: 'Incorrect password.' });
+    expect(await connection.authenticate('wrong')).toEqual({ ok: false, failure: 'wrong-password' });
     expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
 
     expect(await connection.authenticate('river')).toEqual({ ok: true });
@@ -149,7 +270,7 @@ describe('session token authentication & remembered player', () => {
       body: JSON.stringify({ password: 'river' }),
     });
     expect(storage.getItem(SESSION_STORAGE_KEY)).toBe('fresh.token');
-    expect(connection.getState().authRequired).toBe(false);
+    expect(connection.getState()).toMatchObject({ authRequired: false, sessionRejected: false, gate: 'required' });
   });
 
   test('keeps the token in memory when storage is unavailable or throws', async () => {
@@ -189,6 +310,7 @@ describe('session token authentication & remembered player', () => {
     const fetchImpl = vi.fn<typeof fetch>()
       .mockRejectedValueOnce(new Error('network down'))
       .mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Too many password attempts. Try again later.' }), { status: 429 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ token: '' }), { status: 200 }));
     const connection = createConnection({
       url: 'ws://127.0.0.1:3001/ws',
@@ -197,18 +319,10 @@ describe('session token authentication & remembered player', () => {
       fetchImpl,
     });
 
-    expect(await connection.authenticate('river')).toEqual({
-      ok: false,
-      message: 'Could not reach the server. Try again.',
-    });
-    expect(await connection.authenticate('river')).toEqual({
-      ok: false,
-      message: 'Could not verify the password.',
-    });
-    expect(await connection.authenticate('river')).toEqual({
-      ok: false,
-      message: 'The server sent an invalid session token.',
-    });
+    expect(await connection.authenticate('river')).toEqual({ ok: false, failure: 'unreachable' });
+    expect(await connection.authenticate('river')).toEqual({ ok: false, failure: 'failed' });
+    expect(await connection.authenticate('river')).toEqual({ ok: false, failure: 'rate-limited' });
+    expect(await connection.authenticate('river')).toEqual({ ok: false, failure: 'failed' });
   });
 });
 

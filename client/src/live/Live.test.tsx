@@ -18,8 +18,10 @@ describe('live screen markup', () => {
   test('renders lobby name input, avatar picker, and starts disconnected without a table', () => {
     const { connection, createSocket } = setup('ws://localhost:4567');
     const html = renderToStaticMarkup(<Live connection={connection} />);
-    expect(html).toContain('Local development');
-    expect(html).toContain('Unauthenticated');
+    // Until the server has said whether it wants a password, the header claims neither kind of table (#36).
+    expect(html).not.toContain('Local development');
+    expect(html).not.toContain('Private table');
+    expect(html).not.toContain('Table password');
     expect(html).toContain('ws://localhost:4567');
     expect(html).toContain('href="/"');
     expect(html).toContain('placeholder="Your name"');
@@ -165,6 +167,12 @@ describe('live screen markup', () => {
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Deal first hand<\/button>/);
   });
 
+  test('a server that lets a player in without a session is local development', () => {
+    const html = renderToStaticMarkup(<Live connection={connected().connection} />);
+    expect(html).toContain('Local development · Unauthenticated.');
+    expect(html).not.toContain('Private table');
+  });
+
   test('renders a password prompt when the server requires authentication and clears it after unlock', async () => {
     const sockets: FakeSocket[] = [];
     const fetchImpl = vi.fn<typeof fetch>()
@@ -180,8 +188,13 @@ describe('live screen markup', () => {
     sockets[0]!.open();
     sockets[0]!.message({ kind: 'error', code: 'unauthorized', message: 'Authentication required.' });
     const gated = renderToStaticMarkup(<Live connection={connection} />);
-    expect(gated).toContain('Password-gated table.');
+    expect(gated).toContain('Private table · Password protected.');
     expect(gated).not.toContain('Unauthenticated');
+    // Nothing was stored, so nothing expired: a plain request, with no error and no error code.
+    expect(gated).toContain('Enter the table password.');
+    expect(gated).not.toContain('role="alert"');
+    expect(gated).not.toContain('unauthorized');
+    expect(gated).toMatch(/<button[^>]*disabled=""[^>]*>Sit down<\/button>/);
     expect(gated).toContain('Table password');
     expect(gated).toContain('type="password"');
     expect(gated).toMatch(/<button[^>]*disabled=""[^>]*>Unlock<\/button>/);
@@ -198,5 +211,7 @@ describe('live screen markup', () => {
     const authed = renderToStaticMarkup(<Live connection={connection} />);
     expect(authed).toContain('Connected as Alex');
     expect(authed).not.toContain('Table password');
+    expect(authed).toContain('Private table · Password protected.');
+    expect(authed).not.toContain('Unauthenticated');
   });
 });

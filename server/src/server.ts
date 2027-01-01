@@ -11,7 +11,10 @@ import { send, serveStatic } from './static';
 
 /** The WebSocket endpoint; every other path is HTTP. */
 export const WEBSOCKET_PATH = '/ws';
-/** Password gate endpoint that exchanges the shared password for a signed session token. */
+/**
+ * Password gate endpoint. POST exchanges the shared password for a signed session
+ * token; GET tells anyone whether a password is required, and nothing else.
+ */
 const SESSION_PATH = '/api/session';
 const MAX_JSON_BODY_BYTES = 4096;
 /** Short enough that proxies do not close a quiet table as idle. */
@@ -87,7 +90,7 @@ async function readBody(request: IncomingMessage, maxBytes: number): Promise<str
 }
 
 /**
- * One process: the built client, GET /healthz, POST /api/session, and the
+ * One process: the built client, GET /healthz, GET and POST /api/session, and the
  * table WebSocket at /ws, all on one port.
  */
 export async function startServer({
@@ -127,13 +130,20 @@ export async function startServer({
         if (!originAllowed) return sendJson(response, 403, { error: 'Forbidden.' });
         response.writeHead(204, {
           ...cors,
-          'access-control-allow-methods': 'POST, OPTIONS',
+          'access-control-allow-methods': 'GET, POST, OPTIONS',
           'access-control-allow-headers': 'content-type',
         });
         return void response.end();
       }
+      if (request.method === 'GET') {
+        // The page asks this before it has a session, to know whether to prompt for the
+        // password (#36). A same-origin GET carries no Origin header, so only a foreign
+        // Origin is refused. The answer is no secret: a POST would reveal the same.
+        if (origin && !originAllowed) return sendJson(response, 403, { error: 'Forbidden.' });
+        return sendJson(response, 200, { passwordRequired: authEnabled }, cors);
+      }
       if (request.method !== 'POST') {
-        return send(response, 405, 'Method not allowed.', { allow: 'POST, OPTIONS', ...cors });
+        return send(response, 405, 'Method not allowed.', { allow: 'GET, POST, OPTIONS', ...cors });
       }
       if (!originAllowed) return sendJson(response, 403, { error: 'Forbidden.' });
       if (!authEnabled) return sendJson(response, 404, { error: 'Password gate is not enabled.' }, cors);

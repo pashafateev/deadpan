@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } fro
 import { seatModeControl } from '../table/display';
 import { Table } from '../table/Table';
 import { createConnection, type ConnectTarget } from './connection';
+import { headerNotice, passwordPrompt, type AuthFailure } from './gateText';
 import styles from './Live.module.css';
 
 interface Props {
@@ -34,7 +35,7 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
   const [avatar, setAvatar] = useState(() => state.avatar);
   const [password, setPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [authFailure, setAuthFailure] = useState<AuthFailure | null>(null);
   const activeConnection = state.status !== 'disconnected';
   const canRequest = state.status === 'connected' && snapshot !== null && pending === null && !out;
   const target: ConnectTarget | null = normalizePlayerName(name) ? { name, avatar }
@@ -84,23 +85,43 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
     };
   }, [connection]);
 
+  // Ask once whether this server wants the table password, so the header can say
+  // which kind of table this is and a first visit is prompted before sitting down.
+  useEffect(() => { void connection.checkGate(); }, [connection]);
+
   const handlePasswordSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (authBusy || password.length === 0) return;
     setAuthBusy(true);
-    setAuthError(null);
+    setAuthFailure(null);
     const result = await connection.authenticate(password);
     if (!mountedRef.current) return;
     setAuthBusy(false);
     if (!result.ok) {
-      setAuthError(result.message);
+      setAuthFailure(result.failure);
       return;
     }
     setPassword('');
     if (target) connection.connect(target);
   };
 
-  const gateError = state.authRequired ? authError : null;
+  /** Enter in the name field, or the button beside it. */
+  const handleSitDown = (event: FormEvent) => {
+    event.preventDefault();
+    // With the password prompt up, the table is unlocked first; unlocking then sits this name down.
+    if (activeConnection || authBusy || state.authRequired || state.stopped === 'reload' || !target) return;
+    setAuthFailure(null);
+    // The check at page load may have found no server; the header still wants the answer.
+    void connection.checkGate();
+    connection.connect(target);
+  };
+
+  const gate = {
+    gate: state.gate, authRequired: state.authRequired, sessionRejected: state.sessionRejected,
+    failure: state.authRequired ? authFailure : null,
+  };
+  const notice = headerNotice(gate);
+  const prompt = passwordPrompt(gate);
 
   return (
     <main className={styles.page}>
@@ -109,12 +130,28 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
           <strong>deadpan / live</strong>
           <a href="/">Playground</a>
         </div>
-        <p className={styles.notice}>
-          {state.authRequired
-            ? 'Password-gated table. Enter the shared password to connect.'
-            : 'Local development · Unauthenticated. Both tabs and the server must run on this computer. Not for public play.'}
-        </p>
-        <div className={styles.toolbar}>
+        {notice && <p className={styles.notice}>{notice}</p>}
+        {prompt && (
+          <form className={styles.gate} onSubmit={(event) => { void handlePasswordSubmit(event); }}>
+            <p className={prompt.tone === 'error' ? styles.error : styles.prompt} role={prompt.tone === 'error' ? 'alert' : 'note'}>
+              {prompt.text}
+            </p>
+            <label className={styles.player}>
+              Table password
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                disabled={authBusy}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+            <button className={styles.deal} type="submit" disabled={authBusy || password.length === 0}>
+              {authBusy ? 'Checking…' : 'Unlock'}
+            </button>
+          </form>
+        )}
+        <form className={styles.toolbar} aria-label="Sit down" onSubmit={handleSitDown}>
           <label className={styles.player}>
             Name
             <input
@@ -139,22 +176,20 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
             </select>
           </label>
           {activeConnection ? (
-            <button className={styles.button} onClick={() => { setAuthError(null); connection.disconnect(); }}>Disconnect</button>
+            <button type="button" className={styles.button} onClick={() => { setAuthFailure(null); connection.disconnect(); }}>Disconnect</button>
           ) : state.stopped === 'reload' ? (
-            <button className={styles.deal} onClick={reload}>Reload</button>
+            <button type="button" className={styles.deal} onClick={reload}>Reload</button>
           ) : (
             <button
+              type="submit"
               className={styles.button}
-              disabled={authBusy || !target}
-              onClick={() => {
-                setAuthError(null);
-                if (target) connection.connect(target);
-              }}
+              disabled={authBusy || state.authRequired || !target}
             >
               {state.stopped ? 'Rejoin' : target && 'playerId' in target ? 'Reconnect' : 'Sit down'}
             </button>
           )}
           <button
+            type="button"
             className={styles.deal}
             disabled={!canRequest || snapshot?.handStatus === 'playing'}
             onClick={() => { if (snapshot) connection.deal(snapshot.seq); }}
@@ -163,6 +198,7 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
           </button>
           {snapshot && modeControl && (
             <button
+              type="button"
               className={styles.button}
               disabled={!canRequest || modeControl.disabled || modeSettling}
               title={modeControl.hint}
@@ -175,7 +211,7 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
               {modeControl.label}
             </button>
           )}
-        </div>
+        </form>
         {modeControl?.notice && <p className={styles.notice} role="note">{modeControl.notice}</p>}
         {out && state.status === 'connected' && (
           <p className={styles.notice} role="note">
@@ -193,29 +229,7 @@ export function Live({ connection: supplied, reload = reloadPage }: Props) {
               : 'A new version of deadpan is available. Reload to keep playing.'}
           </p>
         )}
-        {state.error && !gateError && (
-          <p className={styles.error} role="alert">
-            {state.error.message} <span>({state.error.code})</span>
-          </p>
-        )}
-        {state.authRequired && (
-          <form className={styles.gate} onSubmit={(event) => { void handlePasswordSubmit(event); }}>
-            <label className={styles.player}>
-              Table password
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                disabled={authBusy}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </label>
-            <button className={styles.deal} type="submit" disabled={authBusy || password.length === 0}>
-              {authBusy ? 'Checking…' : 'Unlock'}
-            </button>
-            {gateError && <p className={styles.error} role="alert">{gateError}</p>}
-          </form>
-        )}
+        {state.error && <p className={styles.error} role="alert">{state.error.message || 'The table refused that. Try again.'}</p>}
       </header>
 
       {snapshot ? (

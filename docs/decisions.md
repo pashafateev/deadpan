@@ -98,6 +98,18 @@ a shared password.
   (Capacitor-ready when the server origin differs) and sends it in the first
   WebSocket `hello` message, never in the URL. In development, `TABLE_PASSWORD`
   and `SESSION_SECRET` are optional but must be set together.
+- **The page asks whether a password is required (#36):** `GET /api/session`
+  answers `{ "passwordRequired": true | false }` to anyone, with no session.
+  The live page calls it once at load, so a gated table is never described as
+  unauthenticated local development and a first visit is asked for the password
+  before sitting down, not after a refused hello. It reveals nothing a `POST`
+  to the same path does not. A same-origin GET carries no `Origin` header, so
+  unlike `POST` it is answered without one, in production too; a foreign
+  `Origin` is still refused with 403. The page keeps the answer for its
+  lifetime and also learns it from the socket (a refused hello means gated; a
+  hello accepted with no session means ungated), so a failed check only delays
+  the header text. Whether a stored session is still valid is not asked here:
+  the first hello tries it.
 - **Stable player IDs (#6):** players join via a name + avatar lobby; names are
   trimmed, whitespace-collapsed, and NFKC-normalized (1–20 printable chars),
   matched case-insensitively on `players.name_key` so returning names keep the
