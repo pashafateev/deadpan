@@ -128,6 +128,13 @@ a shared password.
   (#42) makes: the room checks if checking is free, otherwise folds, then sets
   a `playing` seat `away` by `timeout`. One missed turn is enough
   (provisional, see turn timers below).
+- **Seat labels say who takes the turn (#55):** a seat the server plays
+  (`away` by `timeout` or `admin`, or `auto-fold`) reads "Away" or "Auto-fold"
+  while it is dealt into a hand, ahead of "Offline" and "To act"; a player who
+  tapped "Sit out" and is finishing the hand reads "Out next hand". The client
+  uses the server's own `actsAtOnce`, so the two cannot drift. "Away" was
+  picked for length: labels must fit a phone seat ("Out next hand" is the
+  longest). The full table is in `docs/handoff.md`.
 - **If you're out you're out (#49, decided by the architect: "there should be
   no waiting"):** a seat that is `away` by `timeout` or `admin` and still in a
   hand is played for by the server the moment the action reaches it: a check

@@ -8,6 +8,7 @@ export const SCENARIOS = {
   'my-turn': 'My turn',
   'time-bank': 'My turn, time bank running',
   waiting: 'Waiting',
+  'seat-modes': 'Away, sitting out, auto-fold',
   'all-in': 'All-in run-out',
   showdown: 'Showdown',
   'not-seated': 'Not seated',
@@ -37,6 +38,13 @@ const FILL_ORDER = [ME, 0, 6, 2, 7, 1, 3, 5, 8];
 const cards = (...codes: string[]): Card[] => codes.map(card);
 const shown = (a: string, b: string): HoleCards => ({ kind: 'shown', cards: [card(a), card(b)] });
 const NO_CARDS: HoleCards = { kind: 'none' };
+
+/** The 'seat-modes' table: every opponent is still in the hand, in one of these modes (#55). */
+const MODES_IN_HAND: Pick<PlayerView, 'seatMode' | 'seatModeReason'>[] = [
+  { seatMode: 'away', seatModeReason: 'timeout' }, // the server plays it: "Away"
+  { seatMode: 'away', seatModeReason: 'self' }, // tapped "Sit out": "Out next hand"
+  { seatMode: 'auto-fold', seatModeReason: 'admin' },
+];
 
 export function makeSnapshot(scenario: Scenario, playerCount: number, seq: number): TableSnapshot {
   const seated = scenario !== 'not-seated';
@@ -114,10 +122,15 @@ export function makeSnapshot(scenario: Scenario, playerCount: number, seq: numbe
     }
   } else {
     // On the flop: some players folded, and the aggressor has bet into the rest.
-    others.slice(2).forEach((seat, i) => {
-      if (i % 2 === 0) update(seat, { status: 'folded', cards: NO_CARDS });
-    });
-    if (others.length >= 6) {
+    if (scenario === 'seat-modes') {
+      // Nobody folded; each new deal moves the modes round one seat, so every label can be seen in every seat.
+      others.forEach((seat, i) => update(seat, MODES_IN_HAND[(i + seq - 1) % MODES_IN_HAND.length]!));
+    } else {
+      others.slice(2).forEach((seat, i) => {
+        if (i % 2 === 0) update(seat, { status: 'folded', cards: NO_CARDS });
+      });
+    }
+    if (scenario !== 'seat-modes' && others.length >= 6) {
       update(others.at(-1)!, { status: 'sitting-out', seatMode: 'away', seatModeReason: 'self', cards: NO_CARDS });
       update(others.at(-2)!, { status: 'disconnected', cards: { kind: 'hidden' } });
     }
@@ -131,7 +144,8 @@ export function makeSnapshot(scenario: Scenario, playerCount: number, seq: numbe
     board = cards('Kc', '7d', '2h');
     street = 'flop';
 
-    if (scenario === 'my-turn' || scenario === 'time-bank') {
+    // With the seat modes on show the action is on me: the server never waits on a seat it plays.
+    if (scenario === 'my-turn' || scenario === 'time-bank' || scenario === 'seat-modes') {
       turnSeat = ME;
       legalActions = { canFold: true, canCheck: false, callAmount: 60, minRaiseTo: 120, maxRaiseTo: stackOf(ME) };
     } else if (!villainBets) {

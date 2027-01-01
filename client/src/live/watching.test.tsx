@@ -114,9 +114,9 @@ describe('a player who just lost everything is told so while still in the seat (
   });
 
   test('the seat reads "Out tonight" to everyone, never "Sitting out" or "In next hand"', () => {
-    const out = { status: 'out', seatMode: 'playing', stack: 0 } as const;
+    const out = { status: 'out', seatMode: 'playing', seatModeReason: null, stack: 0 } as const;
     expect(seatLabel(out, false)).toBe('Out tonight');
-    expect(seatLabel({ ...out, seatMode: 'away' }, false)).toBe('Out tonight');
+    expect(seatLabel({ ...out, seatMode: 'away', seatModeReason: 'timeout' }, false)).toBe('Out tonight');
   });
 
   test('the live screen says they are out, and offers no deal and no sit-out', () => {
