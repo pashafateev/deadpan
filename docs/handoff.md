@@ -527,9 +527,11 @@ database/authentication/worker architecture.
   as saved until the betting round ends. `TABLE_STATE_VERSION` stays 1.
 - **Tests:** `engine.contract.test.ts` is titled for 2.1.2, with each change
   marked "since 2.1.2"; the two #43 pins and `rotation.test.ts` are
-  unchanged. Every fuzz test takes `FUZZ_SCALE` (`FUZZ_SCALE=20 pnpm test`
-  plays twenty times the tables). At 20 times, all pass on both versions; see
-  the pull request for the comparison.
+  unchanged. The three room fuzz tests and the contract's random hands take
+  `FUZZ_SCALE` (`FUZZ_SCALE=20 pnpm test` plays twenty times the tables);
+  `rotation.test.ts` keeps its fixed 300. At 20 times, rotation included by
+  a local edit, all pass on both versions; see the pull request for the
+  comparison.
 - **Seen, not changed:** heads-up against a big blind all in for 6 to 9, the
   small blind's call is priced at the full big blind (5 more) and the part
   nobody matched comes straight back. Same in both versions.
