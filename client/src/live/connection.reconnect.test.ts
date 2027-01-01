@@ -183,7 +183,7 @@ describe('closes that stop reconnecting', () => {
     vi.advanceTimersByTime(500);
     refuse(sockets[1]!);
     expect(connection.getState()).toMatchObject({
-      status: 'disconnected', authRequired: true, playerId: 'player-alex', error: { code: 'unauthorized' },
+      status: 'disconnected', authRequired: true, sessionRejected: true, playerId: 'player-alex', error: null,
     });
     expect(connection.getState().snapshot).toBe(before);
     expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();

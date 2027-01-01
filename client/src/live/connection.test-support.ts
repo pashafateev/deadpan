@@ -104,6 +104,8 @@ export function setup(url?: string, options: { storage?: TokenStorage | null; bu
   const page = fakeLifecycle();
   const connection = createConnection({
     url, createSocket, storage: options.storage ?? null, lifecycle: page.lifecycle, buildVersion: options.buildVersion,
+    // No test reaches the network: a page that mounts asks the server about its password gate (#36).
+    fetchImpl: () => Promise.reject(new Error('No network in tests.')),
   });
   return { connection, sockets, createSocket, page };
 }

@@ -41,6 +41,19 @@ in the same PR as the change.
   `unauthorized` / `4401` close shows the password prompt; a night-over close
   (`4410`, sent when a night ends, #10) shows Rejoin. See
   [Connection resilience](#connection-resilience-11) below.
+- **Live page and the password gate (#36):** the page asks `GET /api/session`
+  once when it loads; the answer is only `{ passwordRequired }`. Until it
+  answers, the header says nothing about the kind of table. An ungated server
+  shows the local-development notice; a gated one shows "Private table ·
+  Password protected." and never the local-development notice. A browser with
+  no session is shown a plain "Enter the table password." before sitting down
+  (Sit down is disabled until it unlocks; a name already typed sits down on
+  unlock). "Your saved session is no longer valid…" appears only when a hello
+  that carried a stored session was refused. A wrong password, too many
+  attempts and an unreachable server each have their own line. The wording is
+  chosen by pure functions in `client/src/live/gateText.ts`; no error code is
+  shown to players. Enter in the name field sits down and Enter in the password
+  field unlocks (both are forms).
 - **Seat modes (#8):** every seated player has a `seatMode` (`playing`,
   `away`, `auto-fold`) and a `seatModeReason` (`self`, `timeout`, `admin`),
   separate from their status within a hand. Players sit out and come back with
@@ -100,7 +113,8 @@ for the selected engine's supported APIs.
 
 Table state is saved to SQLite after every change (#9). When `TABLE_PASSWORD` and
 `SESSION_SECRET` are set (required in `NODE_ENV=production`), the password gate
-protects `/ws` via `POST /api/session` and first-message token auth; local dev
+protects `/ws` via `POST /api/session` and first-message token auth
+(`GET /api/session` tells the page whether a password is required, #36); local dev
 without those variables remains unauthenticated. Do not adopt the upstream API's
 database/authentication/worker architecture.
 

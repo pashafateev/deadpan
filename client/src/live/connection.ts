@@ -3,6 +3,7 @@ import {
   type ClientMessage, type PlayerAction, type RequestErrorCode, type TableSnapshot, type Watcher,
 } from '@deadpan/shared';
 import { tableControls } from '../table/display';
+import type { AuthFailure, GateKnowledge } from './gateText';
 import { readServerMessage } from './messages';
 import {
   ATTEMPT_TIMEOUT_MS, classifyLoss, QUIET_TIMEOUT_MS, reconnectStep, REQUEST_TIMEOUT_MS, STALE_AFTER_HIDDEN_MS,
@@ -39,7 +40,12 @@ export interface ConnectionState {
   snapshot: TableSnapshot | null;
   pending: { kind: 'deal' | 'act' | 'sit-out' | 'sit-in'; expectedSeq: number; requestId: number } | null;
   error: ConnectionError | null;
+  /** Whether the server asks for the table password; see `checkGate`. */
+  gate: GateKnowledge;
+  /** The password prompt is showing. */
   authRequired: boolean;
+  /** The prompt is showing because the server refused a session this browser had stored, not on a first visit. */
+  sessionRejected: boolean;
   /**
    * Why reconnecting stopped: the night ended or the server stayed unreachable
    * (offer Rejoin), or this page is out of date (offer Reload).
@@ -154,10 +160,6 @@ const CONNECTION_ERROR: ConnectionError = {
   code: 'connection-error',
   message: 'Could not reach the game server. Check your connection and try again.',
 };
-const UNAUTHORIZED: ConnectionError = {
-  code: 'unauthorized',
-  message: 'Session expired or invalid. Enter the table password.',
-};
 const INVALID_RESPONSE: ConnectionError = {
   code: 'invalid-response',
   message: 'The server sent an unexpected response. Reconnect before continuing.',
@@ -195,7 +197,9 @@ export function createConnection(options: {
     snapshot: null,
     pending: null,
     error: null,
+    gate: 'unknown',
     authRequired: false,
+    sessionRejected: false,
     stopped: null,
     watching: null,
   };
@@ -215,6 +219,9 @@ export function createConnection(options: {
   let connectedAt = 0;
   let hiddenAt: number | null = null;
   let sessionToken: string | null = null;
+  /** Whether the current socket's hello carried a session token: a refusal then means the session was rejected. */
+  let helloHadToken = false;
+  let gateCheck: Promise<void> | null = null;
   let disposed = false;
   let requestCounter = 0;
   const listeners = new Set<() => void>();
@@ -307,7 +314,8 @@ export function createConnection(options: {
     if (outcome === 'unauthorized') {
       sessionToken = null;
       clearStorage(storage, SESSION_STORAGE_KEY);
-      update({ ...patch, error: cause.error ?? UNAUTHORIZED, authRequired: true });
+      // No error to show: the password prompt says why it is there, in the page's own words.
+      update({ ...patch, error: null, gate: 'required', authRequired: true, sessionRejected: helloHadToken });
     } else if (outcome === 'night-over' || outcome === 'reload') {
       // An out-of-date page cannot use a password prompt; the reloaded one asks again if needed.
       update({ ...patch, error: null, stopped: outcome, ...(outcome === 'reload' ? { authRequired: false } : {}) });
@@ -348,6 +356,7 @@ export function createConnection(options: {
   const open = (target: ConnectTarget, visible: boolean) => {
     releaseSocket();
     phase = 'connecting';
+    helloHadToken = false;
     attemptStartedAt = Date.now();
     let current: LiveSocket;
     try {
@@ -377,6 +386,7 @@ export function createConnection(options: {
         if (stored) sessionToken = stored;
       }
       phase = 'joining';
+      helloHadToken = sessionToken !== null;
       if (visible) update({ status: 'joining' });
       // One message carries everything, so a phone waking up pays one round trip.
       // lastSeq is the revision still on screen; the reply is the latest snapshot.
@@ -455,7 +465,10 @@ export function createConnection(options: {
         avatar: me.avatar,
         snapshot: view,
         error: null,
+        // A gated server accepts no hello without a session, so this one is not gated.
+        ...(initial && !helloHadToken ? { gate: 'open' as const } : {}),
         authRequired: false,
+        sessionRejected: false,
         stopped: null,
         watching: seated ? null : { id: me.id, name: me.name, avatar: me.avatar },
         pending: acknowledged ? null : state.pending,
@@ -539,8 +552,38 @@ export function createConnection(options: {
     open(target, true);
   };
 
-  const authenticate = async (password: string): Promise<{ ok: true } | { ok: false; message: string }> => {
-    if (disposed) return { ok: false, message: 'Connection is closed.' };
+  /**
+   * Asks the server whether it wants the table password (`GET /api/session`),
+   * so the page can say which kind of table this is and prompt a first-time
+   * visitor before they try to sit down. The answer is kept for the page's
+   * lifetime; while the server cannot say, the gate stays unknown and the next
+   * call asks again. A stored session is not judged here: the first hello tries it.
+   */
+  const checkGate = (): Promise<void> => {
+    if (disposed || state.gate !== 'unknown') return Promise.resolve();
+    gateCheck ??= (async () => {
+      let required: unknown;
+      try {
+        const response = await fetchImpl(getSessionUrl(url), { method: 'GET' });
+        if (!response.ok) return;
+        required = (await response.json() as { passwordRequired?: unknown } | null)?.passwordRequired;
+      } catch {
+        return;
+      }
+      // A hello answered in the meantime has already settled it.
+      if (disposed || state.gate !== 'unknown' || typeof required !== 'boolean') return;
+      if (!required) {
+        update({ gate: 'open' });
+        return;
+      }
+      const hasSession = sessionToken !== null || Boolean(readStorage(storage, SESSION_STORAGE_KEY));
+      update({ gate: 'required', authRequired: state.authRequired || !hasSession });
+    })().finally(() => { gateCheck = null; });
+    return gateCheck;
+  };
+
+  const authenticate = async (password: string): Promise<{ ok: true } | { ok: false; failure: AuthFailure }> => {
+    if (disposed) return { ok: false, failure: 'failed' };
     let response: Response;
     try {
       response = await fetchImpl(getSessionUrl(url), {
@@ -549,30 +592,21 @@ export function createConnection(options: {
         body: JSON.stringify({ password }),
       });
     } catch {
-      return { ok: false, message: 'Could not reach the server. Try again.' };
+      return { ok: false, failure: 'unreachable' };
     }
-    let body: unknown = null;
-    try {
-      body = await response.json();
-    } catch {
-      // Fall through to status-based error handling.
-    }
-    const record = typeof body === 'object' && body !== null && !Array.isArray(body)
-      ? body as Record<string, unknown>
-      : null;
     if (!response.ok) {
-      const message = typeof record?.error === 'string' && record.error.length > 0
-        ? record.error
-        : 'Could not verify the password.';
-      return { ok: false, message };
+      return { ok: false, failure: response.status === 401 ? 'wrong-password' : response.status === 429 ? 'rate-limited' : 'failed' };
     }
-    const token = record?.token;
-    if (typeof token !== 'string' || token.length === 0) {
-      return { ok: false, message: 'The server sent an invalid session token.' };
+    let token: unknown;
+    try {
+      token = (await response.json() as { token?: unknown } | null)?.token;
+    } catch {
+      // Not JSON: no token.
     }
+    if (typeof token !== 'string' || token.length === 0) return { ok: false, failure: 'failed' };
     sessionToken = token;
     writeStorage(storage, SESSION_STORAGE_KEY, token);
-    update({ authRequired: false, error: null });
+    update({ gate: 'required', authRequired: false, sessionRejected: false, error: null });
     return { ok: true };
   };
 
@@ -626,6 +660,7 @@ export function createConnection(options: {
       return () => { listeners.delete(listener); };
     },
     connect,
+    checkGate,
     authenticate,
     disconnect: () => { if (!disposed) halt(); },
     deal: (expectedSeq: number) => submit({ kind: 'deal', expectedSeq }),

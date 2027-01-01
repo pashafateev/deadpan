@@ -234,7 +234,34 @@ describe('POST /api/session password gate', () => {
     });
     expect(oversized.status).toBe(413);
 
-    expect((await fetch(`${server.url}/api/session`)).status).toBe(405);
+    const put = await fetch(`${server.url}/api/session`, { method: 'PUT' });
+    expect(put.status).toBe(405);
+    expect(put.headers.get('allow')).toBe('GET, POST, OPTIONS');
+  });
+
+  test('GET /api/session tells anyone whether a password is required, and nothing else', async () => {
+    const open = await start();
+    const ungated = await fetch(`${open.url}/api/session`);
+    expect(ungated.status).toBe(200);
+    expect(ungated.headers.get('cache-control')).toBe('no-store');
+    expect(await ungated.json()).toEqual({ passwordRequired: false });
+
+    // A same-origin GET carries no Origin header, so production answers one without it.
+    const prod = await start({
+      tablePassword: 'river', sessionSecret: SECRET, allowedOrigins: ['https://deadpan.example'], production: true,
+    });
+    const gated = await fetch(`${prod.url}/api/session`);
+    expect(gated.status).toBe(200);
+    expect(gated.headers.get('access-control-allow-origin')).toBeNull();
+    expect(await gated.json()).toEqual({ passwordRequired: true });
+
+    const allowed = await fetch(`${prod.url}/api/session`, { headers: { origin: 'https://deadpan.example' } });
+    expect(allowed.headers.get('access-control-allow-origin')).toBe('https://deadpan.example');
+    expect(await allowed.json()).toEqual({ passwordRequired: true });
+
+    const foreign = await fetch(`${prod.url}/api/session`, { headers: { origin: 'https://evil.example' } });
+    expect(foreign.status).toBe(403);
+    expect(await foreign.json()).toEqual({ error: 'Forbidden.' });
   });
 
   test('rate limits repeated failed password attempts per IP without counting valid logins', async () => {
