@@ -124,7 +124,7 @@ export function makeSnapshot(scenario: Scenario, playerCount: number, seq: numbe
     // On the flop: some players folded, and the aggressor has bet into the rest.
     if (scenario === 'seat-modes') {
       // Nobody folded; each new deal moves the modes round one seat, so every label can be seen in every seat.
-      others.forEach((seat, i) => update(seat, MODES_IN_HAND[(i + seq - 1) % MODES_IN_HAND.length]!));
+      others.forEach((seat, i) => update(seat, MODES_IN_HAND[(i + Math.abs(seq)) % MODES_IN_HAND.length]!));
     } else {
       others.slice(2).forEach((seat, i) => {
         if (i % 2 === 0) update(seat, { status: 'folded', cards: NO_CARDS });

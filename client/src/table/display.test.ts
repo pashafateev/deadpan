@@ -89,9 +89,9 @@ describe('the seat-modes playground table', () => {
   test.each([3, 6, 9])('with %i players shows an away seat, a sit-out and an auto-fold seat, all still holding cards', (count) => {
     const labels = (deal: number) => makeSnapshot('seat-modes', count, deal).seats
       .flatMap((seat) => (seat.player && seat.index !== 4 ? [seatLabel(seat.player, false)] : []));
-    expect(labels(1)).toEqual(expect.arrayContaining(['Away', 'Out next hand']));
-    if (count >= 6) expect(new Set(labels(1))).toEqual(new Set(['Away', 'Out next hand', 'Auto-fold']));
-    const snapshot = makeSnapshot('seat-modes', count, 1);
+    expect(labels(0)).toEqual(expect.arrayContaining(['Away', 'Out next hand']));
+    if (count >= 6) expect(new Set(labels(0))).toEqual(new Set(['Away', 'Out next hand', 'Auto-fold']));
+    const snapshot = makeSnapshot('seat-modes', count, 0);
     for (const { player } of snapshot.seats) {
       if (!player) continue;
       expect((player.seatMode === 'playing') === (player.seatModeReason === null)).toBe(true);
@@ -99,10 +99,16 @@ describe('the seat-modes playground table', () => {
     }
   });
 
+  test.each([2, 3, 9])('the playground starts at deal 0, where all %i-player opponents already have a mode', (count) => {
+    const opponents = makeSnapshot('seat-modes', count, 0).seats.flatMap((seat) => (seat.player && seat.index !== 4 ? [seat.player] : []));
+    expect(opponents.map((player) => player.seatMode)).not.toContain('playing');
+    expect(seatLabel(opponents[0]!, false)).not.toBeNull();
+  });
+
   test('each new deal moves the labels round one seat, so every label can be seen in every seat', () => {
     const at = (deal: number) => makeSnapshot('seat-modes', 9, deal).seats.map((seat) => (seat.player ? seatLabel(seat.player, false) : null));
-    const seen = at(1).map(() => new Set<string | null>());
-    for (let deal = 1; deal <= 4; deal++) at(deal).forEach((text, seat) => seen[seat]!.add(text));
+    const seen = at(0).map(() => new Set<string | null>());
+    for (let deal = 0; deal < 3; deal++) at(deal).forEach((text, seat) => seen[seat]!.add(text));
     seen.forEach((set, seat) => {
       if (seat !== 4) expect(set).toEqual(new Set(['Away', 'Out next hand', 'Auto-fold']));
     });
