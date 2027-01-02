@@ -153,8 +153,11 @@ export async function startServer({
         ) {
           return sendJson(response, 400, { error: 'Password is required.' }, cors);
         }
-        // shortcut: keys on socket.remoteAddress; read fly-client-ip behind Fly proxy in #13
-        const clientIp = request.socket.remoteAddress ?? 'unknown';
+        // Behind Fly's proxy every socket comes from the proxy's address; Fly sets fly-client-ip.
+        const flyIp = production ? request.headers['fly-client-ip'] : undefined;
+        const clientIp = (typeof flyIp === 'string' && flyIp.trim() !== '' ? flyIp.trim() : null)
+          ?? request.socket.remoteAddress
+          ?? 'unknown';
         const rate = rateLimiter.check(clientIp);
         if (!rate.allowed) {
           return sendJson(
