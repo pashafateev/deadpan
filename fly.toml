@@ -1,0 +1,33 @@
+app = "deadpan"
+primary_region = "sjc" # closest region to the group
+
+kill_signal = "SIGTERM"
+kill_timeout = 10
+
+[env]
+  PORT = "8080"
+  DATA_DIR = "/data"
+  ALLOWED_ORIGINS = "https://deadpan.fly.dev"
+
+[mounts]
+  source = "deadpan_data"
+  destination = "/data"
+  snapshot_retention = 14
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

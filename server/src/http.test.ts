@@ -257,6 +257,43 @@ describe('POST /api/session password gate', () => {
     expect(Number(limited.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
   });
 
+  test('uses fly-client-ip for rate limiting in production only, falling back to remoteAddress', async () => {
+    const prod = await start({
+      tablePassword: 'river',
+      sessionSecret: SECRET,
+      allowedOrigins: ['https://deadpan.fly.dev'],
+      production: true,
+      rateLimiter: createRateLimiter({ limit: 1, windowMs: 60_000 }),
+    });
+    const postProd = (flyIp?: string) => fetch(`${prod.url}/api/session`, {
+      method: 'POST',
+      headers: {
+        origin: 'https://deadpan.fly.dev',
+        'content-type': 'application/json',
+        ...(flyIp === undefined ? {} : { 'fly-client-ip': flyIp }),
+      },
+      body: JSON.stringify({ password: 'wrong' }),
+    });
+    expect((await postProd('203.0.113.10')).status).toBe(401);
+    expect((await postProd('203.0.113.10')).status).toBe(429);
+    expect((await postProd('203.0.113.11')).status).toBe(401);
+    expect((await postProd('  ')).status).toBe(401);
+    expect((await postProd()).status).toBe(429);
+
+    const dev = await start({
+      tablePassword: 'river',
+      sessionSecret: SECRET,
+      rateLimiter: createRateLimiter({ limit: 1, windowMs: 60_000 }),
+    });
+    const postDev = (flyIp: string) => fetch(`${dev.url}/api/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'fly-client-ip': flyIp },
+      body: JSON.stringify({ password: 'wrong' }),
+    });
+    expect((await postDev('203.0.113.10')).status).toBe(401);
+    expect((await postDev('203.0.113.11')).status).toBe(429);
+  });
+
   test('returns 404 when the password gate is not configured, and enforces allowed origins', async () => {
     const openServer = await start();
     expect((await fetch(`${openServer.url}/api/session`, {
